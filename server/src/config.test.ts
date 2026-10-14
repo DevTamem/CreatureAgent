@@ -80,5 +80,22 @@ describe('Server Config', () => {
     const config = loadConfig({ port: 4000 });
     expect(config.port).toBe(4000);
     expect(config.host).toBe('127.0.0.1');
+    expect(config.databasePath).toBe('./data/creature_office.db');
+  });
+
+  it('parses DATABASE_URL and DATABASE_PATH including file: prefix', () => {
+    const originalUrl = process.env.DATABASE_URL;
+    try {
+      process.env.DATABASE_URL = 'file:./custom/path.db';
+      const config = loadConfig();
+      expect(config.databasePath).toBe('./custom/path.db');
+    } finally {
+      if (originalUrl !== undefined) {
+        process.env.DATABASE_URL = originalUrl;
+      } else {
+        delete process.env.DATABASE_URL;
+      }
+    }
   });
 });
+

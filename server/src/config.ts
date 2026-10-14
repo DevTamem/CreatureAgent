@@ -12,6 +12,11 @@ export const ServerConfigSchema = z.object({
     .min(0, 'Port must be between 0 and 65535')
     .max(65535, 'Port must be between 0 and 65535')
     .default(3001),
+  databasePath: z
+    .string()
+    .trim()
+    .min(1, 'Database path cannot be empty')
+    .default('./data/creature_office.db'),
   corsOrigins: z
     .array(
       z.string().refine(
@@ -71,6 +76,10 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
   }
   if (process.env.PORT !== undefined) {
     envConfig.port = process.env.PORT;
+  }
+  const rawDbUrl = process.env.DATABASE_PATH ?? process.env.DATABASE_URL;
+  if (rawDbUrl !== undefined) {
+    envConfig.databasePath = rawDbUrl.startsWith('file:') ? rawDbUrl.slice(5) : rawDbUrl;
   }
   if (process.env.CORS_ORIGINS !== undefined) {
     envConfig.corsOrigins = parseCorsOrigins(process.env.CORS_ORIGINS);

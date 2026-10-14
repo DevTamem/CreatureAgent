@@ -1,0 +1,143 @@
+import type {
+  AppConfig,
+  Agent,
+  Desk,
+  Task,
+  TaskAttempt,
+  WorkspaceRepository,
+  TaskStatus
+} from '@creature/shared';
+
+export interface CreateAgentInput {
+  id: string;
+  name: string;
+  role: string;
+  status?: Agent['status'];
+  deskId?: string | null;
+  metadata?: Record<string, unknown>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface UpdateAgentInput {
+  name?: string;
+  role?: string;
+  status?: Agent['status'];
+  deskId?: string | null;
+  metadata?: Record<string, unknown>;
+  updatedAt?: string;
+}
+
+export interface CreateDeskInput {
+  id: string;
+  name: string;
+  position: { x: number; y: number; z: number };
+  rotation?: number;
+  assignedAgentId?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface UpdateDeskInput {
+  name?: string;
+  position?: { x: number; y: number; z: number };
+  rotation?: number;
+  assignedAgentId?: string | null;
+  updatedAt?: string;
+}
+
+export interface CreateTaskInput {
+  id: string;
+  title: string;
+  description?: string;
+  status?: TaskStatus;
+  assignedAgentId?: string | null;
+  repositoryId?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface UpdateTaskInput {
+  title?: string;
+  description?: string;
+  status?: TaskStatus;
+  assignedAgentId?: string | null;
+  repositoryId?: string | null;
+  updatedAt?: string;
+}
+
+export interface TaskFilter {
+  status?: TaskStatus;
+  assignedAgentId?: string;
+  repositoryId?: string;
+}
+
+export interface CreateWorkspaceRepositoryInput {
+  id: string;
+  name: string;
+  path: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateTaskAttemptInput {
+  id: string;
+  taskId: string;
+  agentId?: string | null;
+  status: string;
+  startedAt?: string;
+  endedAt?: string | null;
+  exitCode?: number | null;
+  errorMessage?: string | null;
+}
+
+export interface UpdateTaskAttemptInput {
+  status?: string;
+  endedAt?: string | null;
+  exitCode?: number | null;
+  errorMessage?: string | null;
+}
+
+export interface IConfigRepository {
+  getConfig(): Promise<AppConfig>;
+  saveConfig(config: AppConfig): Promise<AppConfig>;
+}
+
+export interface IAgentRepository {
+  findById(id: string): Promise<Agent | null>;
+  findAll(): Promise<Agent[]>;
+  create(input: CreateAgentInput): Promise<Agent>;
+  update(id: string, updates: UpdateAgentInput): Promise<Agent | null>;
+  delete(id: string): Promise<boolean>;
+}
+
+export interface IDeskRepository {
+  findById(id: string): Promise<Desk | null>;
+  findAll(): Promise<Desk[]>;
+  create(input: CreateDeskInput): Promise<Desk>;
+  update(id: string, updates: UpdateDeskInput): Promise<Desk | null>;
+  delete(id: string): Promise<boolean>;
+}
+
+export interface ITaskRepository {
+  findById(id: string): Promise<Task | null>;
+  findAll(filter?: TaskFilter): Promise<Task[]>;
+  create(input: CreateTaskInput): Promise<Task>;
+  update(id: string, updates: UpdateTaskInput): Promise<Task | null>;
+  delete(id: string): Promise<boolean>;
+}
+
+export interface IWorkspaceRepositoryRepository {
+  findById(id: string): Promise<WorkspaceRepository | null>;
+  findAll(): Promise<WorkspaceRepository[]>;
+  create(input: CreateWorkspaceRepositoryInput): Promise<WorkspaceRepository>;
+  delete(id: string): Promise<boolean>;
+}
+
+export interface ITaskAttemptRepository {
+  findById(id: string): Promise<TaskAttempt | null>;
+  findByTaskId(taskId: string): Promise<TaskAttempt[]>;
+  create(input: CreateTaskAttemptInput): Promise<TaskAttempt>;
+  update(id: string, updates: UpdateTaskAttemptInput): Promise<TaskAttempt | null>;
+}
+

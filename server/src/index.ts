@@ -25,3 +25,7 @@ export * from './app.js';
 export * from './socket.js';
 export * from './shutdown.js';
 export * from './server.js';
+export * from './db/index.js';
+export * from './repositories/index.js';
+export * from './services/configService.js';
+export * from './routes/configRoutes.js';
