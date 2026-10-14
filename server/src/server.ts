@@ -7,12 +7,22 @@ import { createApp } from './app.js';
 import { setupSocketServer } from './socket.js';
 import { GracefulShutdownManager, type CleanupHookFn } from './shutdown.js';
 import { logger } from './logger.js';
+import { DatabaseManager } from './db/connection.js';
+import { SqliteConfigRepository } from './repositories/sqlite/configRepository.js';
+import { ConfigService } from './services/configService.js';
+
+export interface ServerDependencies {
+  dbManager?: DatabaseManager;
+  configService?: ConfigService;
+}
 
 export interface CreatureServer {
   app: Express;
   httpServer: http.Server;
   io: SocketIOServer;
   config: ServerConfig;
+  dbManager: DatabaseManager;
+  configService: ConfigService;
   shutdownManager: GracefulShutdownManager;
   start: () => Promise<{ host: string; port: number }>;
   stop: () => Promise<void>;
@@ -20,12 +30,33 @@ export interface CreatureServer {
   setupSignalHandlers: () => () => void;
 }
 
-export function createServer(configOverrides: Partial<ServerConfig> = {}): CreatureServer {
+export function createServer(
+  configOverrides: Partial<ServerConfig> = {},
+  dependencies: ServerDependencies = {}
+): CreatureServer {
   const config = loadConfig(configOverrides);
-  const app = createApp(config);
+
+  // Initialize DB manager and run migrations
+  const resolvedDbPath =
+    configOverrides.databasePath ??
+    (config.nodeEnv === 'test' ? ':memory:' : config.databasePath);
+
+  const dbManager = dependencies.dbManager ?? new DatabaseManager(resolvedDbPath);
+  dbManager.open();
+
+  // Initialize Config Repository and Config Service
+  const configRepo = new SqliteConfigRepository(dbManager.getDb());
+  const configService = dependencies.configService ?? new ConfigService(configRepo);
+
+  const app = createApp(config, { configService });
   const httpServer = http.createServer(app);
   const io = setupSocketServer(httpServer, config);
   const shutdownManager = new GracefulShutdownManager(httpServer, io);
+
+  // Register database closure in graceful shutdown
+  shutdownManager.registerCleanupHook('sqlite-database', async () => {
+    dbManager.close();
+  });
 
   const start = (): Promise<{ host: string; port: number }> => {
     return new Promise((resolve, reject) => {
@@ -63,6 +94,8 @@ export function createServer(configOverrides: Partial<ServerConfig> = {}): Creat
     httpServer,
     io,
     config,
+    dbManager,
+    configService,
     shutdownManager,
     start,
     stop,
@@ -70,4 +103,3 @@ export function createServer(configOverrides: Partial<ServerConfig> = {}): Creat
     setupSignalHandlers
   };
 }
-

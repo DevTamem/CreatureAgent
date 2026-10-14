@@ -4,8 +4,14 @@ import { type ServerConfig } from './config.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { requestLoggerMiddleware } from './middleware/requestLogger.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
+import { createConfigRouter } from './routes/configRoutes.js';
+import type { ConfigService } from './services/configService.js';
 
-export function createApp(config: ServerConfig): Express {
+export interface AppServices {
+  configService?: ConfigService;
+}
+
+export function createApp(config: ServerConfig, services?: AppServices): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -45,10 +51,16 @@ export function createApp(config: ServerConfig): Express {
     });
   });
 
+  // Config endpoints
+  if (services?.configService) {
+    app.use('/api/config', createConfigRouter(services.configService));
+  }
+
   // Not found & Error handling
   app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;
 }
+
 
