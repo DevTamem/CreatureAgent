@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P01 — not started
-- **Last completed phase:** P00 — Repository foundation
-- **Overall status:** In progress (1/18 phases complete)
-- **Last verified commit:** Pending commit for P00
+- **Current phase:** P02 — not started
+- **Last completed phase:** P01 — Backend skeleton
+- **Overall status:** In progress (2/18 phases complete)
+- **Last verified commit:** Pending commit for P01
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -24,53 +24,49 @@
   - Implemented `@creature/shared` with Zod schemas for IDs, timestamps, API errors, and statuses, with zero browser/server side effects.
   - Verified client and server workspaces import and use shared contracts.
   - Validated root scripts `lint`, `typecheck`, `test`, and `build`.
+- **P01 — Backend skeleton:**
+  - Separated Express app factory (`createApp`) from server factory (`createServer`) and listening entrypoint (`main.ts`).
+  - Implemented Zod-validated server configuration (`ServerConfigSchema`) defaulting to loopback `127.0.0.1`, port 3001, and allowed CORS origins.
+  - Added request ID tracking middleware (`X-Request-Id`) and `GET /api/health` returning status, uptime, and timestamp.
+  - Implemented normalized error handling returning `{ code, message, requestId }` conforming to `ApiErrorSchema`, with safe 404, Zod validation, and malformed JSON handlers; stack traces kept strictly server-side.
+  - Created structured logger with recursive redaction for tokens, passwords, cookies, and authorization headers.
+  - Attached Socket.IO to the HTTP server with browser origin restrictions, connection/disconnection lifecycle logging, and ping/pong handling.
+  - Built `GracefulShutdownManager` handling SIGINT/SIGTERM once, closing sockets and HTTP connections cleanly, and running registered cleanup hooks.
 
 ## Latest session
 - **Date:** 2026-10-14
-- **Phase attempted:** P00 — Repository foundation
+- **Phase attempted:** P01 — Backend skeleton
 - **Files changed:**
-  - `.gitignore`
-  - `.env.example`
-  - `README.md`
-  - `package.json`
   - `package-lock.json`
-  - `tsconfig.base.json`
-  - `tsconfig.json`
-  - `eslint.config.js`
-  - `vitest.config.ts`
-  - `shared/package.json`
-  - `shared/tsconfig.json`
-  - `shared/src/index.ts`
-  - `shared/src/schemas/id.ts`
-  - `shared/src/schemas/id.test.ts`
-  - `shared/src/schemas/timestamp.ts`
-  - `shared/src/schemas/timestamp.test.ts`
-  - `shared/src/schemas/error.ts`
-  - `shared/src/schemas/error.test.ts`
-  - `shared/src/schemas/status.ts`
-  - `shared/src/schemas/status.test.ts`
   - `server/package.json`
-  - `server/tsconfig.json`
   - `server/src/index.ts`
-  - `server/src/index.test.ts`
-  - `client/package.json`
-  - `client/tsconfig.json`
-  - `client/src/index.ts`
-  - `client/src/index.test.ts`
+  - `server/src/config.ts`
+  - `server/src/config.test.ts`
+  - `server/src/logger.ts`
+  - `server/src/logger.test.ts`
+  - `server/src/middleware/requestId.ts`
+  - `server/src/middleware/requestLogger.ts`
+  - `server/src/middleware/errorHandler.ts`
+  - `server/src/app.ts`
+  - `server/src/app.test.ts`
+  - `server/src/socket.ts`
+  - `server/src/socket.test.ts`
+  - `server/src/shutdown.ts`
+  - `server/src/server.ts`
+  - `server/src/server.test.ts`
+  - `server/src/main.ts`
   - `IMPLEMENTATION_STATUS.md`
 - **Commands/tests run:**
-  - `npm install`: Added 149 packages, audited 149 packages, 0 vulnerabilities.
-  - `git check-ignore -v .env .env.local data/creature_office.db test.sqlite logs/app.log capture.capture node_modules dist`: Confirmed sensitive and generated files ignored.
+  - `npm test`: Vitest ran 11 test files (42 tests), 100% passed.
   - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
   - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed across shared, server, client.
-  - `npm test`: Vitest ran 6 test files (18 tests), 100% passed.
   - `npm run build`: `tsc -b` compiled all packages cleanly.
-- **Actual results:** All acceptance criteria met and verified.
+- **Actual results:** All acceptance criteria for Phase 01 met and verified.
 
 ## Blockers / known issues
 - None recorded.
 
 ## Exact next action
-1. Read `phases/P01-backend-skeleton.md` only.
-2. Implement Phase 01: HTTP API, errors/logging, Socket.IO, and graceful shutdown.
+1. Read `phases/P02-database-config.md` only.
+2. Implement Phase 02: SQLite, migrations, repositories, config.
 3. Run relevant tests, verify exit codes, and update `IMPLEMENTATION_STATUS.md`.
