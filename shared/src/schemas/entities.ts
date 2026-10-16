@@ -1,20 +1,9 @@
 import { z } from 'zod';
 import { AgentIdSchema, TaskIdSchema, DeskIdSchema, IdSchema } from './id.js';
-import { AgentStatusSchema, TaskStatusSchema } from './status.js';
+import { TaskStatusSchema } from './status.js';
 import { IsoDateTimeSchema } from './timestamp.js';
 
-export const AgentSchema = z.object({
-  id: AgentIdSchema,
-  name: z.string().trim().min(1, 'Agent name cannot be empty'),
-  role: z.string().trim().min(1, 'Agent role cannot be empty'),
-  status: AgentStatusSchema,
-  deskId: DeskIdSchema.nullable().optional(),
-  metadata: z.record(z.unknown()).optional(),
-  createdAt: IsoDateTimeSchema,
-  updatedAt: IsoDateTimeSchema
-});
-
-export type Agent = z.infer<typeof AgentSchema>;
+export * from './agent.js';
 
 export const DeskPositionSchema = z.object({
   x: z.number(),

@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P03 — not started
-- **Last completed phase:** P02 — SQLite and config
-- **Overall status:** In progress (3/18 phases complete)
-- **Last verified commit:** Pending commit for P02
+- **Current phase:** P04 — not started
+- **Last completed phase:** P03 — Agent domain model
+- **Overall status:** In progress (4/18 phases complete)
+- **Last verified commit:** Pending commit for P03
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -41,56 +41,54 @@
   - Ensured domain services (`ConfigService`) depend only on repository interfaces and do not import SQLite driver.
   - Built versioned configuration service and Express router (`GET /api/config` and `PUT /api/config`) with safe defaults, strict schema validation preserving last valid config on error, and token redaction (`githubToken` never leaked in plaintext).
   - Verified migrations and versioned config survive database and server restart across independent runs.
+- **P03 — Agent domain model:**
+  - Designed comprehensive Zod schemas (`AgentConfigSchema`, `AgentRuntimeStateSchema`, `AgentSchema`, `CreateAgentSchema`, `UpdateAgentSchema`, `ApprovedProfileIdSchema`, `WaitingReasonSchema`) rejecting invalid IDs, unapproved profiles, invalid statuses, empty names, and malformed fields.
+  - Added migration `002_agent_domain.ts` expanding `agents` table with species, appearance, profile, workspace, repository, version, and archived fields, along with unique index on assigned desks (`idx_agents_desk_unique`).
+  - Updated `SqliteAgentRepository` with version incrementing, `findByDeskId`, `findAll` with archive filtering, and safe archive operations.
+  - Implemented pure transition functions and state machine tables (`transitions.ts`) for process, task, and high-level agent lifecycles, ensuring independent state machines and raising typed `InvalidTransitionError` upon invalid transitions.
+  - Created workspace path validator (`workspaceValidation.ts`) enforcing canonical root boundary checks and protecting against path traversal attacks at the launch boundary.
+  - Built `AgentService` coordinating persistence, in-memory runtime snapshots, state transitions, desk uniqueness enforcement, approved profile validation, launch boundary checks, concurrency-limit policy (`maxConcurrentProcesses`), and decoupled domain events (`AgentEventEmitter`).
+  - Implemented safe archive policy ensuring active running processes cannot be silently killed on archive.
+  - Mounted REST API router (`/api/agents`) supporting list, get, create, update, archive, start, and stop with normalized API error payloads.
 
 ## Latest session
-- **Date:** 2026-10-14
-- **Phase attempted:** P02 — SQLite and config
+- **Date:** 2026-10-17
+- **Phase attempted:** P03 — Agent domain model
 - **Files changed:**
-  - `package-lock.json`
-  - `server/package.json`
-  - `server/src/config.ts`
-  - `server/src/config.test.ts`
+  - `shared/src/schemas/agent.ts`
+  - `shared/src/schemas/agent.test.ts`
+  - `shared/src/schemas/entities.ts`
+  - `shared/src/domain/transitions.ts`
+  - `shared/src/domain/transitions.test.ts`
+  - `shared/src/index.ts`
+  - `server/src/db/migrations/002_agent_domain.ts`
+  - `server/src/db/migrations/index.ts`
+  - `server/src/db/migrations.test.ts`
+  - `server/src/repositories/interfaces.ts`
+  - `server/src/repositories/sqlite/agentRepository.ts`
+  - `server/src/domain/errors.ts`
+  - `server/src/domain/events.ts`
+  - `server/src/utils/workspaceValidation.ts`
+  - `server/src/utils/workspaceValidation.test.ts`
+  - `server/src/services/agentService.ts`
+  - `server/src/services/agentService.test.ts`
+  - `server/src/routes/agentRoutes.ts`
+  - `server/src/routes/agent.test.ts`
   - `server/src/app.ts`
   - `server/src/server.ts`
   - `server/src/index.ts`
-  - `server/src/db/errors.ts`
-  - `server/src/db/connection.ts`
-  - `server/src/db/lifecycle.test.ts`
-  - `server/src/db/migrations/001_initial_schema.ts`
-  - `server/src/db/migrations/index.ts`
-  - `server/src/db/migrations/runner.ts`
-  - `server/src/db/migrations.test.ts`
-  - `server/src/db/index.ts`
-  - `server/src/repositories/interfaces.ts`
-  - `server/src/repositories/sqlite/configRepository.ts`
-  - `server/src/repositories/sqlite/agentRepository.ts`
-  - `server/src/repositories/sqlite/deskRepository.ts`
-  - `server/src/repositories/sqlite/taskRepository.ts`
-  - `server/src/repositories/sqlite/workspaceRepository.ts`
-  - `server/src/repositories/sqlite/attemptRepository.ts`
-  - `server/src/repositories/sqlite/index.ts`
-  - `server/src/repositories/index.ts`
-  - `server/src/repositories/repositories.test.ts`
-  - `server/src/services/configService.ts`
-  - `server/src/routes/configRoutes.ts`
-  - `server/src/routes/config.test.ts`
-  - `shared/src/schemas/config.ts`
-  - `shared/src/schemas/config.test.ts`
-  - `shared/src/schemas/entities.ts`
-  - `shared/src/schemas/entities.test.ts`
-  - `shared/src/index.ts`
   - `IMPLEMENTATION_STATUS.md`
 - **Commands/tests run:**
-  - `npm test`: Vitest ran 17 test files (67 tests), 100% passed.
+  - `npm test`: Vitest ran 22 test files (119 tests), 100% passed.
   - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
   - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed across shared, server, client packages with 0 errors.
   - `npm run build`: `tsc -b` compiled all packages cleanly.
-- **Actual results:** All acceptance criteria for Phase 02 met and verified.
+- **Actual results:** All acceptance criteria for Phase 03 met and verified.
 
 ## Blockers / known issues
 - None recorded.
 
 ## Exact next action
-1. Read `phases/P03-agent-domain.md` only.
-2. Implement Phase 03: Agent model, transitions, service/API.
+1. Read `phases/P04-process-adapter.md` only.
+2. Implement Phase 04: Mock process adapter and lifecycle.
 3. Run relevant tests, verify exit codes, and update `IMPLEMENTATION_STATUS.md`.

@@ -9,11 +9,15 @@ import { GracefulShutdownManager, type CleanupHookFn } from './shutdown.js';
 import { logger } from './logger.js';
 import { DatabaseManager } from './db/connection.js';
 import { SqliteConfigRepository } from './repositories/sqlite/configRepository.js';
+import { SqliteAgentRepository } from './repositories/sqlite/agentRepository.js';
+import { SqliteDeskRepository } from './repositories/sqlite/deskRepository.js';
 import { ConfigService } from './services/configService.js';
+import { AgentService } from './services/agentService.js';
 
 export interface ServerDependencies {
   dbManager?: DatabaseManager;
   configService?: ConfigService;
+  agentService?: AgentService;
 }
 
 export interface CreatureServer {
@@ -23,6 +27,7 @@ export interface CreatureServer {
   config: ServerConfig;
   dbManager: DatabaseManager;
   configService: ConfigService;
+  agentService: AgentService;
   shutdownManager: GracefulShutdownManager;
   start: () => Promise<{ host: string; port: number }>;
   stop: () => Promise<void>;
@@ -48,7 +53,14 @@ export function createServer(
   const configRepo = new SqliteConfigRepository(dbManager.getDb());
   const configService = dependencies.configService ?? new ConfigService(configRepo);
 
-  const app = createApp(config, { configService });
+  // Initialize Agent Repository, Desk Repository, and Agent Service
+  const agentRepo = new SqliteAgentRepository(dbManager.getDb());
+  const deskRepo = new SqliteDeskRepository(dbManager.getDb());
+  const agentService =
+    dependencies.agentService ??
+    new AgentService(agentRepo, deskRepo, configService);
+
+  const app = createApp(config, { configService, agentService });
   const httpServer = http.createServer(app);
   const io = setupSocketServer(httpServer, config);
   const shutdownManager = new GracefulShutdownManager(httpServer, io);
@@ -96,6 +108,7 @@ export function createServer(
     config,
     dbManager,
     configService,
+    agentService,
     shutdownManager,
     start,
     stop,
