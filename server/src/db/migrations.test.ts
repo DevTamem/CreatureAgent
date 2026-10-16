@@ -11,19 +11,21 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
 
     const result = runMigrations(db);
 
-    expect(result.appliedCount).toBe(1);
-    expect(result.currentVersion).toBe(1);
-    expect(result.appliedVersions).toEqual([1]);
+    expect(result.appliedCount).toBe(2);
+    expect(result.currentVersion).toBe(2);
+    expect(result.appliedVersions).toEqual([1, 2]);
 
-    // Verify schema_migrations table contains version 1
-    const applied = db.prepare('SELECT version, name, applied_at FROM schema_migrations').all() as Array<{
+    // Verify schema_migrations table contains version 1 and 2
+    const applied = db.prepare('SELECT version, name, applied_at FROM schema_migrations ORDER BY version ASC').all() as Array<{
       version: number;
       name: string;
       applied_at: string;
     }>;
-    expect(applied).toHaveLength(1);
+    expect(applied).toHaveLength(2);
     expect(applied[0].version).toBe(1);
     expect(applied[0].name).toBe('initial_schema');
+    expect(applied[1].version).toBe(2);
+    expect(applied[1].name).toBe('agent_domain');
 
     // Verify all required tables exist
     const tables = db
@@ -46,6 +48,7 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
     const indexNames = indexes.map((i) => i.name);
 
     expect(indexNames).toContain('idx_agents_desk');
+    expect(indexNames).toContain('idx_agents_desk_unique');
     expect(indexNames).toContain('idx_tasks_status');
     expect(indexNames).toContain('idx_tasks_agent');
     expect(indexNames).toContain('idx_tasks_repository');
@@ -57,11 +60,11 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
   it('running migrations is idempotent and skips already applied migrations', () => {
     const db = new Database(':memory:');
     const firstRun = runMigrations(db);
-    expect(firstRun.appliedCount).toBe(1);
+    expect(firstRun.appliedCount).toBe(2);
 
     const secondRun = runMigrations(db);
     expect(secondRun.appliedCount).toBe(0);
-    expect(secondRun.currentVersion).toBe(1);
+    expect(secondRun.currentVersion).toBe(2);
     expect(secondRun.appliedVersions).toEqual([]);
 
     db.close();

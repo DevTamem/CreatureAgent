@@ -11,9 +11,14 @@ import type {
 export interface CreateAgentInput {
   id: string;
   name: string;
-  role: string;
-  status?: Agent['status'];
+  role?: string;
+  speciesId?: string;
+  appearanceId?: string;
   deskId?: string | null;
+  profileId?: string;
+  workspace?: string;
+  repositoryId?: string | null;
+  status?: Agent['status'];
   metadata?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
@@ -22,9 +27,15 @@ export interface CreateAgentInput {
 export interface UpdateAgentInput {
   name?: string;
   role?: string;
-  status?: Agent['status'];
+  speciesId?: string;
+  appearanceId?: string;
   deskId?: string | null;
+  profileId?: string;
+  workspace?: string;
+  repositoryId?: string | null;
+  status?: Agent['status'];
   metadata?: Record<string, unknown>;
+  archivedAt?: string | null;
   updatedAt?: string;
 }
 
@@ -103,11 +114,17 @@ export interface IConfigRepository {
   saveConfig(config: AppConfig): Promise<AppConfig>;
 }
 
+export interface AgentFilter {
+  includeArchived?: boolean;
+}
+
 export interface IAgentRepository {
   findById(id: string): Promise<Agent | null>;
-  findAll(): Promise<Agent[]>;
+  findByDeskId(deskId: string): Promise<Agent | null>;
+  findAll(filter?: AgentFilter): Promise<Agent[]>;
   create(input: CreateAgentInput): Promise<Agent>;
   update(id: string, updates: UpdateAgentInput): Promise<Agent | null>;
+  archive(id: string): Promise<Agent | null>;
   delete(id: string): Promise<boolean>;
 }
 

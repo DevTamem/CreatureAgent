@@ -5,10 +5,13 @@ import { requestIdMiddleware } from './middleware/requestId.js';
 import { requestLoggerMiddleware } from './middleware/requestLogger.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import { createConfigRouter } from './routes/configRoutes.js';
+import { createAgentRouter } from './routes/agentRoutes.js';
 import type { ConfigService } from './services/configService.js';
+import type { AgentService } from './services/agentService.js';
 
 export interface AppServices {
   configService?: ConfigService;
+  agentService?: AgentService;
 }
 
 export function createApp(config: ServerConfig, services?: AppServices): Express {
@@ -54,6 +57,11 @@ export function createApp(config: ServerConfig, services?: AppServices): Express
   // Config endpoints
   if (services?.configService) {
     app.use('/api/config', createConfigRouter(services.configService));
+  }
+
+  // Agent endpoints
+  if (services?.agentService) {
+    app.use('/api/agents', createAgentRouter(services.agentService));
   }
 
   // Not found & Error handling
