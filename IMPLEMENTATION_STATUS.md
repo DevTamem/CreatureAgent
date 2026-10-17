@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P06 — not started
-- **Last completed phase:** P05 — Terminal sessions and sockets
-- **Overall status:** In progress (6/18 phases complete)
-- **Last verified commit:** Pending commit (Phase 05 Completed: Terminal sessions and socket transport)
+- **Current phase:** P07 — not started
+- **Last completed phase:** P06 — One real coding CLI
+- **Overall status:** In progress (7/18 phases complete)
+- **Last verified commit:** `90ae78d` (Phase 06: One allowlisted real CLI and safe process handling)
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -18,7 +18,7 @@
 - Mock data boundary: Mock data is restricted strictly to isolated UI prototyping; integrated views reflect authoritative backend state.
 - TypeScript workspace; React/Vite/R3F frontend; Express/Socket.IO backend.
 - SQLite persistence; mock adapter before real CLI integration.
-- Integrate one real coding-agent CLI first.
+- Integrate one real coding-agent CLI first: Antigravity CLI (`agy`, version 1.4.0) via `node-pty`.
 - GitHub integration is optional and cannot block the MVP.
 
 ## Completed phases
@@ -70,39 +70,49 @@
   - Enhanced Socket.IO transport in `server/src/socket.ts` with domain event broadcasting (`agent:state`, `operation:error`), bounded output chunking (max 4KB chunks), rate limiting (100 inputs/sec per socket), slow-consumer protection, repeated attach and reconnect handling with snapshot request and explicit reattach, and clean disconnect listener eviction.
   - Created interactive developer terminal harness web page served at `GET /dev-terminal` (and `GET /dev/terminal`) and CLI harness script `scripts/dev-terminal-harness.ts` allowing humans to independently test mock terminals, resize, detach, reattach, and mock lifecycle failure/success.
   - Verified with comprehensive unit and integration test suites in `server/src/terminal/ringBuffer.test.ts`, `server/src/terminal/terminalSessionManager.test.ts`, `shared/src/schemas/socketEvents.test.ts`, `server/src/socket.test.ts`, and `server/src/app.test.ts`.
+- **P06 — One real coding CLI:**
+  - Selected and verified real CLI profile for Google Antigravity CLI (`agy`, version 1.4.0) at `C:\Users\h\AppData\Local\agy\bin\agy.exe`. Documented complete profile specification in `docs/profiles/antigravity.md`.
+  - Added `antigravity` profile ID to `shared/src/schemas/agent.ts` with backward compatibility for `gemini-cli`.
+  - Designed allowlisted profile config (`server/src/process/profileConfig.ts`) with safe executable resolution, standard install paths, system PATH lookup, and strict rejection of unallowlisted/arbitrary executables.
+  - Enforced safe argument array construction (`string[]`) preventing shell injection and shell string interpolation, along with strict environment allowlist filtering that strips server secrets and tokens.
+  - Implemented `PtyProcessAdapter` and `PtyProcessHandle` (`server/src/process/ptyAdapter.ts`) using `node-pty` with native ConPTY support on Windows (`useConpty: true`), handling dynamic resizing, stream normalization, input routing, graceful stop via Ctrl+C (`\x03`), and bounded forced stop fallback.
+  - Verified browser disconnect invariant: disconnecting or detaching viewers from `TerminalSessionManager` does not terminate or kill the underlying running PTY process.
+  - Built restart reconciliation (`reconcileStaleStates()`) in `AgentService` ensuring server restarts safely reconcile previously running agents in DB and in-memory snapshots to stopped/error states with clear explanatory error messages, never falsely reporting dead processes as running.
+  - Verified test suites across `profileConfig.test.ts`, `ptyAdapter.test.ts`, `realCli.test.ts`, and existing integration tests.
 
 ## Latest session
 - **Date:** 2026-10-17
-- **Phase attempted:** P05 — Terminal sessions and sockets
+- **Phase attempted:** P06 — One real coding CLI
 - **Files changed:**
-  - `shared/src/schemas/socketEvents.ts`
-  - `shared/src/schemas/socketEvents.test.ts`
-  - `shared/src/index.ts`
-  - `server/src/terminal/ringBuffer.ts`
-  - `server/src/terminal/ringBuffer.test.ts`
-  - `server/src/terminal/terminalSessionManager.ts`
-  - `server/src/terminal/terminalSessionManager.test.ts`
-  - `server/src/terminal/index.ts`
+  - `docs/profiles/antigravity.md`
+  - `shared/src/schemas/agent.ts`
+  - `server/package.json`
+  - `package-lock.json`
   - `server/src/domain/errors.ts`
-  - `server/src/socket.ts`
-  - `server/src/socket.test.ts`
+  - `server/src/process/interfaces.ts`
+  - `server/src/process/profileConfig.ts`
+  - `server/src/process/profileConfig.test.ts`
+  - `server/src/process/ptyAdapter.ts`
+  - `server/src/process/ptyAdapter.test.ts`
+  - `server/src/process/processManager.ts`
+  - `server/src/process/processManager.test.ts`
+  - `server/src/process/realCli.test.ts`
+  - `server/src/process/index.ts`
+  - `server/src/services/agentService.ts`
   - `server/src/server.ts`
-  - `server/src/app.ts`
-  - `server/src/app.test.ts`
-  - `server/src/dev/terminalHarnessHtml.ts`
-  - `scripts/dev-terminal-harness.ts`
   - `IMPLEMENTATION_STATUS.md`
 - **Commands/tests run:**
-  - `npm test`: Vitest ran 27 test files (177 tests), 100% passed.
+  - `npm test`: Vitest ran 30 test files (196 tests), 100% passed.
   - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
   - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed with 0 errors.
   - `npm run build`: `tsc -b` compiled all packages cleanly with 0 errors.
-- **Actual results:** All acceptance criteria for Phase 05 met and verified.
+- **Actual results:** All acceptance criteria for Phase 06 met and verified.
+- **Git commit:** `90ae78d` ("Phase 06: One allowlisted real CLI and safe process handling")
 
 ## Blockers / known issues
 - None recorded.
 
 ## Exact next action
-1. Read `phases/P06-real-cli.md` only.
-2. Implement Phase 06: One allowlisted real CLI and safe process handling.
+1. Read `phases/P07-tasks.md` only.
+2. Implement Phase 07: Task creation, prompt preview, execution coordination.
 3. Run relevant tests, verify exit codes, and update `IMPLEMENTATION_STATUS.md`.
