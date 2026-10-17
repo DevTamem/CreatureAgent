@@ -14,12 +14,16 @@ import { SqliteDeskRepository } from './repositories/sqlite/deskRepository.js';
 import { ConfigService } from './services/configService.js';
 import { AgentService } from './services/agentService.js';
 import { ProcessManager } from './process/processManager.js';
+import { TerminalSessionManager } from './terminal/index.js';
+import { AgentEventEmitter, type IAgentEventEmitter } from './domain/events.js';
 
 export interface ServerDependencies {
   dbManager?: DatabaseManager;
   configService?: ConfigService;
   agentService?: AgentService;
   processManager?: ProcessManager;
+  sessionManager?: TerminalSessionManager;
+  events?: IAgentEventEmitter;
 }
 
 export interface CreatureServer {
@@ -31,6 +35,8 @@ export interface CreatureServer {
   configService: ConfigService;
   agentService: AgentService;
   processManager: ProcessManager;
+  sessionManager: TerminalSessionManager;
+  events: IAgentEventEmitter;
   shutdownManager: GracefulShutdownManager;
   start: () => Promise<{ host: string; port: number }>;
   stop: () => Promise<void>;
@@ -56,22 +62,42 @@ export function createServer(
   const configRepo = new SqliteConfigRepository(dbManager.getDb());
   const configService = dependencies.configService ?? new ConfigService(configRepo);
 
+  // Initialize Events emitter
+  const events =
+    dependencies.events ??
+    (dependencies.agentService?.events ?? new AgentEventEmitter());
+
   // Initialize ProcessManager
   const processManager =
     dependencies.processManager ??
-    new ProcessManager(configService);
+    new ProcessManager(configService, events);
 
   // Initialize Agent Repository, Desk Repository, and Agent Service
   const agentRepo = new SqliteAgentRepository(dbManager.getDb());
   const deskRepo = new SqliteDeskRepository(dbManager.getDb());
   const agentService =
     dependencies.agentService ??
-    new AgentService(agentRepo, deskRepo, configService, undefined, processManager);
+    new AgentService(agentRepo, deskRepo, configService, events, processManager);
+
+  // Initialize TerminalSessionManager
+  const sessionManager =
+    dependencies.sessionManager ??
+    new TerminalSessionManager(processManager, events);
 
   const app = createApp(config, { configService, agentService });
   const httpServer = http.createServer(app);
-  const io = setupSocketServer(httpServer, config);
+  const io = setupSocketServer(httpServer, config, {
+    agentService,
+    processManager,
+    sessionManager,
+    events
+  });
   const shutdownManager = new GracefulShutdownManager(httpServer, io);
+
+  // Register terminal session manager cleanup in graceful shutdown
+  shutdownManager.registerCleanupHook('terminal-sessions', async () => {
+    sessionManager.dispose();
+  });
 
   // Register process manager cleanup in graceful shutdown
   shutdownManager.registerCleanupHook('process-manager', async () => {
@@ -123,6 +149,8 @@ export function createServer(
     configService,
     agentService,
     processManager,
+    sessionManager,
+    events,
     shutdownManager,
     start,
     stop,

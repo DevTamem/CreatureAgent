@@ -64,6 +64,17 @@ export function createApp(config: ServerConfig, services?: AppServices): Express
     app.use('/api/agents', createAgentRouter(services.agentService));
   }
 
+  // Developer terminal harness (dev only, P05.5)
+  if (config.nodeEnv !== 'production') {
+    const serveHarness = async (_req: express.Request, res: express.Response) => {
+      const { DEV_TERMINAL_HARNESS_HTML } = await import('./dev/terminalHarnessHtml.js');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(DEV_TERMINAL_HARNESS_HTML);
+    };
+    app.get('/dev-terminal', serveHarness);
+    app.get('/dev/terminal', serveHarness);
+  }
+
   // Not found & Error handling
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P05 — not started
-- **Last completed phase:** P04 — Mock process adapter and lifecycle
-- **Overall status:** In progress (5/18 phases complete)
-- **Last verified commit:** 6e54be2 (Phase 04 Completed: Process adapter, deterministic mock, and ProcessManager lifecycle)
+- **Current phase:** P06 — not started
+- **Last completed phase:** P05 — Terminal sessions and sockets
+- **Overall status:** In progress (6/18 phases complete)
+- **Last verified commit:** Pending commit (Phase 05 Completed: Terminal sessions and socket transport)
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -63,38 +63,46 @@
   - Integrated `ProcessManager` into `AgentService` and server shutdown sequence, ensuring running only marked after successful spawn, and synchronizing runtime state and DB on process exit/crash.
   - Enhanced REST API router (`/api/agents`) with `POST /:id/start`, `POST /:id/stop`, `POST /:id/stdin` (and alias `POST /:id/input`), and `POST /:id/resize` with input validation, graceful/forced stop fallback, and predictable repeated lifecycle handling.
   - Added unit test suite in `server/src/process/mockAdapter.test.ts` and `server/src/process/processManager.test.ts` verifying all scenarios offline with zero timing-sensitive race conditions.
+- **P05 — Terminal sessions and sockets:**
+  - Built `BoundedOutputBuffer` ring buffer in `server/src/terminal/ringBuffer.ts` enforcing strict byte-level capacity limit with FIFO chunk eviction and multibyte-safe UTF-8 character boundary alignment (`sliceUtf8TailSafe`).
+  - Implemented `TerminalSessionManager` in `server/src/terminal/terminalSessionManager.ts` mapping agent to stable session IDs, supporting multi-viewer attach/detach, bounded history, input routing, resizing, sequence numbers, and TTL-based exited session cleanup. Enforced strict invariants: attach never spawns a process, detach never terminates a process, and input to dead/missing sessions or unauthorized viewers is rejected.
+  - Defined validated Zod event schemas in `@creature/shared` (`TerminalAttachPayloadSchema`, `TerminalDetachPayloadSchema`, `TerminalInputPayloadSchema`, `TerminalResizePayloadSchema`, `AgentSubscribePayloadSchema`, `AgentUnsubscribePayloadSchema`, `StateSnapshotPayloadSchema`, `AgentStatePayloadSchema`, `TaskStatePayloadSchema`, `TerminalAttachedPayloadSchema`, `TerminalOutputPayloadSchema`, `TerminalExitPayloadSchema`, `OperationErrorPayloadSchema`, `NotificationCreatedPayloadSchema`).
+  - Enhanced Socket.IO transport in `server/src/socket.ts` with domain event broadcasting (`agent:state`, `operation:error`), bounded output chunking (max 4KB chunks), rate limiting (100 inputs/sec per socket), slow-consumer protection, repeated attach and reconnect handling with snapshot request and explicit reattach, and clean disconnect listener eviction.
+  - Created interactive developer terminal harness web page served at `GET /dev-terminal` (and `GET /dev/terminal`) and CLI harness script `scripts/dev-terminal-harness.ts` allowing humans to independently test mock terminals, resize, detach, reattach, and mock lifecycle failure/success.
+  - Verified with comprehensive unit and integration test suites in `server/src/terminal/ringBuffer.test.ts`, `server/src/terminal/terminalSessionManager.test.ts`, `shared/src/schemas/socketEvents.test.ts`, `server/src/socket.test.ts`, and `server/src/app.test.ts`.
 
 ## Latest session
 - **Date:** 2026-10-17
-- **Phase attempted:** P04 — Mock process adapter and lifecycle
+- **Phase attempted:** P05 — Terminal sessions and sockets
 - **Files changed:**
-  - `shared/src/schemas/agent.ts`
-  - `shared/src/schemas/agent.test.ts`
+  - `shared/src/schemas/socketEvents.ts`
+  - `shared/src/schemas/socketEvents.test.ts`
+  - `shared/src/index.ts`
+  - `server/src/terminal/ringBuffer.ts`
+  - `server/src/terminal/ringBuffer.test.ts`
+  - `server/src/terminal/terminalSessionManager.ts`
+  - `server/src/terminal/terminalSessionManager.test.ts`
+  - `server/src/terminal/index.ts`
   - `server/src/domain/errors.ts`
-  - `server/src/domain/events.ts`
-  - `server/src/process/interfaces.ts`
-  - `server/src/process/mockAdapter.ts`
-  - `server/src/process/mockAdapter.test.ts`
-  - `server/src/process/processManager.ts`
-  - `server/src/process/processManager.test.ts`
-  - `server/src/process/index.ts`
-  - `server/src/services/agentService.ts`
-  - `server/src/routes/agentRoutes.ts`
-  - `server/src/routes/agent.test.ts`
+  - `server/src/socket.ts`
+  - `server/src/socket.test.ts`
   - `server/src/server.ts`
-  - `server/src/index.ts`
+  - `server/src/app.ts`
+  - `server/src/app.test.ts`
+  - `server/src/dev/terminalHarnessHtml.ts`
+  - `scripts/dev-terminal-harness.ts`
   - `IMPLEMENTATION_STATUS.md`
 - **Commands/tests run:**
-  - `npm test`: Vitest ran 24 test files (144 tests), 100% passed.
+  - `npm test`: Vitest ran 27 test files (177 tests), 100% passed.
   - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
   - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed with 0 errors.
   - `npm run build`: `tsc -b` compiled all packages cleanly with 0 errors.
-- **Actual results:** All acceptance criteria for Phase 04 met and verified.
+- **Actual results:** All acceptance criteria for Phase 05 met and verified.
 
 ## Blockers / known issues
 - None recorded.
 
 ## Exact next action
-1. Read `phases/P05-terminal-sessions.md` only.
-2. Implement Phase 05: Bounded terminal output and socket transport.
+1. Read `phases/P06-real-cli.md` only.
+2. Implement Phase 06: One allowlisted real CLI and safe process handling.
 3. Run relevant tests, verify exit codes, and update `IMPLEMENTATION_STATUS.md`.
