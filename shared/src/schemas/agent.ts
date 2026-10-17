@@ -5,6 +5,7 @@ import { IsoDateTimeSchema } from './timestamp.js';
 
 export const APPROVED_PROFILE_IDS = [
   'mock',
+  'antigravity',
   'gemini-cli',
   'claude-code',
   'aider',
@@ -12,7 +13,7 @@ export const APPROVED_PROFILE_IDS = [
 ] as const;
 
 export const ApprovedProfileIdSchema = z
-  .enum(['mock', 'gemini-cli', 'claude-code', 'aider', 'codex'], {
+  .enum(['mock', 'antigravity', 'gemini-cli', 'claude-code', 'aider', 'codex'], {
     errorMap: () => ({
       message: `Profile must be one of: ${APPROVED_PROFILE_IDS.join(', ')}`
     })

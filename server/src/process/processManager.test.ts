@@ -66,7 +66,7 @@ describe('ProcessManager (P04.3)', () => {
     expect(handle.agentId).toBe('agent-mock');
     expect(processManager.isRunning('agent-mock')).toBe(true);
 
-    const unsupportedAgent = createDummyAgent('agent-unsupported', 'gemini-cli');
+    const unsupportedAgent = createDummyAgent('agent-unsupported', 'claude-code');
     await expect(processManager.start(unsupportedAgent)).rejects.toThrow(InvalidProfileError);
   });
 

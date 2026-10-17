@@ -6,6 +6,7 @@ import type {
   ProcessSpawnOptions
 } from './interfaces.js';
 import { MockProcessAdapter } from './mockAdapter.js';
+import { PtyProcessAdapter } from './ptyAdapter.js';
 import type { ConfigService } from '../services/configService.js';
 import type { IAgentEventEmitter } from '../domain/events.js';
 import {
@@ -23,6 +24,12 @@ export interface StartProcessOptions {
   mockOptions?: ProcessSpawnOptions['mockOptions'];
   taskId?: string;
   sessionId?: string;
+  prompt?: string;
+  mode?: 'auto' | 'plan' | 'accept-edits';
+  model?: string;
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  customExecutablePath?: string;
+  extraArgs?: string[];
 }
 
 export interface StopProcessOptions {
@@ -44,6 +51,8 @@ export class ProcessManager {
   ) {
     // Register default mock process adapter
     this.registerAdapter(new MockProcessAdapter());
+    // Register real CLI node-pty adapter
+    this.registerAdapter(new PtyProcessAdapter());
   }
 
   public registerAdapter(adapter: IProcessAdapter): void {
@@ -100,6 +109,12 @@ export class ProcessManager {
         workspacePath: agent.workspace,
         cols: options?.cols ?? 80,
         rows: options?.rows ?? 24,
+        prompt: options?.prompt,
+        mode: options?.mode,
+        model: options?.model,
+        effort: options?.effort,
+        customExecutablePath: options?.customExecutablePath,
+        extraArgs: options?.extraArgs,
         mockScenario: options?.mockScenario,
         mockOptions: options?.mockOptions
       });

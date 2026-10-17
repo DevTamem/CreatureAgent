@@ -45,6 +45,12 @@ export interface ProcessSpawnOptions {
   cols?: number;
   rows?: number;
   env?: Record<string, string>;
+  prompt?: string;
+  mode?: 'auto' | 'plan' | 'accept-edits';
+  model?: string;
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  customExecutablePath?: string;
+  extraArgs?: string[];
   mockScenario?: MockScenarioType;
   mockOptions?: MockScenarioOptions;
 }

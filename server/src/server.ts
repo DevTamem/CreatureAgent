@@ -79,6 +79,11 @@ export function createServer(
     dependencies.agentService ??
     new AgentService(agentRepo, deskRepo, configService, events, processManager);
 
+  // Reconcile stale agent states on server startup (P06.5)
+  void agentService.reconcileStaleStates().catch((err) => {
+    logger.warn('Failed to reconcile stale agent states on server startup:', err);
+  });
+
   // Initialize TerminalSessionManager
   const sessionManager =
     dependencies.sessionManager ??
