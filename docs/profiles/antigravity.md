@@ -45,3 +45,4 @@ Only safe, necessary environment variables are forwarded to the child process:
 - System runtime: `PATH`, `PATHEXT`, `SYSTEMROOT`, `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `HOME`, `HOMEPATH`, `HOMEDRIVE`, `TEMP`, `TMP`, `SHELL`, `TERM`, `COLORTERM`, `LANG`, `LC_ALL`, `NODE_ENV`.
 - Auth credentials: `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `ANTIGRAVITY_API_KEY`.
 All other environment variables (such as server tokens, database connection paths, and internal secrets) are explicitly stripped.
+

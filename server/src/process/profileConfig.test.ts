@@ -150,3 +150,4 @@ describe('Profile Config & Allowlist (P06.1 & P06.2)', () => {
     });
   });
 });
+

@@ -156,3 +156,4 @@ describe('node-pty Process Adapter (P06.3)', () => {
     expect(handle.isAlive()).toBe(false);
   });
 });
+
