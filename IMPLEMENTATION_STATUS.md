@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P04 — not started
-- **Last completed phase:** P03 — Agent domain model
-- **Overall status:** In progress (4/18 phases complete)
-- **Last verified commit:** c2757d2 (Phase 03 Completed: Agent domain model, transitions, persistence, and REST API)
+- **Current phase:** P05 — not started
+- **Last completed phase:** P04 — Mock process adapter and lifecycle
+- **Overall status:** In progress (5/18 phases complete)
+- **Last verified commit:** 6e54be2 (Phase 04 Completed: Process adapter, deterministic mock, and ProcessManager lifecycle)
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -56,45 +56,45 @@
   - Built `AgentService` coordinating persistence, in-memory runtime snapshots, state transitions, desk uniqueness enforcement, approved profile validation, launch boundary checks, concurrency-limit policy (`maxConcurrentProcesses`), and decoupled domain events (`AgentEventEmitter`).
   - Implemented safe archive policy ensuring active running processes cannot be silently killed on archive.
   - Mounted REST API router (`/api/agents`) supporting list, get, create, update, archive, start, and stop with normalized API error payloads.
+- **P04 — Process adapter and mock:**
+  - Designed typed process interfaces in `server/src/process/interfaces.ts` (`IProcessHandle`, `IProcessAdapter`, `ProcessSpawnOptions`, `ProcessExitPayload`, `ProcessDimensions`) without leaking native PTY handles.
+  - Implemented deterministic `MockProcessHandle` and `MockProcessAdapter` in `server/src/process/mockAdapter.ts` supporting welcome banner, controlled output chunks, input echo, explicit needs-input state and prompt, success exit (0), non-zero exit, startup failure, abrupt crash, interactive test control commands, graceful stop, and forced stop.
+  - Built `ProcessManager` in `server/src/process/processManager.ts` enforcing profile-based adapter selection, concurrency limit enforcement (`maxConcurrentProcesses`), duplicate start prevention, live in-memory handle retention, normalized event dispatching (`process:output`, `process:exit`, `agent:error`), automatic listener cleanup, and bounded forced-stop fallback when graceful stop hangs.
+  - Integrated `ProcessManager` into `AgentService` and server shutdown sequence, ensuring running only marked after successful spawn, and synchronizing runtime state and DB on process exit/crash.
+  - Enhanced REST API router (`/api/agents`) with `POST /:id/start`, `POST /:id/stop`, `POST /:id/stdin` (and alias `POST /:id/input`), and `POST /:id/resize` with input validation, graceful/forced stop fallback, and predictable repeated lifecycle handling.
+  - Added unit test suite in `server/src/process/mockAdapter.test.ts` and `server/src/process/processManager.test.ts` verifying all scenarios offline with zero timing-sensitive race conditions.
 
 ## Latest session
 - **Date:** 2026-10-17
-- **Phase attempted:** P03 — Agent domain model
+- **Phase attempted:** P04 — Mock process adapter and lifecycle
 - **Files changed:**
   - `shared/src/schemas/agent.ts`
   - `shared/src/schemas/agent.test.ts`
-  - `shared/src/schemas/entities.ts`
-  - `shared/src/domain/transitions.ts`
-  - `shared/src/domain/transitions.test.ts`
-  - `shared/src/index.ts`
-  - `server/src/db/migrations/002_agent_domain.ts`
-  - `server/src/db/migrations/index.ts`
-  - `server/src/db/migrations.test.ts`
-  - `server/src/repositories/interfaces.ts`
-  - `server/src/repositories/sqlite/agentRepository.ts`
   - `server/src/domain/errors.ts`
   - `server/src/domain/events.ts`
-  - `server/src/utils/workspaceValidation.ts`
-  - `server/src/utils/workspaceValidation.test.ts`
+  - `server/src/process/interfaces.ts`
+  - `server/src/process/mockAdapter.ts`
+  - `server/src/process/mockAdapter.test.ts`
+  - `server/src/process/processManager.ts`
+  - `server/src/process/processManager.test.ts`
+  - `server/src/process/index.ts`
   - `server/src/services/agentService.ts`
-  - `server/src/services/agentService.test.ts`
   - `server/src/routes/agentRoutes.ts`
   - `server/src/routes/agent.test.ts`
-  - `server/src/app.ts`
   - `server/src/server.ts`
   - `server/src/index.ts`
   - `IMPLEMENTATION_STATUS.md`
 - **Commands/tests run:**
-  - `npm test`: Vitest ran 22 test files (119 tests), 100% passed.
+  - `npm test`: Vitest ran 24 test files (144 tests), 100% passed.
   - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
-  - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed across shared, server, client packages with 0 errors.
-  - `npm run build`: `tsc -b` compiled all packages cleanly.
-- **Actual results:** All acceptance criteria for Phase 03 met and verified.
+  - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed with 0 errors.
+  - `npm run build`: `tsc -b` compiled all packages cleanly with 0 errors.
+- **Actual results:** All acceptance criteria for Phase 04 met and verified.
 
 ## Blockers / known issues
 - None recorded.
 
 ## Exact next action
-1. Read `phases/P04-process-adapter.md` only.
-2. Implement Phase 04: Mock process adapter and lifecycle.
+1. Read `phases/P05-terminal-sessions.md` only.
+2. Implement Phase 05: Bounded terminal output and socket transport.
 3. Run relevant tests, verify exit codes, and update `IMPLEMENTATION_STATUS.md`.
