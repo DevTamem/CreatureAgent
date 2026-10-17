@@ -80,3 +80,43 @@ export class ProcessSpawnError extends Error {
   }
 }
 
+export class SessionNotFoundError extends Error {
+  public readonly code = 'SESSION_NOT_FOUND';
+  public readonly statusCode = 404;
+
+  constructor(sessionIdOrAgentId: string) {
+    super(`Terminal session '${sessionIdOrAgentId}' not found`);
+    this.name = 'SessionNotFoundError';
+  }
+}
+
+export class SessionClosedError extends Error {
+  public readonly code = 'SESSION_CLOSED';
+  public readonly statusCode = 400;
+
+  constructor(sessionId: string) {
+    super(`Terminal session '${sessionId}' is closed or exited`);
+    this.name = 'SessionClosedError';
+  }
+}
+
+export class UnauthorizedViewerError extends Error {
+  public readonly code = 'UNAUTHORIZED_VIEWER';
+  public readonly statusCode = 403;
+
+  constructor(message: string = 'Viewer is not authorized or attached to this terminal session') {
+    super(message);
+    this.name = 'UnauthorizedViewerError';
+  }
+}
+
+export class RateLimitExceededError extends Error {
+  public readonly code = 'RATE_LIMIT_EXCEEDED';
+  public readonly statusCode = 429;
+
+  constructor(message: string = 'Terminal rate limit exceeded. Please slow down.') {
+    super(message);
+    this.name = 'RateLimitExceededError';
+  }
+}
+

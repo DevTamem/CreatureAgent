@@ -92,5 +92,16 @@ describe('Express App and HTTP API', () => {
     expect(res.body.code).toBe('INTERNAL_ERROR');
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it('serves dev-only terminal harness HTML page on GET /dev-terminal', async () => {
+    const res = await request(app)
+      .get('/dev-terminal')
+      .expect(200);
+
+    expect(res.headers['content-type']).toContain('text/html');
+    expect(res.text).toContain('[DEV ONLY]');
+    expect(res.text).toContain('Terminal Transport Harness');
+    expect(res.text).toContain('terminal:attach');
+  });
 });
 

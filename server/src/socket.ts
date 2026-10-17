@@ -1,11 +1,65 @@
 import { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer, type Socket } from 'socket.io';
+import {
+  TerminalAttachPayloadSchema,
+  TerminalDetachPayloadSchema,
+  TerminalInputPayloadSchema,
+  TerminalResizePayloadSchema,
+  AgentSubscribePayloadSchema,
+  AgentUnsubscribePayloadSchema,
+  type StateSnapshotPayload,
+  type TerminalAttachedPayload,
+  type TerminalOutputPayload,
+  type TerminalExitPayload,
+  type OperationErrorPayload,
+  type AgentStatePayload,
+  type AgentRuntimeState
+} from '@creature/shared';
 import { type ServerConfig } from './config.js';
 import { logger } from './logger.js';
+import type { AgentService } from './services/agentService.js';
+import type { ProcessManager } from './process/processManager.js';
+import type { TerminalSessionManager } from './terminal/terminalSessionManager.js';
+import type { IAgentEventEmitter } from './domain/events.js';
+
+export interface SocketDependencies {
+  agentService?: AgentService;
+  processManager?: ProcessManager;
+  sessionManager?: TerminalSessionManager;
+  events?: IAgentEventEmitter;
+}
+
+/**
+ * Splits large string into UTF-8 safe chunks of max byte size.
+ */
+export function chunkString(str: string, maxBytes: number = 4096): string[] {
+  if (Buffer.byteLength(str, 'utf-8') <= maxBytes) {
+    return [str];
+  }
+
+  const chunks: string[] = [];
+  const buf = Buffer.from(str, 'utf-8');
+  let offset = 0;
+
+  while (offset < buf.length) {
+    let end = Math.min(offset + maxBytes, buf.length);
+    // Ensure we do not slice in the middle of a multibyte UTF-8 sequence
+    if (end < buf.length) {
+      while (end > offset && (buf[end] & 0xc0) === 0x80) {
+        end--;
+      }
+    }
+    chunks.push(buf.subarray(offset, end).toString('utf-8'));
+    offset = end;
+  }
+
+  return chunks;
+}
 
 export function setupSocketServer(
   httpServer: HttpServer,
-  config: ServerConfig
+  config: ServerConfig,
+  dependencies: SocketDependencies = {}
 ): SocketIOServer {
   const isOriginAllowed = (origin: string | undefined): boolean => {
     if (!origin) return true; // non-browser clients may not send origin
@@ -38,6 +92,91 @@ export function setupSocketServer(
     }
   });
 
+  const { agentService, sessionManager, events } = dependencies;
+  let snapshotSeqCounter = 0;
+
+  // Bind domain events to Socket.IO ONCE at initialization
+  if (events && sessionManager) {
+    events.on('process:output', (event) => {
+      const data = event.payload?.data;
+      if (typeof data !== 'string' || !data) return;
+
+      const result = sessionManager.appendOutput(event.agentId, data);
+      if (!result) return;
+
+      const { session } = result;
+      // Chunk output to ensure bounded socket packets and prevent slow-consumer buffer issues
+      const chunks = chunkString(data, 4096);
+      for (const chunk of chunks) {
+        const payload: TerminalOutputPayload = {
+          sessionId: session.id,
+          agentId: session.agentId,
+          data: chunk,
+          seq: session.seq,
+          timestamp: new Date().toISOString()
+        };
+        io.to(`session:${session.id}`).emit('terminal:output', payload);
+      }
+    });
+
+    events.on('process:exit', (event) => {
+      const exitCode = typeof event.payload?.exitCode === 'number' ? event.payload.exitCode : 0;
+      const signal = typeof event.payload?.signal === 'string' ? event.payload.signal : undefined;
+      const session = sessionManager.markExited(event.agentId, { exitCode, signal });
+
+      if (session) {
+        const payload: TerminalExitPayload = {
+          sessionId: session.id,
+          agentId: session.agentId,
+          exitCode,
+          signal,
+          timestamp: new Date().toISOString()
+        };
+        io.to(`session:${session.id}`).emit('terminal:exit', payload);
+      }
+    });
+
+    const emitAgentState = (agentId: string) => {
+      if (!agentService) return;
+      const runtimeState = agentService.getRuntimeState(agentId);
+      if (runtimeState) {
+        const payload: AgentStatePayload = {
+          agentId,
+          runtimeState,
+          timestamp: new Date().toISOString()
+        };
+        io.to(`agent:${agentId}`).emit('agent:state', payload);
+        io.to('agents:all').emit('agent:state', payload);
+      }
+    };
+
+    events.on('agent:status_changed', (event) => {
+      emitAgentState(event.agentId);
+    });
+
+    events.on('agent:started', (event) => {
+      emitAgentState(event.agentId);
+    });
+
+    events.on('agent:stopped', (event) => {
+      emitAgentState(event.agentId);
+    });
+
+    events.on('agent:error', (event) => {
+      const errorMsg =
+        typeof event.payload?.error === 'string' ? event.payload.error : 'Unknown agent error';
+      const payload: OperationErrorPayload = {
+        code: 'AGENT_ERROR',
+        message: errorMsg,
+        context: `agent:${event.agentId}`,
+        timestamp: new Date().toISOString()
+      };
+      io.to(`agent:${event.agentId}`).emit('operation:error', payload);
+      io.to('agents:all').emit('operation:error', payload);
+    });
+  }
+
+  // Socket connection lifecycle
   io.on('connection', (socket: Socket) => {
     logger.info(`Socket client connected: ${socket.id}`, {
       socketId: socket.id,
@@ -46,6 +185,24 @@ export function setupSocketServer(
       origin: socket.handshake.headers.origin
     });
 
+    const attachedSessions = new Set<string>();
+
+    // Rate limiting tracking for terminal input (max 100 inputs / second per socket)
+    let inputCountInWindow = 0;
+    let windowStartTime = Date.now();
+    const MAX_INPUTS_PER_SECOND = 100;
+
+    const checkRateLimit = (): boolean => {
+      const now = Date.now();
+      if (now - windowStartTime >= 1000) {
+        inputCountInWindow = 0;
+        windowStartTime = now;
+      }
+      inputCountInWindow++;
+      return inputCountInWindow <= MAX_INPUTS_PER_SECOND;
+    };
+
+    // Keepalive ping / pong
     socket.on('ping', (ack) => {
       if (typeof ack === 'function') {
         ack({ pong: true, timestamp: Date.now() });
@@ -54,14 +211,242 @@ export function setupSocketServer(
       }
     });
 
+    // Client requests complete state snapshot (P05.3 / P05.4)
+    socket.on('state:snapshot', async () => {
+      if (!agentService) return;
+      try {
+        const agents = await agentService.listAgents();
+        const runtimeStates: Record<string, AgentRuntimeState> = {};
+        for (const agent of agents) {
+          const state = agentService.getRuntimeState(agent.id);
+          if (state) {
+            runtimeStates[agent.id] = state;
+          }
+        }
+
+        const snapshot: StateSnapshotPayload = {
+          agents,
+          runtimeStates,
+          tasks: [],
+          timestamp: new Date().toISOString(),
+          seq: ++snapshotSeqCounter
+        };
+
+        socket.emit('state:snapshot', snapshot);
+      } catch (err: unknown) {
+        const error = err as Error;
+        const errorPayload: OperationErrorPayload = {
+          code: 'SNAPSHOT_ERROR',
+          message: error.message || 'Failed to generate state snapshot',
+          context: 'state:snapshot',
+          timestamp: new Date().toISOString()
+        };
+        socket.emit('operation:error', errorPayload);
+      }
+    });
+
+    // Agent room subscription
+    socket.on('agent:subscribe', (data) => {
+      const parsed = AgentSubscribePayloadSchema.safeParse(data ?? {});
+      if (!parsed.success) {
+        const errorPayload: OperationErrorPayload = {
+          code: 'INVALID_PAYLOAD',
+          message: parsed.error.message,
+          context: 'agent:subscribe',
+          timestamp: new Date().toISOString()
+        };
+        socket.emit('operation:error', errorPayload);
+        return;
+      }
+
+      if (parsed.data.agentId) {
+        socket.join(`agent:${parsed.data.agentId}`);
+      } else {
+        socket.join('agents:all');
+      }
+    });
+
+    socket.on('agent:unsubscribe', (data) => {
+      const parsed = AgentUnsubscribePayloadSchema.safeParse(data ?? {});
+      if (!parsed.success) return;
+
+      if (parsed.data.agentId) {
+        socket.leave(`agent:${parsed.data.agentId}`);
+      } else {
+        socket.leave('agents:all');
+      }
+    });
+
+    // Terminal attach
+    socket.on('terminal:attach', (data) => {
+      if (!sessionManager) {
+        socket.emit('operation:error', {
+          code: 'TERMINAL_NOT_AVAILABLE',
+          message: 'Terminal session manager is not available',
+          context: 'terminal:attach',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+        return;
+      }
+
+      const parsed = TerminalAttachPayloadSchema.safeParse(data);
+      if (!parsed.success) {
+        socket.emit('operation:error', {
+          code: 'INVALID_PAYLOAD',
+          message: parsed.error.message,
+          context: 'terminal:attach',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+        return;
+      }
+
+      try {
+        const { session } = sessionManager.attach(parsed.data.agentId, socket.id, {
+          cols: parsed.data.cols,
+          rows: parsed.data.rows
+        });
+
+        socket.join(`session:${session.id}`);
+        attachedSessions.add(session.id);
+
+        const attachedPayload: TerminalAttachedPayload = {
+          sessionId: session.id,
+          agentId: session.agentId,
+          history: session.buffer.getHistory(),
+          cols: session.dimensions.cols,
+          rows: session.dimensions.rows,
+          status: session.status,
+          seq: session.seq,
+          timestamp: new Date().toISOString()
+        };
+
+        socket.emit('terminal:attached', attachedPayload);
+      } catch (err: unknown) {
+        const error = err as Error & { code?: string };
+        socket.emit('operation:error', {
+          code: error.code || 'ATTACH_FAILED',
+          message: error.message || 'Failed to attach to terminal session',
+          context: 'terminal:attach',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+      }
+    });
+
+    // Terminal detach
+    socket.on('terminal:detach', (data) => {
+      if (!sessionManager) return;
+      const parsed = TerminalDetachPayloadSchema.safeParse(data);
+      if (!parsed.success) return;
+
+      sessionManager.detach(parsed.data.sessionId, socket.id);
+      socket.leave(`session:${parsed.data.sessionId}`);
+      attachedSessions.delete(parsed.data.sessionId);
+    });
+
+    // Terminal input
+    socket.on('terminal:input', (data) => {
+      if (!sessionManager) return;
+
+      if (!checkRateLimit()) {
+        socket.emit('operation:error', {
+          code: 'RATE_LIMIT_EXCEEDED',
+          message: 'Terminal input rate limit exceeded. Please throttle your input.',
+          context: 'terminal:input',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+        return;
+      }
+
+      const parsed = TerminalInputPayloadSchema.safeParse(data);
+      if (!parsed.success) {
+        socket.emit('operation:error', {
+          code: 'INVALID_PAYLOAD',
+          message: parsed.error.message,
+          context: 'terminal:input',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+        return;
+      }
+
+      // Reject unauthorized input if client never attached to this session
+      if (!attachedSessions.has(parsed.data.sessionId)) {
+        socket.emit('operation:error', {
+          code: 'UNAUTHORIZED_VIEWER',
+          message: `Socket is not attached to terminal session '${parsed.data.sessionId}'`,
+          context: 'terminal:input',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+        return;
+      }
+
+      try {
+        sessionManager.writeInput(parsed.data.sessionId, parsed.data.data, socket.id);
+      } catch (err: unknown) {
+        const error = err as Error & { code?: string };
+        socket.emit('operation:error', {
+          code: error.code || 'INPUT_FAILED',
+          message: error.message,
+          context: 'terminal:input',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+      }
+    });
+
+    // Terminal resize
+    socket.on('terminal:resize', (data) => {
+      if (!sessionManager) return;
+      const parsed = TerminalResizePayloadSchema.safeParse(data);
+      if (!parsed.success) {
+        socket.emit('operation:error', {
+          code: 'INVALID_PAYLOAD',
+          message: parsed.error.message,
+          context: 'terminal:resize',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+        return;
+      }
+
+      if (!attachedSessions.has(parsed.data.sessionId)) {
+        socket.emit('operation:error', {
+          code: 'UNAUTHORIZED_VIEWER',
+          message: `Socket is not attached to terminal session '${parsed.data.sessionId}'`,
+          context: 'terminal:resize',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+        return;
+      }
+
+      try {
+        sessionManager.resize(
+          parsed.data.sessionId,
+          parsed.data.cols,
+          parsed.data.rows,
+          socket.id
+        );
+      } catch (err: unknown) {
+        const error = err as Error & { code?: string };
+        socket.emit('operation:error', {
+          code: error.code || 'RESIZE_FAILED',
+          message: error.message,
+          context: 'terminal:resize',
+          timestamp: new Date().toISOString()
+        } satisfies OperationErrorPayload);
+      }
+    });
+
+    // Cleanup on disconnect
     socket.on('disconnect', (reason) => {
       logger.info(`Socket client disconnected: ${socket.id}`, {
         socketId: socket.id,
         reason
       });
+
+      if (sessionManager) {
+        sessionManager.detachViewerFromAll(socket.id);
+      }
+      attachedSessions.clear();
     });
   });
 
   return io;
 }
-
