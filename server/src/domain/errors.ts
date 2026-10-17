@@ -120,3 +120,24 @@ export class RateLimitExceededError extends Error {
   }
 }
 
+export class InvalidExecutableError extends Error {
+  public readonly code = 'INVALID_EXECUTABLE';
+  public readonly statusCode = 400;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidExecutableError';
+  }
+}
+
+export class ExecutableNotFoundError extends Error {
+  public readonly code = 'EXECUTABLE_NOT_FOUND';
+  public readonly statusCode = 404;
+
+  constructor(executableNameOrPath: string) {
+    super(`Executable '${executableNameOrPath}' not found on system`);
+    this.name = 'ExecutableNotFoundError';
+  }
+}
+
+

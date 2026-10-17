@@ -84,21 +84,50 @@ export class AgentService {
     });
   }
 
+  public async reconcileStaleStates(): Promise<number> {
+    const allAgents = await this.agentRepo.findAll({ includeArchived: true });
+    let reconciledCount = 0;
+    const now = new Date().toISOString();
+
+    for (const agent of allAgents) {
+      const isAlive = this.processManager.isRunning(agent.id);
+      if (!isAlive && (agent.status === 'running' || agent.status === 'waiting')) {
+        await this.agentRepo.update(agent.id, { status: 'stopped' });
+        const runtime = this.getOrCreateRuntimeState(agent);
+        runtime.status = 'stopped';
+        runtime.processStatus = 'stopped';
+        runtime.stoppedAt = now;
+        runtime.lastError = 'Server restarted; previous session was terminated';
+        runtime.updatedAt = now;
+        reconciledCount++;
+      }
+    }
+    return reconciledCount;
+  }
+
   private getOrCreateRuntimeState(agent: Agent): AgentRuntimeState {
     let state = this.runtimeStates.get(agent.id);
     if (!state) {
+      const isAlive = this.processManager.isRunning(agent.id);
+      const isStale =
+        !isAlive &&
+        (agent.status === 'running' ||
+          agent.status === 'waiting' ||
+          agent.processStatus === 'running');
       state = {
         agentId: agent.id,
-        status: agent.status ?? 'idle',
-        processStatus: agent.processStatus ?? 'stopped',
-        currentTaskId: agent.currentTaskId ?? null,
-        currentSessionId: agent.currentSessionId ?? null,
+        status: isStale ? 'stopped' : (agent.status ?? 'idle'),
+        processStatus: isStale ? 'stopped' : (agent.processStatus ?? 'stopped'),
+        currentTaskId: isStale ? null : (agent.currentTaskId ?? null),
+        currentSessionId: isStale ? null : (agent.currentSessionId ?? null),
         startedAt: agent.startedAt ?? null,
-        stoppedAt: agent.stoppedAt ?? null,
+        stoppedAt: isStale ? new Date().toISOString() : (agent.stoppedAt ?? null),
         exitCode: agent.exitCode ?? null,
         terminationSignal: agent.terminationSignal ?? null,
-        waitingReason: agent.waitingReason ?? null,
-        lastError: agent.lastError ?? null,
+        waitingReason: isStale ? null : (agent.waitingReason ?? null),
+        lastError: isStale
+          ? 'Server restarted; previous session was terminated'
+          : (agent.lastError ?? null),
         updatedAt: agent.updatedAt
       };
       this.runtimeStates.set(agent.id, state);
