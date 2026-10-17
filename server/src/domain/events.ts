@@ -5,7 +5,10 @@ export type AgentEventType =
   | 'agent:started'
   | 'agent:stopped'
   | 'agent:status_changed'
-  | 'agent:error';
+  | 'agent:error'
+  | 'process:output'
+  | 'process:exit'
+  | 'process:waiting';
 
 export interface AgentDomainEvent {
   type: AgentEventType;

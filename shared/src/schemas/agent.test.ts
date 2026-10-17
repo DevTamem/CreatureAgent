@@ -5,7 +5,10 @@ import {
   AgentRuntimeStateSchema,
   CreateAgentSchema,
   UpdateAgentSchema,
-  APPROVED_PROFILE_IDS
+  APPROVED_PROFILE_IDS,
+  ProcessStdinSchema,
+  ProcessResizeSchema,
+  StopAgentProcessSchema
 } from './agent.js';
 
 describe('Agent Schemas (P03.1)', () => {
@@ -224,6 +227,42 @@ describe('Agent Schemas (P03.1)', () => {
           unknownField: 'malicious'
         })
       ).toThrow();
+    });
+  });
+
+  describe('Process I/O and Control Schemas', () => {
+    it('validates ProcessStdinSchema', () => {
+      expect(ProcessStdinSchema.parse({ data: 'hello' }).data).toBe('hello');
+      expect(() => ProcessStdinSchema.parse({})).toThrow();
+      expect(() => ProcessStdinSchema.parse({ data: 123 })).toThrow();
+    });
+
+    it('validates ProcessResizeSchema with defaults and boundaries', () => {
+      const defaultResize = ProcessResizeSchema.parse({});
+      expect(defaultResize.cols).toBe(80);
+      expect(defaultResize.rows).toBe(24);
+
+      const customResize = ProcessResizeSchema.parse({ cols: 120, rows: 40 });
+      expect(customResize.cols).toBe(120);
+      expect(customResize.rows).toBe(40);
+
+      expect(() => ProcessResizeSchema.parse({ cols: 0, rows: 24 })).toThrow();
+      expect(() => ProcessResizeSchema.parse({ cols: 80, rows: -5 })).toThrow();
+    });
+
+    it('validates StopAgentProcessSchema', () => {
+      const stopped = StopAgentProcessSchema.parse({
+        exitCode: 0,
+        signal: 'SIGTERM',
+        force: false,
+        timeoutMs: 3000
+      });
+      expect(stopped.exitCode).toBe(0);
+      expect(stopped.signal).toBe('SIGTERM');
+      expect(stopped.force).toBe(false);
+      expect(stopped.timeoutMs).toBe(3000);
+
+      expect(() => StopAgentProcessSchema.parse({ timeoutMs: -10 })).toThrow();
     });
   });
 });

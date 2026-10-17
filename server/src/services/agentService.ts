@@ -22,7 +22,6 @@ import {
   DeskNotFoundError,
   DeskAlreadyOccupiedError,
   InvalidProfileError,
-  ConcurrencyLimitExceededError,
   AgentConflictError
 } from '../domain/errors.js';
 import {
@@ -30,28 +29,59 @@ import {
   type IAgentEventEmitter
 } from '../domain/events.js';
 import { assertWorkspaceAllowed } from '../utils/workspaceValidation.js';
+import {
+  ProcessManager,
+  type StartProcessOptions,
+  type StopProcessOptions
+} from '../process/processManager.js';
+import type { MockScenarioType, MockScenarioOptions } from '../process/interfaces.js';
 
-export interface StartAgentOptions {
+export interface StartAgentOptions extends StartProcessOptions {
   taskId?: string;
   sessionId?: string;
+  cols?: number;
+  rows?: number;
+  mockScenario?: MockScenarioType;
+  mockOptions?: MockScenarioOptions;
 }
 
-export interface StopAgentOptions {
+export interface StopAgentOptions extends StopProcessOptions {
   exitCode?: number;
   signal?: string;
+  force?: boolean;
+  timeoutMs?: number;
 }
 
 export class AgentService {
   private readonly runtimeStates = new Map<string, AgentRuntimeState>();
   public readonly events: IAgentEventEmitter;
+  private readonly processManager: ProcessManager;
 
   constructor(
     private readonly agentRepo: IAgentRepository,
     private readonly deskRepo: IDeskRepository,
     private readonly configService: ConfigService,
-    eventEmitter?: IAgentEventEmitter
+    eventEmitter?: IAgentEventEmitter,
+    processManager?: ProcessManager
   ) {
     this.events = eventEmitter ?? new AgentEventEmitter();
+    this.processManager =
+      processManager ?? new ProcessManager(this.configService, this.events);
+
+    // Synchronize agent runtime state and DB when processes terminate or error
+    this.events.on('process:exit', (evt) => {
+      void this.handleProcessExit(
+        evt.agentId,
+        evt.payload as { exitCode?: number; signal?: string }
+      );
+    });
+
+    this.events.on('agent:error', (evt) => {
+      void this.handleProcessError(
+        evt.agentId,
+        evt.payload as { error?: string }
+      );
+    });
   }
 
   private getOrCreateRuntimeState(agent: Agent): AgentRuntimeState {
@@ -227,6 +257,118 @@ export class AgentService {
     return merged;
   }
 
+  private async handleProcessExit(
+    agentId: string,
+    payload: { exitCode?: number; signal?: string }
+  ): Promise<void> {
+    const existing = await this.agentRepo.findById(agentId);
+    if (!existing) return;
+
+    const runtime = this.getOrCreateRuntimeState(existing);
+    if (runtime.processStatus === 'stopped') return;
+
+    const exitCode = payload.exitCode ?? 0;
+    const now = new Date().toISOString();
+
+    if (exitCode === 0) {
+      if (runtime.processStatus !== 'stopping') {
+        try {
+          transitionProcess(runtime.processStatus, 'stopping');
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        runtime.processStatus = transitionProcess('stopping', 'stopped');
+      } catch {
+        runtime.processStatus = 'stopped';
+      }
+      try {
+        runtime.status = transitionAgent(runtime.status, 'stopped');
+      } catch {
+        runtime.status = 'stopped';
+      }
+      runtime.stoppedAt = now;
+      runtime.exitCode = 0;
+      runtime.terminationSignal = payload.signal ?? null;
+      runtime.updatedAt = now;
+
+      await this.agentRepo.update(agentId, { status: runtime.status });
+
+      this.events.emit({
+        type: 'agent:stopped',
+        agentId,
+        timestamp: now,
+        payload: { agent: this.mergeRuntimeSnapshot(existing) }
+      });
+      this.events.emit({
+        type: 'agent:status_changed',
+        agentId,
+        timestamp: now,
+        payload: { status: runtime.status, processStatus: runtime.processStatus }
+      });
+    } else {
+      try {
+        runtime.processStatus = transitionProcess(runtime.processStatus, 'crashed');
+      } catch {
+        runtime.processStatus = 'crashed';
+      }
+      try {
+        runtime.status = transitionAgent(runtime.status, 'error');
+      } catch {
+        runtime.status = 'error';
+      }
+      runtime.stoppedAt = now;
+      runtime.exitCode = exitCode;
+      runtime.terminationSignal = payload.signal ?? null;
+      runtime.lastError = `Process exited with code ${exitCode}`;
+      runtime.updatedAt = now;
+
+      await this.agentRepo.update(agentId, { status: runtime.status });
+
+      this.events.emit({
+        type: 'agent:status_changed',
+        agentId,
+        timestamp: now,
+        payload: { status: runtime.status, processStatus: runtime.processStatus }
+      });
+    }
+  }
+
+  private async handleProcessError(
+    agentId: string,
+    payload: { error?: string }
+  ): Promise<void> {
+    const existing = await this.agentRepo.findById(agentId);
+    if (!existing) return;
+
+    const runtime = this.getOrCreateRuntimeState(existing);
+    if (runtime.processStatus === 'crashed') return;
+
+    try {
+      runtime.processStatus = transitionProcess(runtime.processStatus, 'crashed');
+    } catch {
+      runtime.processStatus = 'crashed';
+    }
+    try {
+      runtime.status = transitionAgent(runtime.status, 'error');
+    } catch {
+      runtime.status = 'error';
+    }
+    const now = new Date().toISOString();
+    runtime.lastError = payload.error ?? 'Unknown process error';
+    runtime.updatedAt = now;
+
+    await this.agentRepo.update(agentId, { status: runtime.status });
+
+    this.events.emit({
+      type: 'agent:status_changed',
+      agentId,
+      timestamp: now,
+      payload: { status: runtime.status, processStatus: runtime.processStatus }
+    });
+  }
+
   public async archiveAgent(id: string): Promise<Agent> {
     const existing = await this.agentRepo.findById(id);
     if (!existing) {
@@ -235,7 +377,11 @@ export class AgentService {
 
     // Requirement: "Do not silently kill a process on archive."
     const runtime = this.getOrCreateRuntimeState(existing);
-    if (runtime.processStatus === 'running' || runtime.processStatus === 'starting') {
+    if (
+      this.processManager.isRunning(id) ||
+      runtime.processStatus === 'running' ||
+      runtime.processStatus === 'starting'
+    ) {
       throw new AgentConflictError(
         `Cannot archive agent '${id}' while its process is running (status: ${runtime.processStatus}). Stop the agent before archiving.`
       );
@@ -273,7 +419,11 @@ export class AgentService {
     }
 
     const runtime = this.getOrCreateRuntimeState(existing);
-    if (runtime.processStatus === 'running' || runtime.processStatus === 'starting') {
+    if (
+      this.processManager.isRunning(id) ||
+      runtime.processStatus === 'running' ||
+      runtime.processStatus === 'starting'
+    ) {
       throw new AgentConflictError(
         `Cannot delete agent '${id}' while its process is running. Stop the agent before deleting.`
       );
@@ -291,13 +441,7 @@ export class AgentService {
   }
 
   public getActiveProcessesCount(): number {
-    let count = 0;
-    for (const state of this.runtimeStates.values()) {
-      if (state.processStatus === 'running' || state.processStatus === 'starting') {
-        count++;
-      }
-    }
-    return count;
+    return this.processManager.getActiveCount();
   }
 
   public async startAgent(id: string, options?: StartAgentOptions): Promise<Agent> {
@@ -312,22 +456,63 @@ export class AgentService {
 
     const config = await this.configService.getRawConfig();
 
-    // Enforce concurrency-limit policy
-    const activeCount = this.getActiveProcessesCount();
-    if (activeCount >= config.maxConcurrentProcesses) {
-      throw new ConcurrencyLimitExceededError(config.maxConcurrentProcesses, activeCount);
-    }
-
     // Validate workspace path at launch boundary
     assertWorkspaceAllowed(existing.workspace, config.allowedWorkspaceRoots);
 
     const runtime = this.getOrCreateRuntimeState(existing);
 
-    // Transition process status: stopped -> starting -> running
-    transitionProcess(runtime.processStatus, 'starting');
-    const newProcessStatus = transitionProcess('starting', 'running');
+    // Prevent duplicate starts
+    if (
+      this.processManager.isRunning(id) ||
+      runtime.processStatus === 'running' ||
+      runtime.processStatus === 'starting'
+    ) {
+      throw new AgentConflictError(`Process for agent '${id}' is already running.`);
+    }
 
-    // Transition agent status: idle (or stopped) -> running
+    // If agent was stopped, transition to idle first
+    if (runtime.status === 'stopped') {
+      transitionAgent(runtime.status, 'idle');
+      runtime.status = 'idle';
+    }
+
+    // Transition process status: stopped/crashed -> starting
+    transitionProcess(runtime.processStatus, 'starting');
+    runtime.processStatus = 'starting';
+
+    // Attempt process spawn via ProcessManager
+    try {
+      await this.processManager.start(existing, options);
+    } catch (err) {
+      // Spawn failed: mark running ONLY after successful spawn!
+      const now = new Date().toISOString();
+      try {
+        runtime.processStatus = transitionProcess('starting', 'crashed');
+      } catch {
+        runtime.processStatus = 'crashed';
+      }
+      try {
+        runtime.status = transitionAgent(runtime.status, 'error');
+      } catch {
+        runtime.status = 'error';
+      }
+      runtime.lastError = err instanceof Error ? err.message : String(err);
+      runtime.updatedAt = now;
+      await this.agentRepo.update(id, { status: 'error' });
+
+      this.events.emit({
+        type: 'agent:status_changed',
+        agentId: id,
+        timestamp: now,
+        payload: { status: 'error', processStatus: 'crashed' }
+      });
+
+      throw err;
+    }
+
+    // Transition process status: starting -> running
+    const newProcessStatus = transitionProcess('starting', 'running');
+    // Transition agent status: idle -> running
     const newAgentStatus = transitionAgent(runtime.status, 'running');
 
     const now = new Date().toISOString();
@@ -373,23 +558,28 @@ export class AgentService {
 
     const runtime = this.getOrCreateRuntimeState(existing);
 
-    if (runtime.processStatus === 'stopped') {
+    if (runtime.processStatus === 'stopped' && !this.processManager.isRunning(id)) {
       return this.mergeRuntimeSnapshot(existing);
     }
 
-    // Transition process status: running/starting -> stopping -> stopped
-    transitionProcess(runtime.processStatus, 'stopping');
-    const newProcessStatus = transitionProcess('stopping', 'stopped');
+    // Transition process status: running/starting -> stopping
+    if (runtime.processStatus !== 'stopping') {
+      transitionProcess(runtime.processStatus, 'stopping');
+      runtime.processStatus = 'stopping';
+    }
 
-    // Transition agent status -> stopped
+    // Stop process via ProcessManager with bounded forced-stop fallback
+    const payload = await this.processManager.stop(id, options);
+
+    const newProcessStatus = transitionProcess('stopping', 'stopped');
     const newAgentStatus = transitionAgent(runtime.status, 'stopped');
 
     const now = new Date().toISOString();
     runtime.processStatus = newProcessStatus;
     runtime.status = newAgentStatus;
     runtime.stoppedAt = now;
-    runtime.exitCode = options?.exitCode ?? 0;
-    runtime.terminationSignal = options?.signal ?? null;
+    runtime.exitCode = payload.exitCode ?? options?.exitCode ?? 0;
+    runtime.terminationSignal = payload.signal ?? options?.signal ?? null;
     runtime.waitingReason = null;
     runtime.updatedAt = now;
 
@@ -412,6 +602,26 @@ export class AgentService {
     });
 
     return merged;
+  }
+
+  public async writeInput(id: string, data: string): Promise<void> {
+    const existing = await this.agentRepo.findById(id);
+    if (!existing) {
+      throw new AgentNotFoundError(id);
+    }
+    this.processManager.write(id, data);
+  }
+
+  public async resizeProcess(id: string, cols: number, rows: number): Promise<void> {
+    const existing = await this.agentRepo.findById(id);
+    if (!existing) {
+      throw new AgentNotFoundError(id);
+    }
+    this.processManager.resize(id, cols, rows);
+  }
+
+  public getProcessManager(): ProcessManager {
+    return this.processManager;
   }
 
   public async setAgentWaiting(
@@ -451,6 +661,10 @@ export class AgentService {
       throw new AgentNotFoundError(id);
     }
 
+    if (this.processManager.isRunning(id)) {
+      await this.processManager.stop(id, { force: true });
+    }
+
     const runtime = this.getOrCreateRuntimeState(existing);
     const newProcessStatus = transitionProcess(runtime.processStatus, 'crashed');
     const newAgentStatus = transitionAgent(runtime.status, 'error');
@@ -486,6 +700,10 @@ export class AgentService {
     const existing = await this.agentRepo.findById(id);
     if (!existing) {
       throw new AgentNotFoundError(id);
+    }
+
+    if (this.processManager.isRunning(id)) {
+      await this.processManager.stop(id, { force: true });
     }
 
     const runtime = this.getOrCreateRuntimeState(existing);

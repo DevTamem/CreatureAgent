@@ -187,6 +187,90 @@ describe('Agent REST API (P03.2 & P03.4)', () => {
       expect(stopRes.body.processStatus).toBe('stopped');
     });
 
+    it('handles repeated start/stop predictably (duplicate start rejects 409, repeated stop is idempotent 200)', async () => {
+      await server.agentService.createAgent({
+        id: 'agent-idempotent',
+        name: 'Idempotent Agent'
+      });
+
+      // First start
+      const start1 = await request(server.app).post('/api/agents/agent-idempotent/start');
+      expect(start1.status).toBe(200);
+
+      // Repeated start while running must reject with 409
+      const start2 = await request(server.app).post('/api/agents/agent-idempotent/start');
+      expect(start2.status).toBe(409);
+      expect(start2.body.code).toBe('AGENT_CONFLICT');
+
+      // First stop
+      const stop1 = await request(server.app).post('/api/agents/agent-idempotent/stop');
+      expect(stop1.status).toBe(200);
+      expect(stop1.body.processStatus).toBe('stopped');
+
+      // Repeated stop must succeed idempotently with 200
+      const stop2 = await request(server.app).post('/api/agents/agent-idempotent/stop');
+      expect(stop2.status).toBe(200);
+      expect(stop2.body.processStatus).toBe('stopped');
+    });
+
+    it('interacts with running process via /stdin and /resize endpoints', async () => {
+      await server.agentService.createAgent({
+        id: 'agent-interactive',
+        name: 'Interactive Agent'
+      });
+
+      // Stdin on stopped agent must fail with 404
+      const failStdin = await request(server.app)
+        .post('/api/agents/agent-interactive/stdin')
+        .send({ data: 'hello' });
+      expect(failStdin.status).toBe(404);
+      expect(failStdin.body.code).toBe('PROCESS_NOT_FOUND');
+
+      // Start agent
+      await request(server.app).post('/api/agents/agent-interactive/start');
+
+      // Send input via /stdin
+      const stdinRes = await request(server.app)
+        .post('/api/agents/agent-interactive/stdin')
+        .send({ data: 'echo test-input' });
+      expect(stdinRes.status).toBe(200);
+      expect(stdinRes.body.success).toBe(true);
+
+      // Send input via /input alias
+      const inputAliasRes = await request(server.app)
+        .post('/api/agents/agent-interactive/input')
+        .send({ data: 'another-test' });
+      expect(inputAliasRes.status).toBe(200);
+      expect(inputAliasRes.body.success).toBe(true);
+
+      // Malformed stdin payload
+      const badStdin = await request(server.app)
+        .post('/api/agents/agent-interactive/stdin')
+        .send({ data: 12345 });
+      expect(badStdin.status).toBe(400);
+
+      // Resize terminal
+      const resizeRes = await request(server.app)
+        .post('/api/agents/agent-interactive/resize')
+        .send({ cols: 120, rows: 40 });
+      expect(resizeRes.status).toBe(200);
+      expect(resizeRes.body.cols).toBe(120);
+      expect(resizeRes.body.rows).toBe(40);
+
+      // Malformed resize payload
+      const badResize = await request(server.app)
+        .post('/api/agents/agent-interactive/resize')
+        .send({ cols: -10, rows: 0 });
+      expect(badResize.status).toBe(400);
+
+      // Stop with force option
+      const forceStopRes = await request(server.app)
+        .post('/api/agents/agent-interactive/stop')
+        .send({ force: true });
+      expect(forceStopRes.status).toBe(200);
+      expect(forceStopRes.body.processStatus).toBe('stopped');
+    });
+
     it('rejects start with 409 when concurrency limit reached', async () => {
       await server.configService.updateConfig({ maxConcurrentProcesses: 1 });
 

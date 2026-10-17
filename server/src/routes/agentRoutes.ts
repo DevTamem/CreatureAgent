@@ -71,8 +71,7 @@ export function createAgentRouter(agentService: AgentService): Router {
   router.post('/:id/start', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
-      const { taskId, sessionId } = req.body ?? {};
-      const started = await agentService.startAgent(id, { taskId, sessionId });
+      const started = await agentService.startAgent(id, req.body);
       res.json(started);
     } catch (err) {
       next(err);
@@ -83,9 +82,52 @@ export function createAgentRouter(agentService: AgentService): Router {
   router.post('/:id/stop', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
-      const { exitCode, signal } = req.body ?? {};
-      const stopped = await agentService.stopAgent(id, { exitCode, signal });
+      const stopped = await agentService.stopAgent(id, req.body);
       res.json(stopped);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // POST /api/agents/:id/stdin & /api/agents/:id/input - Send input to running agent process
+  const stdinHandler = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = getAgentId(req);
+      const data = typeof req.body?.data === 'string' ? req.body.data : undefined;
+      if (data === undefined) {
+        res.status(400).json({
+          code: 'VALIDATION_ERROR',
+          message: "Field 'data' must be a string",
+          requestId: req.requestId
+        });
+        return;
+      }
+      await agentService.writeInput(id, data);
+      res.json({ success: true, agentId: id });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  router.post('/:id/stdin', stdinHandler);
+  router.post('/:id/input', stdinHandler);
+
+  // POST /api/agents/:id/resize - Resize running agent process terminal
+  router.post('/:id/resize', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = getAgentId(req);
+      const cols = Number(req.body?.cols ?? 80);
+      const rows = Number(req.body?.rows ?? 24);
+      if (isNaN(cols) || isNaN(rows) || cols < 1 || rows < 1) {
+        res.status(400).json({
+          code: 'VALIDATION_ERROR',
+          message: "'cols' and 'rows' must be positive numbers",
+          requestId: req.requestId
+        });
+        return;
+      }
+      await agentService.resizeProcess(id, cols, rows);
+      res.json({ success: true, agentId: id, cols, rows });
     } catch (err) {
       next(err);
     }

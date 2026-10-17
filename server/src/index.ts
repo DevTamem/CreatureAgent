@@ -34,3 +34,4 @@ export * from './routes/agentRoutes.js';
 export * from './domain/errors.js';
 export * from './domain/events.js';
 export * from './utils/workspaceValidation.js';
+export * from './process/index.js';

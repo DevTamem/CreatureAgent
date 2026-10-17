@@ -128,3 +128,25 @@ export const UpdateAgentSchema = z
 
 export type UpdateAgentDto = z.input<typeof UpdateAgentSchema>;
 
+export const ProcessStdinSchema = z.object({
+  data: z.string({ required_error: 'data is required and must be a string' })
+});
+
+export type ProcessStdinDto = z.infer<typeof ProcessStdinSchema>;
+
+export const ProcessResizeSchema = z.object({
+  cols: z.number().int().min(1, 'cols must be at least 1').max(500, 'cols cannot exceed 500').default(80),
+  rows: z.number().int().min(1, 'rows must be at least 1').max(500, 'rows cannot exceed 500').default(24)
+});
+
+export type ProcessResizeDto = z.infer<typeof ProcessResizeSchema>;
+
+export const StopAgentProcessSchema = z.object({
+  exitCode: z.number().int().optional(),
+  signal: z.string().trim().optional(),
+  force: z.boolean().optional(),
+  timeoutMs: z.number().int().min(1).max(60000).optional()
+});
+
+export type StopAgentProcessDto = z.infer<typeof StopAgentProcessSchema>;
+

@@ -60,3 +60,23 @@ export class AgentConflictError extends Error {
   }
 }
 
+export class ProcessNotFoundError extends Error {
+  public readonly code = 'PROCESS_NOT_FOUND';
+  public readonly statusCode = 404;
+
+  constructor(agentId: string) {
+    super(`No active process found for agent '${agentId}'`);
+    this.name = 'ProcessNotFoundError';
+  }
+}
+
+export class ProcessSpawnError extends Error {
+  public readonly code = 'PROCESS_SPAWN_ERROR';
+  public readonly statusCode = 500;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProcessSpawnError';
+  }
+}
+
