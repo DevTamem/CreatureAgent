@@ -72,3 +72,4 @@ export interface IProcessAdapter {
   spawn(options: ProcessSpawnOptions): Promise<IProcessHandle>;
   dispose?(): Promise<void> | void;
 }
+
