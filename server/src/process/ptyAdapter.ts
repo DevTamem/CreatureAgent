@@ -226,6 +226,18 @@ export class PtyProcessHandle implements IProcessHandle {
   }
 
   public onExit(listener: ProcessExitListener): () => void {
+    if (this.exitPayload !== null) {
+      try {
+        listener(this.exitPayload);
+      } catch (err) {
+        logger.error(`Error in late pty onExit listener for agent ${this.agentId}:`, err);
+      }
+
+      return () => {
+        this.exitListeners.delete(listener);
+      };
+    }
+
     this.exitListeners.add(listener);
     return () => {
       this.exitListeners.delete(listener);

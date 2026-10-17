@@ -120,6 +120,51 @@ describe('node-pty Process Adapter (P06.3)', () => {
     expect(() => handle.write('more data')).toThrow(ProcessNotFoundError);
   });
 
+  it('replays the exit payload to listeners registered after process exit', async () => {
+    const nodeExeName = path.basename(process.execPath);
+
+    const exitingProfile: CliProfile = {
+      id: 'antigravity',
+      name: 'Quick Exit Process',
+      version: '1.0.0',
+      description: 'Process that exits immediately',
+      supportedOs: [process.platform],
+      executableNames: [nodeExeName],
+      envAllowlist: ['PATH', 'SYSTEMROOT', 'NODE_ENV'],
+      capabilities: { interactive: true, supportsPty: true, canResize: true },
+      standardPaths: () => [process.execPath],
+      buildArgs: () => ['-e', 'process.exit(7)']
+    };
+
+    adapter.registerProfile(exitingProfile);
+
+    const handle = await adapter.spawn({
+      agentId: 'agent-late-exit-listener',
+      profileId: 'antigravity',
+      workspacePath: tempWorkspace
+    });
+
+    // Wait until the handle has recorded the process exit.
+    await new Promise<void>((resolve, reject) => {
+      const deadline = setTimeout(() => {
+        unsubscribe();
+        reject(new Error('Process did not exit within 5 seconds'));
+      }, 5000);
+
+      const unsubscribe = handle.onExit(() => {
+        clearTimeout(deadline);
+        unsubscribe();
+        resolve();
+      });
+    });
+
+    const received: Array<{ exitCode: number; signal?: string }> = [];
+    handle.onExit((payload) => received.push(payload));
+
+    expect(handle.isAlive()).toBe(false);
+    expect(received).toHaveLength(1);
+    expect(received[0].exitCode).toBe(7);
+  });
   it('terminates a hanging process immediately with stopForced', async () => {
     const nodeExeName = path.basename(process.execPath);
     // Process that ignores SIGINT to simulate an uncooperative or hanging process

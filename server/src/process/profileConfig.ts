@@ -197,10 +197,10 @@ export function filterProfileEnv(
   sourceEnv: NodeJS.ProcessEnv = process.env
 ): Record<string, string> {
   const filtered: Record<string, string> = {};
-  const allowlist = new Set<string>(profile.envAllowlist);
+  const allowlist = new Set(profile.envAllowlist.map((key) => key.toUpperCase()));
 
   for (const [key, value] of Object.entries(sourceEnv)) {
-    if (value !== undefined && allowlist.has(key)) {
+    if (value !== undefined && allowlist.has(key.toUpperCase())) {
       filtered[key] = value;
     }
   }

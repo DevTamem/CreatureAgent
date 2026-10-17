@@ -148,6 +148,22 @@ describe('Profile Config & Allowlist (P06.1 & P06.2)', () => {
       expect(cleanEnv['SESSION_TOKEN']).toBeUndefined();
       expect(cleanEnv['STRIPE_SECRET']).toBeUndefined();
     });
+
+    it('preserves allowlisted Windows environment variables with mixed-case names', () => {
+      const windowsEnv: NodeJS.ProcessEnv = {
+        Path: 'C:\\Windows\\System32',
+        SystemRoot: 'C:\\Windows',
+        LOCALAPPDATA: 'C:\\Users\\test\\AppData\\Local',
+        USERPROFILE: 'C:\\Users\\test'
+      };
+
+      const cleanEnv = filterProfileEnv(ANTIGRAVITY_PROFILE, windowsEnv);
+
+      expect(cleanEnv['Path']).toBe('C:\\Windows\\System32');
+      expect(cleanEnv['SystemRoot']).toBe('C:\\Windows');
+      expect(cleanEnv['LOCALAPPDATA']).toBe('C:\\Users\\test\\AppData\\Local');
+      expect(cleanEnv['USERPROFILE']).toBe('C:\\Users\\test');
+    });
   });
 });
 
