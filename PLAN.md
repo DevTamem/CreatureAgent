@@ -3,7 +3,7 @@
 Read this file and `IMPLEMENTATION_STATUS.md` every session, then read **only the first incomplete phase file** in `phases/`. The plan is split to avoid loading all detailed instructions into the coding agent's context each time.
 
 ## Goal
-A local-first, single-player, first-person 3D office where the player walks between creature employees, inspects coding-agent terminals, assigns tasks, and sees accurate status. Multiplayer and cloud infrastructure are out of scope for the MVP.
+A local-first, single-player, playable first-person 3D AI office with a colorful cartoon/low-poly aesthetic. The player navigates an office environment in first person (WASD + mouse look), approaches creature employees at their workstations, inspects real coding-agent terminals, assigns tasks at workstations or a task board, and observes truthful real-time agent status. This is designed to feel like an interactive game world rather than a standard dashboard with an embedded 3D viewer. Multiplayer and cloud infrastructure are out of scope for the MVP.
 
 ## Session workflow
 1. Read `PLAN.md` and `IMPLEMENTATION_STATUS.md`.
@@ -18,13 +18,15 @@ A local-first, single-player, first-person 3D office where the player walks betw
 If status and repository disagree, the repository is the source of truth. Preserve correct partial work and do not silently change scope or architecture.
 
 ## Architecture
-- npm workspaces; TypeScript throughout.
-- Frontend: React + Vite, Three.js via React Three Fiber and Drei, Rapier collision/physics, xterm.js terminal rendering.
+- npm workspaces; TypeScript throughout (`client`, `server`, `shared`).
+- Frontend: React + Vite, Three.js via React Three Fiber (R3F) and Drei, Rapier physics/collision (`@react-three/rapier`), and xterm.js terminal rendering.
+- Visual style: Consistent vibrant cartoon/low-poly game art direction across the 2D dashboard, 3D environment, HUD, and overlay panels.
 - Backend: Node.js + Express + Socket.IO; backend owns agent/task/process state and persistence.
 - SQLite with migrations and repository/service boundaries.
 - Deterministic mock process adapter first, then one allowlisted coding-agent CLI via `node-pty`.
 - Zod validation at boundaries; unit/integration tests plus lint/typecheck/build scripts.
-- Keep domain logic independent of 3D. The office visualizes backend state, never acts as a second source of truth.
+- Domain logic independence: The 3D world visualizes authoritative backend state and receives real terminal streams; it never acts as a second source of truth.
+- Data fidelity: Mock data is restricted strictly to early UI component prototyping; all integrated views reflect real backend state.
 
 ## Required order
 | Phase | File | Goal |
@@ -38,15 +40,15 @@ If status and repository disagree, the repository is the source of truth. Preser
 | P06 | `phases/P06-real-cli.md` | One allowlisted real CLI and safe process handling |
 | P07 | `phases/P07-tasks.md` | Task creation, prompt preview, execution coordination |
 | P08 | `phases/P08-backend-hardening.md` | Security/resource tests and backend docs |
-| P09 | `phases/P09-2d-dashboard.md` | Functional 2D dashboard and terminal/task UI |
-| P10 | `phases/P10-3d-graybox.md` | First-person office, controls, collision |
-| P11 | `phases/P11-interactions.md` | Proximity, input ownership, interaction registry |
-| P12 | `phases/P12-world-backend.md` | Persisted desks, agent mapping, visible status |
-| P13 | `phases/P13-world-terminal.md` | Correct in-world terminal open/reconnect/close |
-| P14 | `phases/P14-hiring-customization.md` | Hire, customize, archive, reassign |
+| P09 | `phases/P09-2d-dashboard.md` | Cartoon-game 2D dashboard (navigation, agent management, task board, hiring, settings, reusable interaction panels) |
+| P10 | `phases/P10-3d-graybox.md` | First Playable 3D Room milestone (R3F/Rapier, FPS camera, WASD, mouse look, pointer lock, collisions, cartoon/low-poly room geometry: walls, windows, plants, desks, lighting) |
+| P11 | `phases/P11-interactions.md` | First-person interactions (crosshair, proximity, object highlighting, E-key prompts, creature/computer interaction, floating names, speech bubbles, Esc-to-close) |
+| P12 | `phases/P12-world-backend.md` | Bind 3D office to backend (agent workstations, creature models, visual states: working/idle/waiting/completed/error) |
+| P13 | `phases/P13-world-terminal.md` | Workstations & terminals (safe connection to real backend PTY/socket, truthful output/input, honest reconnect/error handling) |
+| P14 | `phases/P14-hiring-customization.md` | In-world & dashboard hiring, appearance customization, workspace assignment |
 | P15 | `phases/P15-github-optional.md` | Optional GitHub issues/PR integration |
-| P16 | `phases/P16-polish-accessibility.md` | Polish, accessibility, feedback, performance |
-| P17 | `phases/P17-delivery.md` | Clean checkout, acceptance, documentation |
+| P16 | `phases/P16-polish-accessibility.md` | Polish (cartoon creature assets, animations, sound FX, lighting, rendering performance, usability & 2D fallback) |
+| P17 | `phases/P17-delivery.md` | Clean checkout, acceptance testing across 2D and 3D game loops, documentation |
 
 Do not skip ahead to 3D. A usable 2D dashboard is an essential fallback and helps diagnose backend behavior. P15 is optional and must not block the MVP.
 

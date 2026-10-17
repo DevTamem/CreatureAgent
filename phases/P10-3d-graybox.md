@@ -2,42 +2,54 @@
 
 > Read `PLAN.md` and `IMPLEMENTATION_STATUS.md` first. This file is for this phase only; do not implement later phases in the same session.
 
-## Phase 10 --- 3D graybox office
+## Phase 10 --- Playable 3D Office Foundation (First Playable Room Milestone)
 
-### P10.1 World conventions
+### P10.1 World conventions & art direction
 
-Document units, player height, coordinates/up axis, desk anchors, asset
-scale/pivots, interaction radius, collision layers, world bounds in
-`docs/3d-world-conventions.md`. **Accept:** conventions documented
-before adding assets.
+Document units (1 unit = 1 meter), player eye height (~1.65m), coordinates/up
+axis (Y-up), desk anchors, asset scale/pivots, interaction radii, collision
+layers, and world bounds in `docs/3d-world-conventions.md`. Establish the
+initial cartoon/low-poly art direction (stylized proportions, vibrant/pastel
+palette, soft shadows, untextured or simple gradient materials). **Accept:**
+conventions and style guide documented before placing room elements.
 
-### P10.2 Minimal scene
+### P10.2 First playable room scene & geometry
 
-Create R3F Canvas, camera, lighting, floor, walls, opening/door, spawn
-point, loading/error fallback, collider debug toggle. Use primitive
-geometry. **Accept:** scene renders with no console errors.
+Using React Three Fiber, Drei, and `@react-three/rapier`, construct the first
+enclosed office room featuring cartoon/low-poly geometry: floor, walls with
+trim, window openings with stylized light/sky backdrop, office doors, decorative
+indoor plants, warm ambient + directional sunlight, player spawn anchor, and
+collider debug toggle. Provide graceful loading and WebGL error fallback states.
+**Accept:** scene renders cleanly at stable 60 FPS without console errors.
 
-### P10.3 First-person controls
+### P10.3 First-person camera & controls
 
-Require user action before pointer lock. Implement mouse look,
-normalized WASD, speed, sensitivity, camera height/FOV. Stop movement
-when overlay owns input. Release pointer lock on UI; restore only after
-explicit return. Handle Escape and lost pointer lock; add respawn.
-**Accept:** no stuck keys, runaway movement, or locked-out recovery.
+Require explicit player click to engage pointer lock. Implement mouse look with
+configurable sensitivity and pitch clamping (preventing inverted head flips).
+Implement normalized WASD movement, eye-level camera height, and smooth damping.
+Stop movement and release pointer lock cleanly when an overlay or modal opens;
+restore only upon explicit player return. Handle Escape key, lost pointer lock,
+and out-of-bounds respawn. **Accept:** no stuck keys, runaway movement, or
+locked-out recovery; feels like a responsive first-person game.
 
-### P10.4 Collision
+### P10.4 Rapier physics & collision boundaries
 
-Add player capsule, floor/wall/furniture colliders, boundaries,
-collision groups. Disable jumping initially. Prefer simple colliders
-over complex GLB collision meshes. **Accept:** cannot walk through
-walls/desks or leave world; corners and narrow paths are usable.
+Configure physics world using Rapier (`@react-three/rapier`). Add player capsule
+collider, solid floor collider, bounding wall colliders, and furniture colliders
+(desks, planters). Prevent walking through walls or desks, clipping through corners,
+or falling outside the room. Disable jumping for the initial office traversal.
+**Accept:** player cannot penetrate walls, desks, or room boundaries; navigation
+around furniture is smooth and snag-free.
 
-### P10.5 Desk graybox
+### P10.5 Cartoon workstations (desks & computers)
 
-Add 3--4 desks, monitors/chairs, stable `deskId`, interaction
-anchors/radii, and debug labels. **Accept:** desks are reachable and
-uniquely identifiable. **Phase exit:** playable office with stable desk
-identity, no backend binding yet.
+Place 3–4 recognizable office workstations. Each workstation includes a cartoon/low-poly
+desk, desktop computer (monitor, tower/keyboard), office chair, stable `deskId`,
+designated creature seat anchor, interaction anchor/radius, and visual debug label.
+**Formal Milestone Gate — First Playable 3D Room:** The player can enter the room,
+walk smoothly in first person with WASD and mouse look, collide properly with all
+surfaces, and approach distinct workstations. Environment must pass acceptance
+here before expanding the office or binding live backend processes.
 
 ## Session protocol
 1. Inspect the repository, Git status and existing tests before editing.
