@@ -6,10 +6,16 @@
 - **Current phase:** P04 — not started
 - **Last completed phase:** P03 — Agent domain model
 - **Overall status:** In progress (4/18 phases complete)
-- **Last verified commit:** Pending commit for P03
+- **Last verified commit:** c2757d2 (Phase 03 Completed: Agent domain model, transitions, persistence, and REST API)
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
+- Target aesthetic & experience: Playable first-person game in a colorful cartoon/low-poly 3D office (WASD, mouse look, pointer lock, collisions, E-key interaction with creatures and computers, floating names, speech bubbles, Esc-to-close).
+- Visual consistency: Unified cartoon-game visual design shared between 2D dashboard panels and 3D in-game overlays.
+- First Playable 3D Room: Formal acceptance milestone (P10) verifying room geometry, FPS navigation, and collisions before scene expansion or backend binding.
+- Truthful state visualization: Real-time agent visual states (`working`, `idle`, `waiting`, `completed`, `error`) derived directly from backend status without fake simulation.
+- Real terminal streams: Workstation terminals connect directly to backend PTY/Socket.IO sessions, providing authentic command output and input isolation.
+- Mock data boundary: Mock data is restricted strictly to isolated UI prototyping; integrated views reflect authoritative backend state.
 - TypeScript workspace; React/Vite/R3F frontend; Express/Socket.IO backend.
 - SQLite persistence; mock adapter before real CLI integration.
 - Integrate one real coding-agent CLI first.
