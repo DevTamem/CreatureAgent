@@ -844,3 +844,21 @@ dialog.game-modal::backdrop {
 .world-hud-controls { position: absolute; bottom: 12px; right: 12px; display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 12px; background: #fff4e0; border: 3px solid #2b2d42; pointer-events: auto; font-size: 0.8rem; }
 .world-desk-label { padding: 2px 8px; border-radius: 8px; background: #fff4e0; border: 2px solid #2b2d42; font-size: 0.8rem; font-weight: 700; white-space: nowrap; pointer-events: none; }
 .world-fallback { padding: 32px; border-radius: 16px; background: #fff4e0; border: 4px solid #2b2d42; text-align: center; }
+
+/* P11 interactions */
+.world-crosshair { transition: transform 0.12s ease, background-color 0.12s ease; }
+.world-crosshair-active { transform: scale(1.8); background: #ffd43b; border-color: #e8590c; }
+.world-interact-prompt { position: absolute; top: 58%; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 999px; background: #fff4e0; border: 3px solid #2b2d42; font-weight: 700; box-shadow: 0 3px 0 #2b2d42; white-space: nowrap; }
+.world-interact-prompt kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; margin-right: 6px; border-radius: 6px; background: #ffd43b; border: 2px solid #2b2d42; text-align: center; font-family: inherit; }
+.world-billboard { display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; transition: opacity 0.18s ease; }
+.world-billboard[data-visible='0'] { opacity: 0; }
+.world-nametag { display: flex; flex-direction: column; align-items: center; padding: 3px 10px; border-radius: 10px; background: #fff4e0; border: 2px solid #2b2d42; line-height: 1.15; white-space: nowrap; }
+.world-nametag strong { font-size: 0.85rem; }
+.world-nametag span { font-size: 0.68rem; opacity: 0.75; }
+.world-speech-bubble { position: relative; max-width: 190px; padding: 6px 10px; border-radius: 14px; background: #fff; border: 2px solid #2b2d42; font-size: 0.75rem; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+.world-speech-bubble::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 10px; height: 10px; margin-left: -5px; background: inherit; border-right: 2px solid #2b2d42; border-bottom: 2px solid #2b2d42; transform: rotate(45deg); }
+.world-bubble-working { background: #d0ebff; }
+.world-bubble-waiting { background: #fff3bf; }
+.world-bubble-completed { background: #d3f9d8; }
+.world-bubble-error { background: #ffe3e3; }
+.world-desk-info { display: flex; flex-direction: column; gap: 12px; padding: 8px; }

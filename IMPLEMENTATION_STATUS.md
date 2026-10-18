@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P10 — implemented, awaiting manual browser verification (gate not yet passed)
-- **Last completed phase:** P09 — Cartoon-game 2D dashboard
-- **Overall status:** In progress (10/18 phases complete)
-- **Last verified commit:** `bb81529` (Phase 07: Task creation, prompt preview, execution coordination)
+- **Current phase:** P11 — implemented, awaiting manual browser verification (gate not yet passed)
+- **Last completed phase:** P10 — 3D graybox office (manual gate passed by user, 2026-10-18)
+- **Overall status:** In progress (11/18 phases complete)
+- **Last verified commit:** `ce8084f` (Phase 10 M9); P11 changes are uncommitted
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -103,21 +103,18 @@
   - Built reusable xterm.js terminal panel (`client/src/components/terminal/TerminalPanel.tsx`) with `@xterm/xterm` and `@xterm/addon-fit`, ANSI/UTF-8 streaming, sequence-based history deduplication on reopen, exit banner rendering, explicit Detach Viewer vs Stop Process controls, and hotkey event isolation while typing (P09.3).
   - Built interactive Task Board (`client/src/components/tasks/TaskBoardView.tsx`) with pending/running/completed/failed columns, task creation modal, agent/workspace selector, prompt preview modal, explicit confirmation gate before execution, duplicate-submit locks, attempt history viewer, and real-time updates (P09.4).
   - Built Creature Hiring Studio (`client/src/components/hiring/HiringView.tsx`), Settings View (`client/src/components/settings/SettingsView.tsx`), standardized reusable `<dialog closedby="any">` `GameModal` and `SlideOverPanel` primitives, `:user-invalid` + `aria-invalid` form validation (`formValidation.ts`), and actionable deduplicated `NotificationCenter` (`notificationStore.ts`) (P09.5).
+ - **P10 — 3D graybox office:** Documented conventions (`docs/3d-world-conventions.md`); built R3F/Rapier first playable room (`client/src/world/{worldConfig,Room,Player,OfficeWorld}.tsx|ts`) with walls/windows/door, plants, 4 workstations (`desk-1..desk-4`), pointer-lock FPS controls, collisions, F3 collider debug, WebGL/error fallback. Automated: typecheck/lint/tests/build pass; headless Rapier collision tests. Manual browser gate (FPS, console, feel) reported passed by the user on 2026-10-18 (not independently verified by the agent).
 
 ## Latest session
 - **Date:** 2026-10-18
-- **Phase attempted:** P10 — 3D graybox office (implemented; **NOT marked complete** pending manual browser verification)
+- **Phase attempted:** P11 — First-person interactions (implemented; **NOT marked complete** pending manual browser verification)
+- **Design:** Targeting is analytic (no Rapier query): camera-center ray vs oriented boxes within `INTERACTION_RANGE` (2.5 m), nearest hit wins, occluded by desks/planters and rejected if the hit is outside the room. A registry maps `computer|creature|task_board|desk` to a panel request; `App.tsx` hosts the existing shared panels (terminal slide-over, `AgentCard`, `TaskBoardView`, small desk-info panel). Creature bodies are simple placeholder blobs (real models are P12); name tags/bubbles come from backend-confirmed state via `deriveVisualAgentStatus`/`sanitizeErrorMessage`.
 - **Files changed:**
-  - `docs/3d-world-conventions.md` (P10.1)
-  - `client/src/world/worldConfig.ts` (constants, layout, pure movement/camera logic)
-  - `client/src/world/Room.tsx` (room, walls with window/door openings, sky, plants, workstations, lighting, colliders)
-  - `client/src/world/Player.tsx` (pointer lock, mouse look, WASD, damping, Rapier capsule, respawn)
-  - `client/src/world/OfficeWorld.tsx` (Canvas/Physics, HUD, collider debug toggle F3, WebGL/error fallback)
-  - `client/src/world/worldConfig.test.ts` (12 tests incl. headless Rapier collision simulation)
-  - `client/src/App.tsx` (lazy `3D Office` tab; open terminal overlay releases pointer lock), `client/src/styles/cartoonGame.css`
-  - `client/package.json`, `package-lock.json` (three, @react-three/fiber, drei, rapier, @types/three, @dimforge/rapier3d-compat)
-- **Commands/tests run (all exit 0):** `npm run typecheck`, `npm run lint` (0 problems), `npm test` (41 files, 288 tests pass), `npm run build`, `npm run build -w @creature/client` (OfficeWorld lazy chunk ~3.2 MB / 1.1 MB gzip; chunk-size warning only).
-- **Actual results:** Logic, layout and headless physics verified (player cannot leave room, cannot pass desks/planters, rests on floor). **Not verified:** in-browser rendering, 60 FPS, console-error-free run, pointer-lock feel, visuals; no browser session was driven and the R3F scene is not covered by jsdom tests. Window openings are visual only (walls use single full colliders); the door is decorative/closed.
+  - New: `client/src/world/interaction.ts` (targeting, occluders, registry, E-key repeat filter), `client/src/world/presentation.ts` (name/bubble text), `client/src/world/InteractionLayer.tsx` (per-frame targeting, highlight, billboard labels, seated placeholder creatures), `client/src/world/interaction.test.ts` (21 tests), `client/src/world/presentation.test.ts` (7 tests)
+  - Edited: `client/src/world/worldConfig.ts` (`INTERACTION_RANGE`, `TASK_BOARD`), `client/src/world/Room.tsx` (task board model on west wall), `client/src/world/OfficeWorld.tsx` (crosshair state, `[E]` prompt, E/click activation with 400 ms cooldown, agents/tasks/onInteract props), `client/src/world/Player.tsx` (tries to re-acquire pointer lock when an overlay closes), `client/src/App.tsx` (world panels + `handleWorldInteract`), `client/src/components/primitives/SlideOverPanel.tsx` (Escape no longer swallowed by the panel backdrop; still isolated inside the terminal), `client/src/styles/cartoonGame.css`
+- **Commands/tests run (all exit 0):** `npm run typecheck`, `npm run lint` (0 problems), `npm test` (43 files, 316 tests pass), `npm run build -w @creature/client` (OfficeWorld chunk ~3.2 MB, size warning only). Root `npm run build` not re-run this session.
+- **Actual results:** Targeting range, line-of-sight/occlusion, wall rejection, nearest-hit, registry mapping, prompts, key-repeat filtering and bubble text are unit-tested. **Not verified (no browser available to the agent):** in-browser highlight look, crosshair/prompt rendering, label legibility/occlusion fade, E and click activation, Escape flow, and whether the browser grants pointer lock again after Escape (it often requires a click; the HUD then shows "Click to look around").
+- **Known behaviour notes:** With focus inside the xterm terminal, Escape goes to the CLI (use ✕ Esc button, click outside, or press Esc with focus elsewhere). A nested modal (e.g. in Task Board) closes first on Esc, panel on the next Esc. A computer/creature at a desk without a seated agent opens the desk-info panel.
 
 ## Previous session (P09)
 - **Phase attempted:** P09 — Cartoon-game 2D dashboard
@@ -162,11 +159,13 @@
 - **Actual results:** All acceptance criteria for Phase 09 (P09.1, P09.2, P09.3, P09.4, P09.5) met and verified.
 
 ## Blockers / known issues
-- P10 gate requires manual browser verification (60 FPS, no console errors, smooth WASD/mouse look, no snagging at desk corners).
+- P11 gate requires manual browser verification of the interaction loop (see next action).
+- Pointer lock after Escape may need a click (browser policy); verify the fallback prompt is acceptable.
 - 3D bundle is large (lazy chunk); consider manual chunking in P16.
+- Creature bodies are placeholders until P12; no backend desk assignment UI exists in-world until P14.
 
 ## Exact next action
-1. Run the server and `npm run dev -w @creature/client`, open http://127.0.0.1:5173, click the `3D Office` tab, and check: click-to-lock, WASD/mouse look, Esc release, F3 colliders, walls/desks/planters block movement, labels `desk-1..desk-4` visible, no console errors, ~60 FPS.
-2. Fix any issues found; if all pass, mark P10 complete here (current phase -> P11, 11/18) and commit.
-3. Only then read `phases/P11-interactions.md`.
+1. Start the server and `npm run dev -w @creature/client`; create at least one agent assigned to `desk-1` (Hiring tab), start it (mock profile), then open the `3D Office` tab.
+2. Verify: crosshair grows/turns yellow and `[E] ...` prompt + yellow glow appear only when aiming at the monitor, desk, seated creature, or west-wall task board within ~2.5 m; nothing highlights through a desk/planter or beyond range; holding E opens a panel only once; E at the monitor opens the terminal, at the creature the agent card, at the board the task board; Esc closes the panel and movement resumes (click the canvas if lock isn't re-granted); name tag + speech bubble above the creature update with agent state (e.g. mock `needs_input` shows "Needs input") and fade at distance/behind furniture; no console errors.
+3. Fix issues found; if all pass, mark P11 complete here (current phase -> P12, 12/18), commit, then read `phases/P12-world-backend.md`.
 
