@@ -1,0 +1,745 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  Agent,
+  AgentRuntimeState,
+  CreateAgentDto,
+  CreateTaskDto,
+  Desk,
+  ExecuteTaskDto,
+  PublicAppConfig,
+  Task,
+  UpdateAgentDto,
+  UpdateAppConfig
+} from '@creature/shared';
+import {
+  CreatureApiClient,
+  CreatureApiError,
+  type StartAgentRequestDto
+} from './api/apiClient.js';
+import {
+  SocketConnectionManager,
+  type ConnectionStateSnapshot
+} from './realtime/socketManager.js';
+import { OverviewView } from './components/overview/OverviewView.js';
+import { TaskBoardView } from './components/tasks/TaskBoardView.js';
+import { AgentManagementView } from './components/agents/AgentManagementView.js';
+import { HiringView } from './components/hiring/HiringView.js';
+import {
+  loadLocalUiPreferences,
+  saveLocalUiPreferences,
+  SettingsView,
+  type LocalUiPreferences
+} from './components/settings/SettingsView.js';
+import { SlideOverPanel } from './components/primitives/SlideOverPanel.js';
+import { TerminalPanel } from './components/terminal/TerminalPanel.js';
+import { NotificationCenter } from './components/primitives/NotificationCenter.js';
+import {
+  upsertDeduplicatedNotification,
+  type AddNotificationInput,
+  type GameNotification
+} from './components/primitives/notificationStore.js';
+
+export type DashboardTabId = 'overview' | 'tasks' | 'agents' | 'hiring' | 'settings';
+
+export interface AppProps {
+  apiClient?: CreatureApiClient;
+  socketManager?: SocketConnectionManager;
+  initialTab?: DashboardTabId;
+}
+
+function mergeAgentWithRuntime(agent: Agent, runtime: AgentRuntimeState): Agent {
+  return {
+    ...agent,
+    status: runtime.status,
+    processStatus: runtime.processStatus,
+    currentTaskId: runtime.currentTaskId ?? null,
+    currentSessionId: runtime.currentSessionId ?? null,
+    startedAt: runtime.startedAt ?? null,
+    stoppedAt: runtime.stoppedAt ?? null,
+    exitCode: runtime.exitCode ?? null,
+    terminationSignal: runtime.terminationSignal ?? null,
+    waitingReason: runtime.waitingReason ?? null,
+    lastError: runtime.lastError ?? null,
+    updatedAt: runtime.updatedAt
+  };
+}
+
+export function App({
+  apiClient: injectedApi,
+  socketManager: injectedSocket,
+  initialTab = 'overview'
+}: AppProps = {}): React.ReactElement {
+  const api = useMemo(() => injectedApi ?? new CreatureApiClient(), [injectedApi]);
+  const ownsSocketRef = useRef(!injectedSocket);
+  const socketManager = useMemo(
+    () => injectedSocket ?? new SocketConnectionManager({ autoConnect: true }),
+    [injectedSocket]
+  );
+
+  const [activeTab, setActiveTab] = useState<DashboardTabId>(initialTab);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [desks, setDesks] = useState<Desk[]>([]);
+  const [config, setConfig] = useState<PublicAppConfig | null>(null);
+  const [includeArchived, setIncludeArchived] = useState<boolean>(false);
+
+  const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [connectionState, setConnectionState] = useState<ConnectionStateSnapshot>(() =>
+    socketManager.getState()
+  );
+
+  const [terminalAgentId, setTerminalAgentId] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<GameNotification[]>([]);
+  const [uiPreferences, setUiPreferences] = useState<LocalUiPreferences>(() =>
+    loadLocalUiPreferences()
+  );
+
+  const pushNotification = useCallback((input: AddNotificationInput) => {
+    setNotifications((prev) => upsertDeduplicatedNotification(prev, input));
+  }, []);
+
+  const dismissNotification = useCallback((id: string) => {
+    setNotifications((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const clearNotifications = useCallback(() => {
+    setNotifications([]);
+  }, []);
+
+  const fetchAllData = useCallback(
+    async (archivedFlag = includeArchived) => {
+      try {
+        const [fetchedConfig, fetchedAgents, fetchedTasks, fetchedDesks] = await Promise.all([
+          api.getConfig(),
+          api.listAgents({ includeArchived: archivedFlag }),
+          api.listTasks(),
+          api.listDesks().catch(() => [] as Desk[])
+        ]);
+        setConfig(fetchedConfig);
+        setAgents(fetchedAgents);
+        setTasks(fetchedTasks);
+        setDesks(fetchedDesks);
+        setBackendError(null);
+      } catch (err: unknown) {
+        const msg =
+          err instanceof Error ? err.message : 'Unable to reach Creature Office backend';
+        setBackendError(msg);
+        if (err instanceof CreatureApiError && err.isNetworkError) {
+          socketManager.markBackendDown(msg);
+        }
+        pushNotification({
+          dedupeKey: 'backend-fetch-error',
+          type: 'error',
+          title: 'Backend Unreachable',
+          message: msg,
+          action: {
+            label: 'Retry Sync',
+            onClick: () => {
+              socketManager.reconnectNow();
+              void fetchAllData(archivedFlag);
+            }
+          }
+        });
+      } finally {
+        setIsLoadingInitial(false);
+      }
+    },
+    [api, includeArchived, pushNotification, socketManager]
+  );
+
+  // Initial HTTP fetch
+  useEffect(() => {
+    void fetchAllData(includeArchived);
+  }, [fetchAllData, includeArchived]);
+
+  // Socket.IO subscriptions & reconnect reconciliation
+  useEffect(() => {
+    const unsubConn = socketManager.onConnectionState((state) => {
+      setConnectionState(state);
+      if (state.status === 'connected') {
+        setBackendError(null);
+      }
+    });
+
+    const unsubReconnect = socketManager.onReconnect(() => {
+      void fetchAllData(includeArchived);
+      pushNotification({
+        dedupeKey: 'socket-reconnected',
+        type: 'info',
+        title: 'Realtime Link Restored',
+        message: 'Reconciled state snapshot with Creature Office backend.'
+      });
+    });
+
+    const unsubSnapshot = socketManager.onStateSnapshot((snapshot) => {
+      setBackendError(null);
+      setIsLoadingInitial(false);
+      setAgents((prev) => {
+        const archivedFromPrev = includeArchived
+          ? prev.filter(
+              (a) => a.archivedAt && !snapshot.agents.some((sa) => sa.id === a.id)
+            )
+          : [];
+        const mergedActive = snapshot.agents.map((agent) => {
+          const rt = snapshot.runtimeStates[agent.id];
+          return rt ? mergeAgentWithRuntime(agent, rt) : agent;
+        });
+        return [...mergedActive, ...archivedFromPrev];
+      });
+      if (snapshot.tasks) {
+        setTasks(snapshot.tasks);
+      }
+    });
+
+    const unsubAgentState = socketManager.onAgentState((payload) => {
+      setAgents((prev) => {
+        const exists = prev.some((a) => a.id === payload.agentId);
+        if (!exists) {
+          void api
+            .getAgent(payload.agentId)
+            .then((fetched) => {
+              setAgents((curr) =>
+                curr.some((x) => x.id === fetched.id) ? curr : [...curr, fetched]
+              );
+            })
+            .catch(() => undefined);
+          return prev;
+        }
+        return prev.map((agent) =>
+          agent.id === payload.agentId
+            ? mergeAgentWithRuntime(agent, payload.runtimeState)
+            : agent
+        );
+      });
+    });
+
+    const unsubTaskState = socketManager.onTaskState((payload) => {
+      const taskFromPayload = payload.payload?.task as Task | undefined;
+      if (taskFromPayload && taskFromPayload.id === payload.taskId) {
+        setTasks((prev) => {
+          const exists = prev.some((t) => t.id === taskFromPayload.id);
+          if (!exists) return [taskFromPayload, ...prev];
+          return prev.map((t) => (t.id === taskFromPayload.id ? taskFromPayload : t));
+        });
+      } else {
+        setTasks((prev) =>
+          prev.map((t) =>
+            t.id === payload.taskId
+              ? {
+                  ...t,
+                  status: payload.status as Task['status'],
+                  assignedAgentId: payload.agentId ?? t.assignedAgentId,
+                  updatedAt: payload.timestamp
+                }
+              : t
+          )
+        );
+        void api
+          .getTask(payload.taskId)
+          .then((freshTask) => {
+            setTasks((curr) =>
+              curr.some((t) => t.id === freshTask.id)
+                ? curr.map((t) => (t.id === freshTask.id ? freshTask : t))
+                : [freshTask, ...curr]
+            );
+          })
+          .catch(() => undefined);
+      }
+    });
+
+    const unsubOpError = socketManager.onOperationError((errPayload) => {
+      pushNotification({
+        dedupeKey: `op-err:${errPayload.code}:${errPayload.message}`,
+        type: 'error',
+        title: `Operation Error (${errPayload.code})`,
+        message: errPayload.message,
+        timestamp: errPayload.timestamp
+      });
+    });
+
+    const unsubNotif = socketManager.onNotification((notifPayload) => {
+      pushNotification({
+        id: notifPayload.id,
+        dedupeKey: `srv-notif:${notifPayload.type}:${notifPayload.title}:${notifPayload.message}`,
+        type: notifPayload.type,
+        title: notifPayload.title,
+        message: notifPayload.message,
+        timestamp: notifPayload.timestamp
+      });
+    });
+
+    return () => {
+      unsubConn();
+      unsubReconnect();
+      unsubSnapshot();
+      unsubAgentState();
+      unsubTaskState();
+      unsubOpError();
+      unsubNotif();
+    };
+  }, [api, fetchAllData, includeArchived, pushNotification, socketManager]);
+
+  useEffect(() => {
+    return () => {
+      if (ownsSocketRef.current) {
+        socketManager.dispose();
+      }
+    };
+  }, [socketManager]);
+
+  // --- Domain Action Handlers ---
+  const handleCreateAgent = async (input: CreateAgentDto): Promise<Agent> => {
+    const created = await api.createAgent(input);
+    setAgents((prev) =>
+      prev.some((a) => a.id === created.id)
+        ? prev.map((a) => (a.id === created.id ? created : a))
+        : [...prev, created]
+    );
+    const updatedDesks = await api.listDesks().catch(() => desks);
+    setDesks(updatedDesks);
+    pushNotification({
+      dedupeKey: `agent-created:${created.id}`,
+      type: 'success',
+      title: 'Creature Agent Recruited',
+      message: `${created.name} (${created.role}) joined the office!`,
+      action: {
+        label: 'View Agents',
+        onClick: () => setActiveTab('agents')
+      }
+    });
+    return created;
+  };
+
+  const handleUpdateAgent = async (id: string, updates: UpdateAgentDto): Promise<Agent> => {
+    const updated = await api.updateAgent(id, updates);
+    setAgents((prev) => prev.map((a) => (a.id === id ? updated : a)));
+    const updatedDesks = await api.listDesks().catch(() => desks);
+    setDesks(updatedDesks);
+    pushNotification({
+      dedupeKey: `agent-updated:${id}`,
+      type: 'info',
+      title: 'Agent Updated',
+      message: `${updated.name} configuration saved (v${updated.version}).`
+    });
+    return updated;
+  };
+
+  const handleArchiveAgent = async (id: string): Promise<void> => {
+    const archived = await api.archiveAgent(id);
+    setAgents((prev) =>
+      includeArchived
+        ? prev.map((a) => (a.id === id ? archived : a))
+        : prev.filter((a) => a.id !== id)
+    );
+    const updatedDesks = await api.listDesks().catch(() => desks);
+    setDesks(updatedDesks);
+    pushNotification({
+      dedupeKey: `agent-archived:${id}`,
+      type: 'info',
+      title: 'Agent Archived',
+      message: `${archived.name} was archived and its desk was freed.`
+    });
+  };
+
+  const handleStartAgent = async (
+    id: string,
+    options?: StartAgentRequestDto
+  ): Promise<void> => {
+    try {
+      const started = await api.startAgent(id, options);
+      setAgents((prev) => prev.map((a) => (a.id === id ? started : a)));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to start agent';
+      pushNotification({
+        dedupeKey: `start-err:${id}:${msg}`,
+        type: 'error',
+        title: 'Start Process Failed',
+        message: msg
+      });
+      throw err;
+    }
+  };
+
+  const handleStopAgent = async (id: string): Promise<void> => {
+    try {
+      const stopped = await api.stopAgent(id);
+      setAgents((prev) => prev.map((a) => (a.id === id ? stopped : a)));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to stop agent';
+      pushNotification({
+        dedupeKey: `stop-err:${id}:${msg}`,
+        type: 'error',
+        title: 'Stop Process Failed',
+        message: msg
+      });
+      throw err;
+    }
+  };
+
+  const handleCreateTask = async (input: CreateTaskDto): Promise<Task> => {
+    const created = await api.createTask(input);
+    setTasks((prev) =>
+      prev.some((t) => t.id === created.id)
+        ? prev.map((t) => (t.id === created.id ? created : t))
+        : [created, ...prev]
+    );
+    pushNotification({
+      dedupeKey: `task-created:${created.id}`,
+      type: 'success',
+      title: 'Quest Created',
+      message: `"${created.title}" added to the task board.`
+    });
+    return created;
+  };
+
+  const handleAssignTask = async (taskId: string, agentId: string | null): Promise<Task> => {
+    const updated = await api.assignTask(taskId, agentId);
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? updated : t)));
+    return updated;
+  };
+
+  const handlePreviewPrompt = async (taskId: string) => {
+    return api.previewTaskPrompt(taskId);
+  };
+
+  const handleConfirmPrompt = async (taskId: string, promptSnapshot?: string): Promise<Task> => {
+    const confirmed = await api.confirmTaskPrompt(taskId, promptSnapshot);
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? confirmed : t)));
+    return confirmed;
+  };
+
+  const handleExecuteTask = async (
+    taskId: string,
+    options?: ExecuteTaskDto
+  ): Promise<Task> => {
+    const executed = await api.executeTask(taskId, options);
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? executed : t)));
+    if (executed.assignedAgentId) {
+      const refreshedAgent = await api.getAgent(executed.assignedAgentId).catch(() => null);
+      if (refreshedAgent) {
+        setAgents((prev) =>
+          prev.map((a) => (a.id === refreshedAgent.id ? refreshedAgent : a))
+        );
+      }
+    }
+    pushNotification({
+      dedupeKey: `task-exec:${taskId}`,
+      type: 'info',
+      title: 'Task Execution Started',
+      message: `"${executed.title}" is now running.`,
+      action: executed.assignedAgentId
+        ? {
+            label: 'Watch Terminal',
+            onClick: () => setTerminalAgentId(executed.assignedAgentId ?? null)
+          }
+        : undefined
+    });
+    return executed;
+  };
+
+  const handleCancelTask = async (taskId: string): Promise<Task> => {
+    const cancelled = await api.cancelTask(taskId);
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? cancelled : t)));
+    return cancelled;
+  };
+
+  const handleRetryTask = async (taskId: string): Promise<Task> => {
+    const retried = await api.retryTask(taskId);
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? retried : t)));
+    return retried;
+  };
+
+  const handleUpdateConfig = async (updates: UpdateAppConfig): Promise<PublicAppConfig> => {
+    const updated = await api.updateConfig(updates);
+    setConfig(updated);
+    pushNotification({
+      dedupeKey: 'config-saved',
+      type: 'success',
+      title: 'Settings Saved',
+      message: `Office configuration updated for "${updated.officeName}".`
+    });
+    return updated;
+  };
+
+  const handleUpdateUiPreferences = (prefs: LocalUiPreferences) => {
+    setUiPreferences(prefs);
+    saveLocalUiPreferences(prefs);
+  };
+
+  const handleReconnectAndSync = () => {
+    socketManager.reconnectNow();
+    void fetchAllData(includeArchived);
+  };
+
+  const activeTerminalAgent = agents.find((a) => a.id === terminalAgentId) ?? null;
+
+  const isReconnecting = connectionState.status === 'reconnecting';
+  const isBackendDown =
+    !isReconnecting &&
+    (connectionState.status === 'backend_down' || Boolean(backendError));
+
+  const navItems: { id: DashboardTabId; label: string; icon: string; badge?: number }[] = [
+    { id: 'overview', label: 'Overview', icon: '🏢' },
+    {
+      id: 'tasks',
+      label: 'Task Board',
+      icon: '📋',
+      badge: tasks.filter((t) => t.status === 'pending' || t.status === 'in_progress').length
+    },
+    {
+      id: 'agents',
+      label: 'Agent Management',
+      icon: '🦊',
+      badge: agents.filter((a) => !a.archivedAt).length
+    },
+    { id: 'hiring', label: 'Hiring', icon: '✨' },
+    { id: 'settings', label: 'Settings', icon: '⚙️' }
+  ];
+
+  return (
+    <div
+      className={`creature-app-shell theme-${uiPreferences.themeMode}`}
+      data-testid="creature-app-shell"
+      data-theme={uiPreferences.themeMode}
+    >
+      {/* Top Game HUD Header */}
+      <header className="app-hud-topbar">
+        <div className="hud-brand">
+          <span className="hud-brand-logo" aria-hidden="true">
+            🏰
+          </span>
+          <div>
+            <h1 className="hud-office-title" data-testid="hud-office-title">
+              {config?.officeName ?? 'AI Creature Office'}
+            </h1>
+            <span className="hud-office-subtitle">2D Cartoon Command Dashboard</span>
+          </div>
+        </div>
+
+        {/* Realtime Connection & Backend Status Indicator */}
+        <div className="hud-status-bar">
+          <div
+            className={`connection-status-pill conn-${
+              isBackendDown ? 'backend_down' : connectionState.status
+            }`}
+            data-testid="connection-status-badge"
+            data-connection-status={isBackendDown ? 'backend_down' : connectionState.status}
+          >
+            {isBackendDown && '🔴 Backend Down'}
+            {!isBackendDown && connectionState.status === 'connected' && '🟢 Active & Synced'}
+            {!isBackendDown &&
+              connectionState.status === 'reconnecting' &&
+              `🟡 Reconnecting (#${Math.max(1, connectionState.reconnectAttempt)})`}
+            {!isBackendDown && connectionState.status === 'connecting' && '🟡 Connecting...'}
+            {!isBackendDown && connectionState.status === 'disconnected' && '⚪ Disconnected'}
+          </div>
+
+          {(isBackendDown || isReconnecting || connectionState.status === 'disconnected') && (
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-primary"
+              onClick={handleReconnectAndSync}
+              data-testid="hud-reconnect-btn"
+            >
+              🔄 Reconnect
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Backend Down / Reconnect Banner */}
+      {isBackendDown && (
+        <div
+          className="connection-alert-banner banner-backend-down"
+          role="alert"
+          data-testid="backend-down-banner"
+        >
+          <div>
+            <strong>⚠️ Backend Connection Lost:</strong>{' '}
+            <span>
+              {backendError ||
+                connectionState.lastError ||
+                'The local Creature Office server is unreachable.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="game-btn game-btn-xs game-btn-primary"
+            onClick={handleReconnectAndSync}
+            data-testid="banner-retry-btn"
+          >
+            Retry Connection
+          </button>
+        </div>
+      )}
+
+      {!isBackendDown && isReconnecting && (
+        <div
+          className="connection-alert-banner banner-reconnecting"
+          role="status"
+          data-testid="reconnecting-banner"
+        >
+          <div>
+            <strong>🔄 Reconnecting to Office Server...</strong>{' '}
+            <span>
+              Attempt #{Math.max(1, connectionState.reconnectAttempt)} — live terminal and task
+              streams will automatically reconcile on connect.
+            </span>
+          </div>
+          <button
+            type="button"
+            className="game-btn game-btn-xs game-btn-secondary"
+            onClick={handleReconnectAndSync}
+          >
+            Reconnect Now
+          </button>
+        </div>
+      )}
+
+      {/* Main Layout: Sidebar Navigation + Active View */}
+      <div className="app-body-layout">
+        <nav className="app-side-nav" aria-label="Main navigation" data-testid="main-navigation">
+          <ul className="nav-list">
+            {navItems.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className={`nav-tab-btn ${isActive ? 'nav-tab-active' : ''}`}
+                    onClick={() => setActiveTab(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    data-testid={`nav-tab-${item.id}`}
+                  >
+                    <span className="nav-tab-icon" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    <span className="nav-tab-label">{item.label}</span>
+                    {item.badge !== undefined && (
+                      <span className="game-pill game-pill-counter">{item.badge}</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <main className="app-main-content">
+          <NotificationCenter
+            notifications={notifications}
+            onDismiss={dismissNotification}
+            onClearAll={clearNotifications}
+          />
+
+          {isLoadingInitial ? (
+            <div className="game-loading-state" data-testid="initial-loading-state">
+              <div className="loading-spinner" aria-hidden="true">
+                🌀
+              </div>
+              <p>Loading Creature Office state from backend...</p>
+            </div>
+          ) : (
+            <>
+              {activeTab === 'overview' && (
+                <OverviewView
+                  agents={agents}
+                  desks={desks}
+                  tasks={tasks}
+                  config={config}
+                  onStartAgent={handleStartAgent}
+                  onStopAgent={handleStopAgent}
+                  onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
+                  onNavigateTab={setActiveTab}
+                />
+              )}
+
+              {activeTab === 'tasks' && (
+                <TaskBoardView
+                  tasks={tasks}
+                  agents={agents}
+                  onCreateTask={handleCreateTask}
+                  onAssignTask={handleAssignTask}
+                  onPreviewPrompt={handlePreviewPrompt}
+                  onConfirmPrompt={handleConfirmPrompt}
+                  onExecuteTask={handleExecuteTask}
+                  onCancelTask={handleCancelTask}
+                  onRetryTask={handleRetryTask}
+                  onListAttempts={(taskId) => api.listTaskAttempts(taskId)}
+                  onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
+                />
+              )}
+
+              {activeTab === 'agents' && (
+                <AgentManagementView
+                  agents={agents}
+                  desks={desks}
+                  tasks={tasks}
+                  config={config}
+                  includeArchived={includeArchived}
+                  onToggleIncludeArchived={setIncludeArchived}
+                  onCreateAgent={handleCreateAgent}
+                  onUpdateAgent={handleUpdateAgent}
+                  onArchiveAgent={handleArchiveAgent}
+                  onStartAgent={handleStartAgent}
+                  onStopAgent={handleStopAgent}
+                  onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
+                  onNavigateHiring={() => setActiveTab('hiring')}
+                />
+              )}
+
+              {activeTab === 'hiring' && (
+                <HiringView
+                  agents={agents}
+                  desks={desks}
+                  config={config}
+                  onHireAgent={handleCreateAgent}
+                  onNavigateAgents={() => setActiveTab('agents')}
+                />
+              )}
+
+              {activeTab === 'settings' && (
+                <SettingsView
+                  config={config}
+                  uiPreferences={uiPreferences}
+                  onUpdateConfig={handleUpdateConfig}
+                  onUpdateUiPreferences={handleUpdateUiPreferences}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Reusable Slide-Over Terminal Inspector (shared with future 3D workstation overlay) */}
+      <SlideOverPanel
+        isOpen={Boolean(activeTerminalAgent)}
+        onClose={() => setTerminalAgentId(null)}
+        title={
+          activeTerminalAgent
+            ? `Workstation Terminal — ${activeTerminalAgent.name}`
+            : 'Workstation Terminal'
+        }
+        subtitle={
+          activeTerminalAgent
+            ? `Profile: ${activeTerminalAgent.profileId} • Workspace: ${activeTerminalAgent.workspace}`
+            : undefined
+        }
+        badgeText="LIVE PTY STREAM"
+        width="xl"
+        testId="terminal-slide-over"
+      >
+        {activeTerminalAgent && (
+          <TerminalPanel
+            agent={activeTerminalAgent}
+            socketManager={socketManager}
+            onStartProcess={handleStartAgent}
+            onStopProcess={handleStopAgent}
+            variant="overlay"
+          />
+        )}
+      </SlideOverPanel>
+    </div>
+  );
+}

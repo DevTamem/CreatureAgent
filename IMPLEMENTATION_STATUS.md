@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P09 — not started
-- **Last completed phase:** P08 — Backend hardening
-- **Overall status:** In progress (9/18 phases complete)
+- **Current phase:** P10 — not started
+- **Last completed phase:** P09 — Cartoon-game 2D dashboard
+- **Overall status:** In progress (10/18 phases complete)
 - **Last verified commit:** `bb81529` (Phase 07: Task creation, prompt preview, execution coordination)
 
 ## Fixed decisions
@@ -95,40 +95,63 @@
   - Hardened HTTP and path boundaries: added strict `.strict()` Zod schemas for `POST /api/agents/:id/start`, `POST /api/agents/:id/stop`, `POST /api/agents/:id/stdin` (`<= 4096` chars), `POST /api/agents/:id/resize` (`1..500`), and `GET /api/tasks` status query filtering; added null-byte injection rejection in `validateWorkspacePath`.
   - Added integration and security test suites in `server/src/hardening/`: `lifecycle.integration.test.ts` (P08.1), `terminal.integration.test.ts` (P08.2), `taskPersistence.integration.test.ts` (P08.3), and `securityResource.test.ts` (P08.4).
   - Documented backend operations, startup/shutdown lifecycle, mock mode and developer terminal harness, real CLI setup, REST/Socket.IO protocols, SQLite WAL backup/restore, security controls, and known limitations in `docs/backend.md` (linked from `README.md`) (P08.5).
+- **P09 — Cartoon-game 2D dashboard:**
+  - Built React + Vite + TypeScript frontend shell (`client/src/App.tsx`, `client/src/main.tsx`, `client/src/styles/cartoonGame.css`) with a cohesive cartoon-game visual aesthetic, top HUD connection status bar, and navigation across Overview, Task Board, Agent Management, Hiring, and Settings (P09.1).
+  - Implemented typed `CreatureApiClient` (`client/src/api/apiClient.ts`) and unified `SocketConnectionManager` (`client/src/realtime/socketManager.ts`) supporting initial `state:snapshot`, real-time `agent:state` / `task:state` synchronization, backend-down / reconnecting / active visual states, and automatic reconnect reconciliation (P09.1).
+  - Added `/api/desks` REST endpoint and default office desk seeding (`server/src/routes/deskRoutes.ts`) so workstation desk assignments validate cleanly against the backend.
+  - Built Creature Agent Management (`client/src/components/agents/AgentCard.tsx`, `client/src/components/agents/AgentManagementView.tsx`, `client/src/domain/creatures.ts`) displaying species avatars, static configuration vs live runtime status, server-confirmed visual status badges (`working`, `idle`, `waiting`, `completed`, `error`), associated task, sanitized/redacted error banners, and CRUD + start/stop/archive lifecycle controls (P09.2).
+  - Built reusable xterm.js terminal panel (`client/src/components/terminal/TerminalPanel.tsx`) with `@xterm/xterm` and `@xterm/addon-fit`, ANSI/UTF-8 streaming, sequence-based history deduplication on reopen, exit banner rendering, explicit Detach Viewer vs Stop Process controls, and hotkey event isolation while typing (P09.3).
+  - Built interactive Task Board (`client/src/components/tasks/TaskBoardView.tsx`) with pending/running/completed/failed columns, task creation modal, agent/workspace selector, prompt preview modal, explicit confirmation gate before execution, duplicate-submit locks, attempt history viewer, and real-time updates (P09.4).
+  - Built Creature Hiring Studio (`client/src/components/hiring/HiringView.tsx`), Settings View (`client/src/components/settings/SettingsView.tsx`), standardized reusable `<dialog closedby="any">` `GameModal` and `SlideOverPanel` primitives, `:user-invalid` + `aria-invalid` form validation (`formValidation.ts`), and actionable deduplicated `NotificationCenter` (`notificationStore.ts`) (P09.5).
 
 ## Latest session
 - **Date:** 2026-10-18
-- **Phase attempted:** P08 — Backend hardening
+- **Phase attempted:** P09 — Cartoon-game 2D dashboard
 - **Files changed:**
-  - `server/src/terminal/ringBuffer.ts`
-  - `server/src/terminal/terminalSessionManager.ts`
-  - `server/src/socket.ts`
-  - `server/src/process/processManager.ts`
-  - `server/src/services/agentService.ts`
-  - `server/src/services/taskService.ts`
-  - `server/src/routes/agentRoutes.ts`
-  - `server/src/routes/taskRoutes.ts`
-  - `server/src/utils/workspaceValidation.ts`
+  - `client/package.json`
+  - `client/tsconfig.json`
+  - `client/vite.config.ts`
+  - `client/index.html`
+  - `client/src/main.tsx`
+  - `client/src/App.tsx`
+  - `client/src/index.ts`
+  - `client/src/styles/cartoonGame.css`
+  - `client/src/domain/creatures.ts`
+  - `client/src/api/apiClient.ts`
+  - `client/src/realtime/socketManager.ts`
+  - `client/src/components/primitives/formValidation.ts`
+  - `client/src/components/primitives/GameModal.tsx`
+  - `client/src/components/primitives/SlideOverPanel.tsx`
+  - `client/src/components/primitives/notificationStore.ts`
+  - `client/src/components/primitives/NotificationCenter.tsx`
+  - `client/src/components/terminal/TerminalPanel.tsx`
+  - `client/src/components/agents/AgentCard.tsx`
+  - `client/src/components/agents/AgentManagementView.tsx`
+  - `client/src/components/tasks/TaskBoardView.tsx`
+  - `client/src/components/hiring/HiringView.tsx`
+  - `client/src/components/settings/SettingsView.tsx`
+  - `client/src/components/overview/OverviewView.tsx`
+  - `client/src/dashboard.test.tsx`
+  - `server/src/routes/deskRoutes.ts`
+  - `server/src/routes/desk.test.ts`
+  - `server/src/app.ts`
   - `server/src/server.ts`
-  - `server/src/hardening/lifecycle.integration.test.ts`
-  - `server/src/hardening/terminal.integration.test.ts`
-  - `server/src/hardening/taskPersistence.integration.test.ts`
-  - `server/src/hardening/securityResource.test.ts`
-  - `docs/backend.md`
-  - `README.md`
+  - `vitest.config.ts`
+  - `eslint.config.js`
   - `IMPLEMENTATION_STATUS.md`
 - **Commands/tests run:**
-  - `npm test`: Vitest ran 38 test files (266 tests), 100% passed.
   - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
   - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed with 0 errors.
+  - `npm test`: Vitest ran 40 test files (276 tests), 100% passed.
   - `npm run build`: `tsc -b` compiled all packages cleanly with 0 errors.
-- **Actual results:** All acceptance criteria for Phase 08 (P08.1, P08.2, P08.3, P08.4, P08.5) met and verified.
+  - `npm run build -w @creature/client`: `tsc -b && vite build` produced production client bundle cleanly.
+- **Actual results:** All acceptance criteria for Phase 09 (P09.1, P09.2, P09.3, P09.4, P09.5) met and verified.
 
 ## Blockers / known issues
 - None recorded.
 
 ## Exact next action
-1. Read `phases/P09-2d-dashboard.md` only.
-2. Implement Phase 09: Cartoon-game 2D dashboard (navigation, agent management, task board, hiring, settings, reusable interaction panels).
+1. Read `phases/P10-3d-graybox.md` only.
+2. Implement Phase 10: First Playable 3D Room milestone (R3F/Rapier, FPS camera, WASD, mouse look, pointer lock, collisions, cartoon/low-poly room geometry: walls, windows, plants, desks, lighting).
 3. Run relevant tests, verify exit codes, and update `IMPLEMENTATION_STATUS.md`.
 

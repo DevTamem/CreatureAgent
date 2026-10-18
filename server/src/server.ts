@@ -20,6 +20,7 @@ import { TaskService } from './services/taskService.js';
 import { ProcessManager } from './process/processManager.js';
 import { TerminalSessionManager } from './terminal/index.js';
 import { AgentEventEmitter, type IAgentEventEmitter } from './domain/events.js';
+import { ensureDefaultDesks } from './routes/deskRoutes.js';
 
 export interface ServerDependencies {
   dbManager?: DatabaseManager;
@@ -101,8 +102,9 @@ export function createServer(
       events
     );
 
-  // Reconcile stale agent and task states on server startup (P06.5 & P08.3)
+  // Reconcile stale agent and task states on server startup (P06.5 & P08.3) and ensure default office desks
   const startupReconciliation = Promise.all([
+    ensureDefaultDesks(deskRepo),
     agentService.reconcileStaleStates(),
     taskService.reconcileStaleTasks()
   ]).catch((err) => {
@@ -114,7 +116,7 @@ export function createServer(
     dependencies.sessionManager ??
     new TerminalSessionManager(processManager, events);
 
-  const app = createApp(config, { configService, agentService, taskService });
+  const app = createApp(config, { configService, agentService, taskService, deskRepo });
   const httpServer = http.createServer(app);
   const io = setupSocketServer(httpServer, config, {
     agentService,
