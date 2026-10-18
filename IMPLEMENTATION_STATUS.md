@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P08 — not started
-- **Last completed phase:** P07 — Manual tasks
-- **Overall status:** In progress (8/18 phases complete)
-- **Last verified commit:** `90ae78d` (Phase 06: One allowlisted real CLI and safe process handling)
+- **Current phase:** P09 — not started
+- **Last completed phase:** P08 — Backend hardening
+- **Overall status:** In progress (9/18 phases complete)
+- **Last verified commit:** `bb81529` (Phase 07: Task creation, prompt preview, execution coordination)
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -89,46 +89,46 @@
   - Mounted complete REST API router (`/api/tasks`) with endpoints for CRUD, assignment, prompt preview, prompt confirmation, execution, cancellation, retry, and attempt history.
   - Integrated `TaskService` into Socket.IO transport: populates tasks in initial state snapshot (`state:snapshot`) and emits live task state transitions (`task:state`).
   - Added unit, integration, and REST test suites (`task.test.ts`, `taskService.test.ts`, `promptGenerator.test.ts`, `task.test.ts` in shared, `repositories.test.ts`).
+- **P08 — Backend hardening:**
+  - Hardened process, agent, task, and terminal lifecycles: eliminated double-buffering between `TerminalSessionManager` and `socket.ts` by unifying chunked output streaming (`chunkString` in `ringBuffer.ts` + `sessionManager.onOutput`/`onExit`), ensured `ProcessManager` preserves exit listeners during crash error emission and detaches listeners prior to `stopAll()` on server shutdown, allowed clean `stopAgent()` transitions from `crashed` state, and prevented `handleProcessExit` from racing with explicit `stopAgent()` calls.
+  - Implemented `TaskService.reconcileStaleTasks()` alongside `AgentService.reconcileStaleStates()` during server startup so interrupted `in_progress` tasks and `running` attempts are reconciled to `failed` (`reconciledOnStartup: true`) and can be retried cleanly after server restart.
+  - Hardened HTTP and path boundaries: added strict `.strict()` Zod schemas for `POST /api/agents/:id/start`, `POST /api/agents/:id/stop`, `POST /api/agents/:id/stdin` (`<= 4096` chars), `POST /api/agents/:id/resize` (`1..500`), and `GET /api/tasks` status query filtering; added null-byte injection rejection in `validateWorkspacePath`.
+  - Added integration and security test suites in `server/src/hardening/`: `lifecycle.integration.test.ts` (P08.1), `terminal.integration.test.ts` (P08.2), `taskPersistence.integration.test.ts` (P08.3), and `securityResource.test.ts` (P08.4).
+  - Documented backend operations, startup/shutdown lifecycle, mock mode and developer terminal harness, real CLI setup, REST/Socket.IO protocols, SQLite WAL backup/restore, security controls, and known limitations in `docs/backend.md` (linked from `README.md`) (P08.5).
 
 ## Latest session
 - **Date:** 2026-10-18
-- **Phase attempted:** P07 — Manual tasks
+- **Phase attempted:** P08 — Backend hardening
 - **Files changed:**
-  - `shared/src/schemas/task.ts`
-  - `shared/src/schemas/task.test.ts`
-  - `shared/src/schemas/entities.ts`
-  - `shared/src/index.ts`
-  - `server/src/db/migrations/003_tasks_and_attempts.ts`
-  - `server/src/db/migrations/index.ts`
-  - `server/src/db/migrations.test.ts`
-  - `server/src/domain/errors.ts`
-  - `server/src/domain/events.ts`
-  - `server/src/repositories/interfaces.ts`
-  - `server/src/repositories/sqlite/taskRepository.ts`
-  - `server/src/repositories/sqlite/attemptRepository.ts`
-  - `server/src/repositories/repositories.test.ts`
-  - `server/src/services/promptGenerator.ts`
-  - `server/src/services/promptGenerator.test.ts`
-  - `server/src/services/taskService.ts`
-  - `server/src/services/taskService.test.ts`
-  - `server/src/routes/taskRoutes.ts`
-  - `server/src/routes/task.test.ts`
-  - `server/src/app.ts`
+  - `server/src/terminal/ringBuffer.ts`
+  - `server/src/terminal/terminalSessionManager.ts`
   - `server/src/socket.ts`
+  - `server/src/process/processManager.ts`
+  - `server/src/services/agentService.ts`
+  - `server/src/services/taskService.ts`
+  - `server/src/routes/agentRoutes.ts`
+  - `server/src/routes/taskRoutes.ts`
+  - `server/src/utils/workspaceValidation.ts`
   - `server/src/server.ts`
+  - `server/src/hardening/lifecycle.integration.test.ts`
+  - `server/src/hardening/terminal.integration.test.ts`
+  - `server/src/hardening/taskPersistence.integration.test.ts`
+  - `server/src/hardening/securityResource.test.ts`
+  - `docs/backend.md`
+  - `README.md`
   - `IMPLEMENTATION_STATUS.md`
 - **Commands/tests run:**
-  - `npm test`: Vitest ran 34 test files (244 tests), 100% passed.
+  - `npm test`: Vitest ran 38 test files (266 tests), 100% passed.
   - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
   - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed with 0 errors.
   - `npm run build`: `tsc -b` compiled all packages cleanly with 0 errors.
-- **Actual results:** All acceptance criteria for Phase 07 met and verified.
-- **Git commit:** Uncommitted working tree (staging denied by user).
+- **Actual results:** All acceptance criteria for Phase 08 (P08.1, P08.2, P08.3, P08.4, P08.5) met and verified.
 
 ## Blockers / known issues
 - None recorded.
 
 ## Exact next action
-1. Read `phases/P08-backend-hardening.md` only.
-2. Implement Phase 08: Security/resource tests and backend docs.
+1. Read `phases/P09-2d-dashboard.md` only.
+2. Implement Phase 09: Cartoon-game 2D dashboard (navigation, agent management, task board, hiring, settings, reusable interaction panels).
 3. Run relevant tests, verify exit codes, and update `IMPLEMENTATION_STATUS.md`.
+

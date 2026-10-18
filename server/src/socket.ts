@@ -101,47 +101,30 @@ export function setupSocketServer(
 
   // Bind domain events to Socket.IO ONCE at initialization
   if (events && sessionManager) {
-    events.on('process:output', (event) => {
-      const agentId = event.agentId;
-      if (!agentId) return;
-      const data = event.payload?.data;
-      if (typeof data !== 'string' || !data) return;
+    if (!sessionManager.hasBoundEvents()) {
+      sessionManager.bindDomainEvents(events);
+    }
 
-      const result = sessionManager.appendOutput(agentId, data);
-      if (!result) return;
-
-      const { session } = result;
-      // Chunk output to ensure bounded socket packets and prevent slow-consumer buffer issues
-      const chunks = chunkString(data, 4096);
-      for (const chunk of chunks) {
-        const payload: TerminalOutputPayload = {
-          sessionId: session.id,
-          agentId: session.agentId,
-          data: chunk,
-          seq: session.seq,
-          timestamp: new Date().toISOString()
-        };
-        io.to(`session:${session.id}`).emit('terminal:output', payload);
-      }
+    sessionManager.onOutput(({ session, data, seq }) => {
+      const payload: TerminalOutputPayload = {
+        sessionId: session.id,
+        agentId: session.agentId,
+        data,
+        seq,
+        timestamp: new Date().toISOString()
+      };
+      io.to(`session:${session.id}`).emit('terminal:output', payload);
     });
 
-    events.on('process:exit', (event) => {
-      const agentId = event.agentId;
-      if (!agentId) return;
-      const exitCode = typeof event.payload?.exitCode === 'number' ? event.payload.exitCode : 0;
-      const signal = typeof event.payload?.signal === 'string' ? event.payload.signal : undefined;
-      const session = sessionManager.markExited(agentId, { exitCode, signal });
-
-      if (session) {
-        const payload: TerminalExitPayload = {
-          sessionId: session.id,
-          agentId: session.agentId,
-          exitCode,
-          signal,
-          timestamp: new Date().toISOString()
-        };
-        io.to(`session:${session.id}`).emit('terminal:exit', payload);
-      }
+    sessionManager.onExit(({ session, exitPayload }) => {
+      const payload: TerminalExitPayload = {
+        sessionId: session.id,
+        agentId: session.agentId,
+        exitCode: exitPayload.exitCode,
+        signal: exitPayload.signal,
+        timestamp: new Date().toISOString()
+      };
+      io.to(`session:${session.id}`).emit('terminal:exit', payload);
     });
 
     const emitAgentState = (agentId: string) => {

@@ -21,6 +21,33 @@ export function sliceUtf8TailSafe(text: string, maxBytes: number): string {
   return buf.subarray(start).toString('utf-8');
 }
 
+/**
+ * Splits a string into UTF-8 safe chunks of at most maxBytes.
+ * Never splits in the middle of a multibyte UTF-8 character sequence.
+ */
+export function chunkString(str: string, maxBytes: number = 4096): string[] {
+  if (Buffer.byteLength(str, 'utf-8') <= maxBytes) {
+    return [str];
+  }
+
+  const chunks: string[] = [];
+  const buf = Buffer.from(str, 'utf-8');
+  let offset = 0;
+
+  while (offset < buf.length) {
+    let end = Math.min(offset + maxBytes, buf.length);
+    if (end < buf.length) {
+      while (end > offset && (buf[end] & 0xc0) === 0x80) {
+        end--;
+      }
+    }
+    chunks.push(buf.subarray(offset, end).toString('utf-8'));
+    offset = end;
+  }
+
+  return chunks;
+}
+
 export interface RingBufferOptions {
   maxBytes?: number;
 }

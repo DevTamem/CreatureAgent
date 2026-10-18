@@ -78,6 +78,56 @@ export class TaskService {
     });
   }
 
+  public async reconcileStaleTasks(): Promise<number> {
+    const inProgressTasks = await this.taskRepo.findAll({ status: 'in_progress' });
+    let reconciledCount = 0;
+    const now = new Date().toISOString();
+    const errorMsg = 'Server restarted; task execution was interrupted';
+
+    for (const task of inProgressTasks) {
+      const isAgentAlive =
+        task.assignedAgentId !== null &&
+        task.assignedAgentId !== undefined &&
+        this.agentService.getProcessManager().isRunning(task.assignedAgentId);
+
+      if (!isAgentAlive) {
+        if (task.assignedAgentId) {
+          this.activeExecutions.delete(task.assignedAgentId);
+        }
+
+        const attempts = await this.attemptRepo.findByTaskId(task.id);
+        for (const attempt of attempts) {
+          if (attempt.status === 'running') {
+            await this.attemptRepo.update(attempt.id, {
+              status: 'failed',
+              endedAt: now,
+              errorMessage: errorMsg,
+              resultMetadata: {
+                ...(attempt.resultMetadata ?? {}),
+                error: errorMsg,
+                reconciledOnStartup: true
+              }
+            });
+          }
+        }
+
+        await this.taskRepo.update(task.id, {
+          status: 'failed',
+          completedAt: now,
+          resultMetadata: {
+            ...(task.resultMetadata ?? {}),
+            error: errorMsg,
+            reconciledOnStartup: true
+          }
+        });
+
+        reconciledCount++;
+      }
+    }
+
+    return reconciledCount;
+  }
+
   public async createTask(input: CreateTaskDto): Promise<Task> {
     const validated = CreateTaskSchema.parse(input);
 
@@ -710,7 +760,7 @@ export class TaskService {
     const execution = this.activeExecutions.get(agentId);
     if (!execution) return;
 
-    // Process exit handler will also trigger, but if handleProcessError occurs first, record it
+    this.activeExecutions.delete(agentId);
     const { taskId, attemptId } = execution;
     const now = new Date().toISOString();
     const errorMsg = payload.error ?? 'Process crashed or errored';
@@ -718,7 +768,9 @@ export class TaskService {
     await this.attemptRepo.update(attemptId, {
       status: 'failed',
       endedAt: now,
-      errorMessage: errorMsg
+      exitCode: 1,
+      errorMessage: errorMsg,
+      resultMetadata: { error: errorMsg, success: false }
     });
 
     const task = await this.taskRepo.findById(taskId);
@@ -732,6 +784,14 @@ export class TaskService {
         status: 'failed',
         completedAt: now,
         resultMetadata: { error: errorMsg, success: false }
+      });
+
+      this.events.emit({
+        type: 'task:attempt_failed',
+        taskId,
+        agentId,
+        timestamp: now,
+        payload: { attemptId, exitCode: 1, error: errorMsg }
       });
 
       this.events.emit({

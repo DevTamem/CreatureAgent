@@ -101,9 +101,12 @@ export function createServer(
       events
     );
 
-  // Reconcile stale agent states on server startup (P06.5)
-  void agentService.reconcileStaleStates().catch((err) => {
-    logger.warn('Failed to reconcile stale agent states on server startup:', err);
+  // Reconcile stale agent and task states on server startup (P06.5 & P08.3)
+  const startupReconciliation = Promise.all([
+    agentService.reconcileStaleStates(),
+    taskService.reconcileStaleTasks()
+  ]).catch((err) => {
+    logger.warn('Failed to reconcile stale states on server startup:', err);
   });
 
   // Initialize TerminalSessionManager
@@ -137,7 +140,8 @@ export function createServer(
     dbManager.close();
   });
 
-  const start = (): Promise<{ host: string; port: number }> => {
+  const start = async (): Promise<{ host: string; port: number }> => {
+    await startupReconciliation;
     return new Promise((resolve, reject) => {
       httpServer.once('error', (err) => {
         logger.error('Failed to bind server port/host', err);

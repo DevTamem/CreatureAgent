@@ -6,6 +6,7 @@ Start each session with `PLAN.md` and `IMPLEMENTATION_STATUS.md`, then read only
 - `IMPLEMENTATION_STATUS.md`: checkpoint updated after each session.
 - `phases/`: detailed phase-specific steps and acceptance criteria.
 - `CONTRACTS_AND_TESTING.md`: cross-cutting contract and test guidance; consult only when relevant.
+- `docs/backend.md`: backend operations guide (startup/shutdown, mock mode, real CLI setup, REST/Socket.IO protocols, SQLite backup, security boundaries).
 
 **Token-saving note:** Do not automatically load every phase file into context. Keep future phase details unloaded until needed.
 

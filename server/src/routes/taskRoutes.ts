@@ -1,6 +1,11 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import type { TaskService } from '../services/taskService.js';
-import { AssignTaskSchema, ConfirmPromptSchema, ExecuteTaskSchema, type TaskStatus } from '@creature/shared';
+import {
+  AssignTaskSchema,
+  ConfirmPromptSchema,
+  ExecuteTaskSchema,
+  TaskStatusSchema
+} from '@creature/shared';
 
 function getTaskId(req: Request): string {
   const { id } = req.params;
@@ -13,7 +18,10 @@ export function createTaskRouter(taskService: TaskService): Router {
   // GET /api/tasks - List tasks with optional filters
   router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const status = typeof req.query.status === 'string' ? (req.query.status as TaskStatus) : undefined;
+      const status =
+        typeof req.query.status === 'string'
+          ? TaskStatusSchema.parse(req.query.status)
+          : undefined;
       const assignedAgentId = typeof req.query.assignedAgentId === 'string' ? req.query.assignedAgentId : undefined;
       const repositoryId = typeof req.query.repositoryId === 'string' ? req.query.repositoryId : undefined;
 
