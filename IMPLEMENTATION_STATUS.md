@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P07 — not started
-- **Last completed phase:** P06 — One real coding CLI
-- **Overall status:** In progress (7/18 phases complete)
+- **Current phase:** P08 — not started
+- **Last completed phase:** P07 — Manual tasks
+- **Overall status:** In progress (8/18 phases complete)
 - **Last verified commit:** `90ae78d` (Phase 06: One allowlisted real CLI and safe process handling)
 
 ## Fixed decisions
@@ -79,40 +79,56 @@
   - Verified browser disconnect invariant: disconnecting or detaching viewers from `TerminalSessionManager` does not terminate or kill the underlying running PTY process.
   - Built restart reconciliation (`reconcileStaleStates()`) in `AgentService` ensuring server restarts safely reconcile previously running agents in DB and in-memory snapshots to stopped/error states with clear explanatory error messages, never falsely reporting dead processes as running.
   - Verified test suites across `profileConfig.test.ts`, `ptyAdapter.test.ts`, `realCli.test.ts`, and existing integration tests.
+- **P07 — Manual tasks:**
+  - Expanded `@creature/shared` with complete schemas (`TaskSchema`, `TaskAttemptSchema`, `CreateTaskSchema`, `UpdateTaskSchema`, `AssignTaskSchema`, `ConfirmPromptSchema`, `TaskPromptPreviewResponseSchema`, `ExecuteTaskSchema`, `TaskFilter`).
+  - Added SQLite migration `003_tasks_and_attempts.ts` expanding `tasks` and `attempts` tables with `prompt_snapshot`, `preview_confirmed_at`, `started_at`, `completed_at`, and `result_metadata` (JSON).
+  - Updated `SqliteTaskRepository` and `SqliteAttemptRepository` supporting full round-trip persistence of prompt snapshots, execution timestamps, and structured JSON result metadata.
+  - Implemented deterministic prompt generator (`promptGenerator.ts`) incorporating task objective, workspace root, repository context, and explicit safety instructions; verified special characters (quotes, backticks, shell tokens, unicode) remain strictly data.
+  - Built `TaskService` handling task creation, list/get filtering, state machine enforcement (`transitionTask`), agent/workspace boundary validation, prompt preview, explicit confirmation enforcement, duplicate assignment rejection, and execution coordination.
+  - Built process execution coordination: creates attempt records, transitions task to `in_progress`, persists state in DB before emitting events, launches agent process with task context, tracks live executions, maps process exit codes to completed (0) or failed (!=0) statuses, stops lingering processes on cancel, and supports retrying failed/cancelled tasks back to pending.
+  - Mounted complete REST API router (`/api/tasks`) with endpoints for CRUD, assignment, prompt preview, prompt confirmation, execution, cancellation, retry, and attempt history.
+  - Integrated `TaskService` into Socket.IO transport: populates tasks in initial state snapshot (`state:snapshot`) and emits live task state transitions (`task:state`).
+  - Added unit, integration, and REST test suites (`task.test.ts`, `taskService.test.ts`, `promptGenerator.test.ts`, `task.test.ts` in shared, `repositories.test.ts`).
 
 ## Latest session
-- **Date:** 2026-10-17
-- **Phase attempted:** P06 — One real coding CLI
+- **Date:** 2026-10-18
+- **Phase attempted:** P07 — Manual tasks
 - **Files changed:**
-  - `docs/profiles/antigravity.md`
-  - `shared/src/schemas/agent.ts`
-  - `server/package.json`
-  - `package-lock.json`
+  - `shared/src/schemas/task.ts`
+  - `shared/src/schemas/task.test.ts`
+  - `shared/src/schemas/entities.ts`
+  - `shared/src/index.ts`
+  - `server/src/db/migrations/003_tasks_and_attempts.ts`
+  - `server/src/db/migrations/index.ts`
+  - `server/src/db/migrations.test.ts`
   - `server/src/domain/errors.ts`
-  - `server/src/process/interfaces.ts`
-  - `server/src/process/profileConfig.ts`
-  - `server/src/process/profileConfig.test.ts`
-  - `server/src/process/ptyAdapter.ts`
-  - `server/src/process/ptyAdapter.test.ts`
-  - `server/src/process/processManager.ts`
-  - `server/src/process/processManager.test.ts`
-  - `server/src/process/realCli.test.ts`
-  - `server/src/process/index.ts`
-  - `server/src/services/agentService.ts`
+  - `server/src/domain/events.ts`
+  - `server/src/repositories/interfaces.ts`
+  - `server/src/repositories/sqlite/taskRepository.ts`
+  - `server/src/repositories/sqlite/attemptRepository.ts`
+  - `server/src/repositories/repositories.test.ts`
+  - `server/src/services/promptGenerator.ts`
+  - `server/src/services/promptGenerator.test.ts`
+  - `server/src/services/taskService.ts`
+  - `server/src/services/taskService.test.ts`
+  - `server/src/routes/taskRoutes.ts`
+  - `server/src/routes/task.test.ts`
+  - `server/src/app.ts`
+  - `server/src/socket.ts`
   - `server/src/server.ts`
   - `IMPLEMENTATION_STATUS.md`
 - **Commands/tests run:**
-  - `npm test`: Vitest ran 30 test files (196 tests), 100% passed.
+  - `npm test`: Vitest ran 34 test files (244 tests), 100% passed.
   - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
   - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed with 0 errors.
   - `npm run build`: `tsc -b` compiled all packages cleanly with 0 errors.
-- **Actual results:** All acceptance criteria for Phase 06 met and verified.
-- **Git commit:** `90ae78d` ("Phase 06: One allowlisted real CLI and safe process handling")
+- **Actual results:** All acceptance criteria for Phase 07 met and verified.
+- **Git commit:** Uncommitted working tree (staging denied by user).
 
 ## Blockers / known issues
 - None recorded.
 
 ## Exact next action
-1. Read `phases/P07-tasks.md` only.
-2. Implement Phase 07: Task creation, prompt preview, execution coordination.
+1. Read `phases/P08-backend-hardening.md` only.
+2. Implement Phase 08: Security/resource tests and backend docs.
 3. Run relevant tests, verify exit codes, and update `IMPLEMENTATION_STATUS.md`.

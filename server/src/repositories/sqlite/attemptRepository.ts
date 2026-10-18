@@ -12,22 +12,35 @@ interface AttemptRow {
   task_id: string;
   agent_id: string | null;
   status: string;
+  prompt_snapshot: string | null;
   started_at: string;
   ended_at: string | null;
   exit_code: number | null;
   error_message: string | null;
+  result_metadata: string | null;
 }
 
 function rowToAttempt(row: AttemptRow): TaskAttempt {
+  let parsedMetadata: Record<string, unknown> | null = null;
+  if (row.result_metadata) {
+    try {
+      parsedMetadata = JSON.parse(row.result_metadata) as Record<string, unknown>;
+    } catch {
+      parsedMetadata = null;
+    }
+  }
+
   return TaskAttemptSchema.parse({
     id: row.id,
     taskId: row.task_id,
     agentId: row.agent_id ?? null,
     status: row.status,
+    promptSnapshot: row.prompt_snapshot ?? null,
     startedAt: row.started_at,
     endedAt: row.ended_at ?? null,
     exitCode: row.exit_code ?? null,
-    errorMessage: row.error_message ?? null
+    errorMessage: row.error_message ?? null,
+    resultMetadata: parsedMetadata
   });
 }
 
@@ -67,10 +80,12 @@ export class SqliteAttemptRepository implements ITaskAttemptRepository {
       const endedAt = input.endedAt ?? null;
       const exitCode = input.exitCode ?? null;
       const errorMessage = input.errorMessage ?? null;
+      const promptSnapshot = input.promptSnapshot ?? null;
+      const resultMetadata = input.resultMetadata ? JSON.stringify(input.resultMetadata) : null;
 
       const stmt = this.db.prepare(`
-        INSERT INTO attempts (id, task_id, agent_id, status, started_at, ended_at, exit_code, error_message)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO attempts (id, task_id, agent_id, status, prompt_snapshot, started_at, ended_at, exit_code, error_message, result_metadata)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       stmt.run(
@@ -78,10 +93,12 @@ export class SqliteAttemptRepository implements ITaskAttemptRepository {
         input.taskId,
         agentId,
         input.status,
+        promptSnapshot,
         startedAt,
         endedAt,
         exitCode,
-        errorMessage
+        errorMessage,
+        resultMetadata
       );
 
       return TaskAttemptSchema.parse({
@@ -89,10 +106,12 @@ export class SqliteAttemptRepository implements ITaskAttemptRepository {
         taskId: input.taskId,
         agentId,
         status: input.status,
+        promptSnapshot,
         startedAt,
         endedAt,
         exitCode,
-        errorMessage
+        errorMessage,
+        resultMetadata: input.resultMetadata ?? null
       });
     } catch (err: unknown) {
       throw new DatabaseError(
@@ -116,6 +135,10 @@ export class SqliteAttemptRepository implements ITaskAttemptRepository {
         sets.push('status = ?');
         values.push(updates.status);
       }
+      if (updates.promptSnapshot !== undefined) {
+        sets.push('prompt_snapshot = ?');
+        values.push(updates.promptSnapshot);
+      }
       if (updates.endedAt !== undefined) {
         sets.push('ended_at = ?');
         values.push(updates.endedAt);
@@ -127,6 +150,10 @@ export class SqliteAttemptRepository implements ITaskAttemptRepository {
       if (updates.errorMessage !== undefined) {
         sets.push('error_message = ?');
         values.push(updates.errorMessage);
+      }
+      if (updates.resultMetadata !== undefined) {
+        sets.push('result_metadata = ?');
+        values.push(updates.resultMetadata ? JSON.stringify(updates.resultMetadata) : null);
       }
 
       if (sets.length === 0) {
@@ -147,4 +174,3 @@ export class SqliteAttemptRepository implements ITaskAttemptRepository {
     }
   }
 }
-

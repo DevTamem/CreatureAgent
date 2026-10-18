@@ -15,11 +15,25 @@ interface TaskRow {
   status: Task['status'];
   assigned_agent_id: string | null;
   repository_id: string | null;
+  prompt_snapshot: string | null;
+  preview_confirmed_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  result_metadata: string | null;
   created_at: string;
   updated_at: string;
 }
 
 function rowToTask(row: TaskRow): Task {
+  let parsedMetadata: Record<string, unknown> | null = null;
+  if (row.result_metadata) {
+    try {
+      parsedMetadata = JSON.parse(row.result_metadata) as Record<string, unknown>;
+    } catch {
+      parsedMetadata = null;
+    }
+  }
+
   return TaskSchema.parse({
     id: row.id,
     title: row.title,
@@ -27,6 +41,11 @@ function rowToTask(row: TaskRow): Task {
     status: row.status,
     assignedAgentId: row.assigned_agent_id ?? null,
     repositoryId: row.repository_id ?? null,
+    promptSnapshot: row.prompt_snapshot ?? null,
+    previewConfirmedAt: row.preview_confirmed_at ?? null,
+    startedAt: row.started_at ?? null,
+    completedAt: row.completed_at ?? null,
+    resultMetadata: parsedMetadata,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   });
@@ -89,10 +108,18 @@ export class SqliteTaskRepository implements ITaskRepository {
       const description = input.description ?? '';
       const assignedAgentId = input.assignedAgentId ?? null;
       const repositoryId = input.repositoryId ?? null;
+      const promptSnapshot = input.promptSnapshot ?? null;
+      const previewConfirmedAt = input.previewConfirmedAt ?? null;
+      const startedAt = input.startedAt ?? null;
+      const completedAt = input.completedAt ?? null;
+      const resultMetadata = input.resultMetadata ? JSON.stringify(input.resultMetadata) : null;
 
       const stmt = this.db.prepare(`
-        INSERT INTO tasks (id, title, description, status, assigned_agent_id, repository_id, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO tasks (
+          id, title, description, status, assigned_agent_id, repository_id,
+          prompt_snapshot, preview_confirmed_at, started_at, completed_at, result_metadata,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       stmt.run(
@@ -102,6 +129,11 @@ export class SqliteTaskRepository implements ITaskRepository {
         status,
         assignedAgentId,
         repositoryId,
+        promptSnapshot,
+        previewConfirmedAt,
+        startedAt,
+        completedAt,
+        resultMetadata,
         createdAt,
         updatedAt
       );
@@ -113,6 +145,11 @@ export class SqliteTaskRepository implements ITaskRepository {
         status,
         assignedAgentId,
         repositoryId,
+        promptSnapshot,
+        previewConfirmedAt,
+        startedAt,
+        completedAt,
+        resultMetadata: input.resultMetadata ?? null,
         createdAt,
         updatedAt
       });
@@ -154,6 +191,26 @@ export class SqliteTaskRepository implements ITaskRepository {
         sets.push('repository_id = ?');
         values.push(updates.repositoryId);
       }
+      if (updates.promptSnapshot !== undefined) {
+        sets.push('prompt_snapshot = ?');
+        values.push(updates.promptSnapshot);
+      }
+      if (updates.previewConfirmedAt !== undefined) {
+        sets.push('preview_confirmed_at = ?');
+        values.push(updates.previewConfirmedAt);
+      }
+      if (updates.startedAt !== undefined) {
+        sets.push('started_at = ?');
+        values.push(updates.startedAt);
+      }
+      if (updates.completedAt !== undefined) {
+        sets.push('completed_at = ?');
+        values.push(updates.completedAt);
+      }
+      if (updates.resultMetadata !== undefined) {
+        sets.push('result_metadata = ?');
+        values.push(updates.resultMetadata ? JSON.stringify(updates.resultMetadata) : null);
+      }
 
       const updatedAt = updates.updatedAt ?? new Date().toISOString();
       sets.push('updated_at = ?');
@@ -186,4 +243,3 @@ export class SqliteTaskRepository implements ITaskRepository {
     }
   }
 }
-

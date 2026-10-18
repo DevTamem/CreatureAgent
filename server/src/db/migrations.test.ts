@@ -11,21 +11,23 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
 
     const result = runMigrations(db);
 
-    expect(result.appliedCount).toBe(2);
-    expect(result.currentVersion).toBe(2);
-    expect(result.appliedVersions).toEqual([1, 2]);
+    expect(result.appliedCount).toBe(3);
+    expect(result.currentVersion).toBe(3);
+    expect(result.appliedVersions).toEqual([1, 2, 3]);
 
-    // Verify schema_migrations table contains version 1 and 2
+    // Verify schema_migrations table contains version 1, 2, and 3
     const applied = db.prepare('SELECT version, name, applied_at FROM schema_migrations ORDER BY version ASC').all() as Array<{
       version: number;
       name: string;
       applied_at: string;
     }>;
-    expect(applied).toHaveLength(2);
+    expect(applied).toHaveLength(3);
     expect(applied[0].version).toBe(1);
     expect(applied[0].name).toBe('initial_schema');
     expect(applied[1].version).toBe(2);
     expect(applied[1].name).toBe('agent_domain');
+    expect(applied[2].version).toBe(3);
+    expect(applied[2].name).toBe('tasks_and_attempts');
 
     // Verify all required tables exist
     const tables = db
@@ -60,11 +62,11 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
   it('running migrations is idempotent and skips already applied migrations', () => {
     const db = new Database(':memory:');
     const firstRun = runMigrations(db);
-    expect(firstRun.appliedCount).toBe(2);
+    expect(firstRun.appliedCount).toBe(3);
 
     const secondRun = runMigrations(db);
     expect(secondRun.appliedCount).toBe(0);
-    expect(secondRun.currentVersion).toBe(2);
+    expect(secondRun.currentVersion).toBe(3);
     expect(secondRun.appliedVersions).toEqual([]);
 
     db.close();

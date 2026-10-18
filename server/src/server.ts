@@ -11,8 +11,12 @@ import { DatabaseManager } from './db/connection.js';
 import { SqliteConfigRepository } from './repositories/sqlite/configRepository.js';
 import { SqliteAgentRepository } from './repositories/sqlite/agentRepository.js';
 import { SqliteDeskRepository } from './repositories/sqlite/deskRepository.js';
+import { SqliteTaskRepository } from './repositories/sqlite/taskRepository.js';
+import { SqliteAttemptRepository } from './repositories/sqlite/attemptRepository.js';
+import { SqliteWorkspaceRepositoryRepository } from './repositories/sqlite/workspaceRepository.js';
 import { ConfigService } from './services/configService.js';
 import { AgentService } from './services/agentService.js';
+import { TaskService } from './services/taskService.js';
 import { ProcessManager } from './process/processManager.js';
 import { TerminalSessionManager } from './terminal/index.js';
 import { AgentEventEmitter, type IAgentEventEmitter } from './domain/events.js';
@@ -21,6 +25,7 @@ export interface ServerDependencies {
   dbManager?: DatabaseManager;
   configService?: ConfigService;
   agentService?: AgentService;
+  taskService?: TaskService;
   processManager?: ProcessManager;
   sessionManager?: TerminalSessionManager;
   events?: IAgentEventEmitter;
@@ -34,6 +39,7 @@ export interface CreatureServer {
   dbManager: DatabaseManager;
   configService: ConfigService;
   agentService: AgentService;
+  taskService: TaskService;
   processManager: ProcessManager;
   sessionManager: TerminalSessionManager;
   events: IAgentEventEmitter;
@@ -79,6 +85,22 @@ export function createServer(
     dependencies.agentService ??
     new AgentService(agentRepo, deskRepo, configService, events, processManager);
 
+  // Initialize Task Repositories and Task Service (P07)
+  const taskRepo = new SqliteTaskRepository(dbManager.getDb());
+  const attemptRepo = new SqliteAttemptRepository(dbManager.getDb());
+  const workspaceRepo = new SqliteWorkspaceRepositoryRepository(dbManager.getDb());
+  const taskService =
+    dependencies.taskService ??
+    new TaskService(
+      taskRepo,
+      attemptRepo,
+      agentRepo,
+      workspaceRepo,
+      agentService,
+      configService,
+      events
+    );
+
   // Reconcile stale agent states on server startup (P06.5)
   void agentService.reconcileStaleStates().catch((err) => {
     logger.warn('Failed to reconcile stale agent states on server startup:', err);
@@ -89,10 +111,11 @@ export function createServer(
     dependencies.sessionManager ??
     new TerminalSessionManager(processManager, events);
 
-  const app = createApp(config, { configService, agentService });
+  const app = createApp(config, { configService, agentService, taskService });
   const httpServer = http.createServer(app);
   const io = setupSocketServer(httpServer, config, {
     agentService,
+    taskService,
     processManager,
     sessionManager,
     events
@@ -153,6 +176,7 @@ export function createServer(
     dbManager,
     configService,
     agentService,
+    taskService,
     processManager,
     sessionManager,
     events,
