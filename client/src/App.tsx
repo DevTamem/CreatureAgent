@@ -39,7 +39,10 @@ import {
   type GameNotification
 } from './components/primitives/notificationStore.js';
 
-export type DashboardTabId = 'overview' | 'tasks' | 'agents' | 'hiring' | 'settings';
+// Lazy so three.js/Rapier are only loaded when the 3D office is opened.
+const OfficeWorld = React.lazy(() => import('./world/OfficeWorld.js'));
+
+export type DashboardTabId = 'overview' | 'world' | 'tasks' | 'agents' | 'hiring' | 'settings';
 
 export interface AppProps {
   apiClient?: CreatureApiClient;
@@ -481,6 +484,7 @@ export function App({
 
   const navItems: { id: DashboardTabId; label: string; icon: string; badge?: number }[] = [
     { id: 'overview', label: 'Overview', icon: '🏢' },
+    { id: 'world', label: '3D Office', icon: '🎮' },
     {
       id: 'tasks',
       label: 'Task Board',
@@ -697,6 +701,21 @@ export function App({
                   onHireAgent={handleCreateAgent}
                   onNavigateAgents={() => setActiveTab('agents')}
                 />
+              )}
+
+              {activeTab === 'world' && (
+                <React.Suspense
+                  fallback={
+                    <div className="game-loading-state" data-testid="world-loading">
+                      <p>Loading 3D office...</p>
+                    </div>
+                  }
+                >
+                  <OfficeWorld
+                    overlayOpen={Boolean(activeTerminalAgent)}
+                    onOpenDashboard={() => setActiveTab('overview')}
+                  />
+                </React.Suspense>
               )}
 
               {activeTab === 'settings' && (
