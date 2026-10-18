@@ -1,0 +1,386 @@
+import React, { useRef, useState } from 'react';
+import {
+  APPROVED_PROFILE_IDS,
+  type Agent,
+  type ApprovedProfileId,
+  type CreateAgentDto,
+  type Desk,
+  type PublicAppConfig
+} from '@creature/shared';
+import {
+  CREATURE_SPECIES_CATALOG,
+  getSpeciesMeta,
+  PROFILE_DISPLAY_INFO,
+  ROLE_PRESETS
+} from '../../domain/creatures.js';
+import {
+  handleFormBlurCapture,
+  handleFormInput,
+  syncFormRequiredFieldsOnSubmit
+} from '../primitives/formValidation.js';
+
+export interface HiringViewProps {
+  agents: readonly Agent[];
+  desks: readonly Desk[];
+  config: PublicAppConfig | null;
+  onHireAgent: (input: CreateAgentDto) => Promise<Agent>;
+  onNavigateAgents: () => void;
+}
+
+export function HiringView({
+  agents,
+  desks,
+  config,
+  onHireAgent,
+  onNavigateAgents
+}: HiringViewProps): React.ReactElement {
+  const allowedRoots = config?.allowedWorkspaceRoots?.length
+    ? config.allowedWorkspaceRoots
+    : ['./workspaces'];
+
+  const [selectedSpeciesId, setSelectedSpeciesId] = useState<string>('species-fox');
+  const [selectedAppearanceId, setSelectedAppearanceId] = useState<string>('appearance-amber');
+  const [name, setName] = useState<string>('');
+  const [role, setRole] = useState<string>('Full-Stack Builder');
+  const [personalityNote, setPersonalityNote] = useState<string>(
+    'Curious, thorough with tests, and writes clean commits.'
+  );
+  const [profileId, setProfileId] = useState<ApprovedProfileId>('mock');
+  const [selectedRoot, setSelectedRoot] = useState<string>(allowedRoots[0]);
+  const [subFolder, setSubFolder] = useState<string>('default');
+  const [deskId, setDeskId] = useState<string>('');
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastHired, setLastHired] = useState<Agent | null>(null);
+
+  const speciesMeta = getSpeciesMeta(selectedSpeciesId);
+  const currentAppearance =
+    speciesMeta.appearances.find((a) => a.id === selectedAppearanceId) ??
+    speciesMeta.appearances[0];
+
+  const handleSelectSpecies = (speciesId: string) => {
+    setSelectedSpeciesId(speciesId);
+    const meta = getSpeciesMeta(speciesId);
+    setSelectedAppearanceId(meta.appearances[0]?.id ?? 'default');
+    setRole(meta.defaultRole);
+  };
+
+  const resolvedWorkspace = (() => {
+    const cleanRoot = selectedRoot.trim().replace(/\/+$/, '');
+    const cleanSub = subFolder.trim().replace(/^\/+/, '');
+    return cleanSub ? `${cleanRoot}/${cleanSub}` : cleanRoot;
+  })();
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
+    if (!syncFormRequiredFieldsOnSubmit(e.currentTarget)) return;
+
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+    setErrorMsg(null);
+    setLastHired(null);
+
+    try {
+      const hired = await onHireAgent({
+        name: name.trim(),
+        role: role.trim() || speciesMeta.defaultRole,
+        speciesId: selectedSpeciesId,
+        appearanceId: selectedAppearanceId,
+        deskId: deskId ? deskId : null,
+        profileId,
+        workspace: resolvedWorkspace,
+        metadata: {
+          personality: personalityNote.trim()
+        }
+      });
+      setLastHired(hired);
+      setName('');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to hire creature agent');
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <section className="dashboard-view" data-testid="hiring-view">
+      <header className="view-header">
+        <div>
+          <span className="game-pill game-pill-accent">RECRUITMENT STUDIO</span>
+          <h2 className="view-title">Hire a New Coding Creature</h2>
+          <p className="view-subtitle">
+            Choose species, appearance, personality, workstation desk, and allowlisted CLI profile.
+          </p>
+        </div>
+        <div className="view-header-actions">
+          <button
+            type="button"
+            className="game-btn game-btn-secondary"
+            onClick={onNavigateAgents}
+            data-testid="hiring-goto-agents-btn"
+          >
+            View Roster ({agents.filter((a) => !a.archivedAt).length})
+          </button>
+        </div>
+      </header>
+
+      {lastHired && (
+        <div
+          className="hiring-success-banner"
+          role="status"
+          data-testid="hiring-success-banner"
+        >
+          <div>
+            🎉 <strong>{lastHired.name}</strong> ({lastHired.role}) has joined the office at{' '}
+            <code>{lastHired.workspace}</code>!
+          </div>
+          <button
+            type="button"
+            className="game-btn game-btn-xs game-btn-primary"
+            onClick={onNavigateAgents}
+            data-testid="hiring-inspect-agent-btn"
+          >
+            Inspect in Roster →
+          </button>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="form-alert-error" role="alert" data-testid="hiring-error-banner">
+          <span aria-hidden="true">❌</span> {errorMsg}
+        </div>
+      )}
+
+      <div className="hiring-studio-grid">
+        {/* Left: Species & Appearance Picker */}
+        <div className="game-card hiring-species-panel">
+          <h3>1. Choose Creature Species</h3>
+          <div className="species-picker-grid" data-testid="species-picker-grid">
+            {CREATURE_SPECIES_CATALOG.map((sp) => {
+              const isSelected = sp.id === selectedSpeciesId;
+              return (
+                <button
+                  key={sp.id}
+                  type="button"
+                  className={`species-card-btn ${isSelected ? 'species-card-selected' : ''}`}
+                  onClick={() => handleSelectSpecies(sp.id)}
+                  data-testid={`select-species-${sp.id}`}
+                >
+                  <span className="species-card-emoji" aria-hidden="true">
+                    {sp.emoji}
+                  </span>
+                  <div className="species-card-info">
+                    <strong>{sp.name}</strong>
+                    <small>{sp.tagline}</small>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <h4 className="subsection-heading">Color & Coat Appearance</h4>
+          <div className="appearance-swatch-row" data-testid="appearance-swatch-row">
+            {speciesMeta.appearances.map((ap) => (
+              <button
+                key={ap.id}
+                type="button"
+                className={`appearance-chip ${
+                  ap.id === selectedAppearanceId ? 'appearance-chip-selected' : ''
+                }`}
+                onClick={() => setSelectedAppearanceId(ap.id)}
+                data-testid={`select-appearance-${ap.id}`}
+              >
+                <span
+                  className="appearance-dot"
+                  style={{ backgroundColor: ap.colorHex }}
+                  aria-hidden="true"
+                />
+                <span>{ap.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Live Creature Preview Card */}
+          <div className="creature-preview-stage" data-testid="hiring-preview-card">
+            <div
+              className="creature-preview-badge"
+              style={{
+                backgroundColor: speciesMeta.surfaceColor,
+                borderColor: currentAppearance?.colorHex ?? speciesMeta.primaryColor
+              }}
+            >
+              <span>{speciesMeta.emoji}</span>
+            </div>
+            <div>
+              <h4>{name.trim() || `New ${speciesMeta.name}`}</h4>
+              <p>
+                {role} • {currentAppearance?.label} • Profile: <code>{profileId}</code>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Identity, Profile, Workspace & Desk Form */}
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          onBlurCapture={handleFormBlurCapture}
+          onInput={handleFormInput}
+          noValidate
+          className="game-card game-form hiring-details-form"
+          data-testid="hiring-form"
+        >
+          <h3>2. Identity, Workspace & CLI Profile</h3>
+
+          <div className="form-field">
+            <label htmlFor="hire-name-input">Creature Name *</label>
+            <input
+              id="hire-name-input"
+              type="text"
+              className="game-input"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Sprout, Nimbus, Barnaby..."
+              aria-errormessage="hire-name-error"
+              data-testid="hire-name-input"
+            />
+            <div id="hire-name-error" className="field-error-msg">
+              <span aria-hidden="true">❌</span> Please enter a creature name.
+            </div>
+          </div>
+
+          <div className="form-row-2">
+            <div className="form-field">
+              <label htmlFor="hire-role-input">Role / Specialty *</label>
+              <input
+                id="hire-role-input"
+                type="text"
+                className="game-input"
+                required
+                list="hire-role-presets"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                data-testid="hire-role-input"
+              />
+              <datalist id="hire-role-presets">
+                {ROLE_PRESETS.map((preset) => (
+                  <option key={preset} value={preset} />
+                ))}
+              </datalist>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="hire-desk-select">Workstation Desk</label>
+              <select
+                id="hire-desk-select"
+                className="game-select"
+                value={deskId}
+                onChange={(e) => setDeskId(e.target.value)}
+                data-testid="hire-desk-select"
+              >
+                <option value="">Unassigned (Assign Later)</option>
+                {desks.map((desk) => {
+                  const occupant = agents.find(
+                    (a) => a.deskId === desk.id && !a.archivedAt
+                  );
+                  return (
+                    <option key={desk.id} value={desk.id} disabled={Boolean(occupant)}>
+                      {desk.name} {occupant ? `(Occupied by ${occupant.name})` : '(Available)'}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="hire-personality-input">Personality & Work Style Notes</label>
+            <input
+              id="hire-personality-input"
+              type="text"
+              className="game-input"
+              value={personalityNote}
+              onChange={(e) => setPersonalityNote(e.target.value)}
+              data-testid="hire-personality-input"
+            />
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="hire-profile-select">Approved Coding CLI Profile</label>
+            <select
+              id="hire-profile-select"
+              className="game-select"
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value as ApprovedProfileId)}
+              data-testid="hire-profile-select"
+            >
+              {APPROVED_PROFILE_IDS.map((pid) => {
+                const info = PROFILE_DISPLAY_INFO[pid];
+                return (
+                  <option key={pid} value={pid}>
+                    {info.label} [{info.badge}]
+                  </option>
+                );
+              })}
+            </select>
+            <small className="field-hint">
+              {PROFILE_DISPLAY_INFO[profileId]?.description}
+            </small>
+          </div>
+
+          <div className="form-row-2">
+            <div className="form-field">
+              <label htmlFor="hire-root-select">Allowed Workspace Root</label>
+              <select
+                id="hire-root-select"
+                className="game-select"
+                value={selectedRoot}
+                onChange={(e) => setSelectedRoot(e.target.value)}
+                data-testid="hire-root-select"
+              >
+                {allowedRoots.map((root) => (
+                  <option key={root} value={root}>
+                    {root}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="hire-subfolder-input">Workspace Subfolder</label>
+              <input
+                id="hire-subfolder-input"
+                type="text"
+                className="game-input"
+                value={subFolder}
+                onChange={(e) => setSubFolder(e.target.value)}
+                placeholder="default"
+                data-testid="hire-subfolder-input"
+              />
+            </div>
+          </div>
+
+          <div className="resolved-workspace-box" data-testid="hire-resolved-workspace">
+            <span>📁 Resolved Workspace Path:</span> <code>{resolvedWorkspace}</code>
+          </div>
+
+          <div className="form-actions">
+            <button
+              type="submit"
+              className="game-btn game-btn-primary"
+              disabled={isSubmitting}
+              data-testid="hire-submit-btn"
+            >
+              {isSubmitting ? 'Hiring Creature...' : '🎉 Hire Creature Agent'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}
+

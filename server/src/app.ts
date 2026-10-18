@@ -7,14 +7,17 @@ import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 import { createConfigRouter } from './routes/configRoutes.js';
 import { createAgentRouter } from './routes/agentRoutes.js';
 import { createTaskRouter } from './routes/taskRoutes.js';
+import { createDeskRouter } from './routes/deskRoutes.js';
 import type { ConfigService } from './services/configService.js';
 import type { AgentService } from './services/agentService.js';
 import type { TaskService } from './services/taskService.js';
+import type { IDeskRepository } from './repositories/interfaces.js';
 
 export interface AppServices {
   configService?: ConfigService;
   agentService?: AgentService;
   taskService?: TaskService;
+  deskRepo?: IDeskRepository;
 }
 
 export function createApp(config: ServerConfig, services?: AppServices): Express {
@@ -70,6 +73,11 @@ export function createApp(config: ServerConfig, services?: AppServices): Express
   // Task endpoints
   if (services?.taskService) {
     app.use('/api/tasks', createTaskRouter(services.taskService));
+  }
+
+  // Desk endpoints
+  if (services?.deskRepo) {
+    app.use('/api/desks', createDeskRouter(services.deskRepo));
   }
 
   // Developer terminal harness (dev only, P05.5)
