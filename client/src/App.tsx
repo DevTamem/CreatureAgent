@@ -23,6 +23,8 @@ import {
 import { OverviewView } from './components/overview/OverviewView.js';
 import { TaskBoardView } from './components/tasks/TaskBoardView.js';
 import { AgentManagementView } from './components/agents/AgentManagementView.js';
+import { AgentCard } from './components/agents/AgentCard.js';
+import type { InteractionRequest } from './world/interaction.js';
 import { HiringView } from './components/hiring/HiringView.js';
 import {
   loadLocalUiPreferences,
@@ -93,6 +95,7 @@ export function App({
   );
 
   const [terminalAgentId, setTerminalAgentId] = useState<string | null>(null);
+  const [worldPanel, setWorldPanel] = useState<InteractionRequest | null>(null);
   const [notifications, setNotifications] = useState<GameNotification[]>([]);
   const [uiPreferences, setUiPreferences] = useState<LocalUiPreferences>(() =>
     loadLocalUiPreferences()
@@ -477,6 +480,27 @@ export function App({
 
   const activeTerminalAgent = agents.find((a) => a.id === terminalAgentId) ?? null;
 
+  const worldPanelAgent = worldPanel?.agentId
+    ? (agents.find((a) => a.id === worldPanel.agentId && !a.archivedAt) ?? null)
+    : null;
+  const worldPanelVisible =
+    worldPanel !== null && (worldPanel.kind !== 'agent_details' || worldPanelAgent !== null);
+
+  // Never leave the world in an "overlay open" state with no visible panel (would trap the player).
+  useEffect(() => {
+    if (worldPanel && !worldPanelVisible) setWorldPanel(null);
+  }, [worldPanel, worldPanelVisible]);
+
+  const closeWorldPanel = useCallback(() => setWorldPanel(null), []);
+
+  const handleWorldInteract = useCallback((request: InteractionRequest) => {
+    if (request.kind === 'terminal' && request.agentId) {
+      setTerminalAgentId(request.agentId);
+      return;
+    }
+    setWorldPanel(request);
+  }, []);
+
   const isReconnecting = connectionState.status === 'reconnecting';
   const isBackendDown =
     !isReconnecting &&
@@ -712,8 +736,11 @@ export function App({
                   }
                 >
                   <OfficeWorld
-                    overlayOpen={Boolean(activeTerminalAgent)}
+                    overlayOpen={Boolean(activeTerminalAgent) || worldPanelVisible}
                     onOpenDashboard={() => setActiveTab('overview')}
+                    agents={agents}
+                    tasks={tasks}
+                    onInteract={handleWorldInteract}
                   />
                 </React.Suspense>
               )}
@@ -758,6 +785,94 @@ export function App({
             variant="overlay"
           />
         )}
+      </SlideOverPanel>
+
+      {/* 3D office interaction panels: thin hosts around the shared dashboard components. */}
+      <SlideOverPanel
+        isOpen={worldPanel?.kind === 'agent_details' && Boolean(worldPanelAgent)}
+        onClose={closeWorldPanel}
+        title={worldPanelAgent ? `Creature — ${worldPanelAgent.name}` : 'Creature'}
+        subtitle={worldPanelAgent?.role}
+        badgeText="CREATURE DETAILS"
+        width="lg"
+        testId="world-agent-panel"
+      >
+        {worldPanelAgent && (
+          <AgentCard
+            agent={worldPanelAgent}
+            desks={desks}
+            tasks={tasks}
+            onStart={handleStartAgent}
+            onStop={handleStopAgent}
+            onEdit={() => {
+              closeWorldPanel();
+              setActiveTab('agents');
+            }}
+            onArchive={handleArchiveAgent}
+            onOpenTerminal={(agent) => {
+              setWorldPanel(null);
+              setTerminalAgentId(agent.id);
+            }}
+          />
+        )}
+      </SlideOverPanel>
+
+      <SlideOverPanel
+        isOpen={worldPanel?.kind === 'task_board'}
+        onClose={closeWorldPanel}
+        title="Task Board"
+        subtitle="Create, assign and run tasks"
+        badgeText="OFFICE TASK BOARD"
+        width="xl"
+        testId="world-task-board-panel"
+      >
+        <TaskBoardView
+          tasks={tasks}
+          agents={agents}
+          onCreateTask={handleCreateTask}
+          onAssignTask={handleAssignTask}
+          onPreviewPrompt={handlePreviewPrompt}
+          onConfirmPrompt={handleConfirmPrompt}
+          onExecuteTask={handleExecuteTask}
+          onCancelTask={handleCancelTask}
+          onRetryTask={handleRetryTask}
+          onListAttempts={(taskId) => api.listTaskAttempts(taskId)}
+          onOpenTerminal={(agent) => {
+            setWorldPanel(null);
+            setTerminalAgentId(agent.id);
+          }}
+        />
+      </SlideOverPanel>
+
+      <SlideOverPanel
+        isOpen={worldPanel?.kind === 'desk_info'}
+        onClose={closeWorldPanel}
+        title={worldPanel?.deskId ? `Workstation ${worldPanel.deskId}` : 'Workstation'}
+        badgeText="DESK"
+        width="md"
+        testId="world-desk-panel"
+      >
+        <div className="world-desk-info" data-testid="world-desk-info">
+          {worldPanelAgent ? (
+            <p>
+              Seat of <strong>{worldPanelAgent.name}</strong> ({worldPanelAgent.role}).
+            </p>
+          ) : (
+            <>
+              <p>No creature is assigned to this desk, so there is no terminal to open.</p>
+              <button
+                type="button"
+                className="game-btn game-btn-primary"
+                onClick={() => {
+                  closeWorldPanel();
+                  setActiveTab('hiring');
+                }}
+              >
+                ✨ Hire a Creature
+              </button>
+            </>
+          )}
+        </div>
       </SlideOverPanel>
     </div>
   );

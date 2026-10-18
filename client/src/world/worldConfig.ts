@@ -115,6 +115,17 @@ export const WINDOWS = {
 
 export const DOOR = { centerX: 5, width: 1.1, height: 2.3 } as const;
 
+/** Maximum distance (m) from the camera at which an interactable can be targeted. */
+export const INTERACTION_RANGE = 2.5;
+
+/** Wall-mounted task board on the west wall, facing +X (into the room). */
+export const TASK_BOARD = {
+  id: 'task-board-1',
+  position: [-6.93, 1.6, 0] as Vec3,
+  /** Full size (x thickness, y height, z width). */
+  size: [0.14, 1.2, 2] as Vec3
+} as const;
+
 /* ---------------- Pure movement / camera logic ---------------- */
 
 export function clampPitch(pitch: number): number {

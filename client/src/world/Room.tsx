@@ -8,6 +8,7 @@ import {
   PALETTE,
   PLANTERS,
   ROOM,
+  TASK_BOARD,
   WINDOWS,
   WORKSTATIONS
 } from './worldConfig.js';
@@ -240,6 +241,33 @@ export function WorkstationModel({ ws }: { ws: Workstation }): React.JSX.Element
   );
 }
 
+const NOTE_COLORS = ['#ffd166', '#ef8fab', '#8ecae6', '#95d5b2', '#ffb703', '#cdb4db'];
+
+/** Wall-mounted cork board, facing +X. Purely visual; interaction is handled by the registry. */
+export function TaskBoardModel(): React.JSX.Element {
+  const [tx, ty, tz] = TASK_BOARD.size;
+  return (
+    <group position={TASK_BOARD.position}>
+      <Box size={[tx, ty + 0.12, tz + 0.12]} position={[-0.01, 0, 0]} color={PALETTE.desk} />
+      <Box size={[0.03, ty, tz]} position={[tx / 2, 0, 0]} color="#e9c995" shadow={false} />
+      {NOTE_COLORS.map((color, i) => (
+        <Box
+          key={color}
+          size={[0.02, 0.28, 0.3]}
+          position={[tx / 2 + 0.025, i % 2 === 0 ? 0.22 : -0.2, -0.75 + i * 0.3]}
+          color={color}
+          shadow={false}
+        />
+      ))}
+      <Html position={[0.2, ty / 2 + 0.3, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
+        <div className="world-desk-label" data-testid="world-label-task-board">
+          Task Board
+        </div>
+      </Html>
+    </group>
+  );
+}
+
 export function Room(): React.JSX.Element {
   const { width: W, depth: D, wallHeight: H, wallThickness: T } = ROOM;
   const winOpenings: Opening[] = WINDOWS.centersX.map((cx) => ({
@@ -299,6 +327,7 @@ export function Room(): React.JSX.Element {
       <Box size={[0.05, 0.12, D]} position={[W / 2 - 0.025, 0.06, 0]} color={PALETTE.trim} shadow={false} />
 
       <Sky />
+      <TaskBoardModel />
 
       {WORKSTATIONS.map((ws) => (
         <WorkstationModel key={ws.deskId} ws={ws} />

@@ -42,14 +42,26 @@ export function Player({ sensitivity, overlayOpen, onLockChange }: PlayerProps):
 
   sensRef.current = sensitivity;
 
+  const wasOverlayOpen = useRef(overlayOpen);
+
   useEffect(() => {
     overlayRef.current = overlayOpen;
     if (overlayOpen) {
       keys.current = { ...NO_KEYS };
       vel.current = { x: 0, z: 0 };
       if (document.pointerLockElement) document.exitPointerLock();
+    } else if (wasOverlayOpen.current) {
+      // Overlay just closed (e.g. Escape): attempt to resume first-person control. Browsers may
+      // refuse without a fresh user gesture; the HUD then shows "Click to look around".
+      try {
+        const result = gl.domElement.requestPointerLock() as unknown;
+        if (result instanceof Promise) result.catch(() => undefined);
+      } catch {
+        /* refused; player clicks to resume */
+      }
     }
-  }, [overlayOpen]);
+    wasOverlayOpen.current = overlayOpen;
+  }, [overlayOpen, gl]);
 
   useEffect(() => {
     const canvas = gl.domElement;

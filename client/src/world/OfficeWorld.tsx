@@ -1,8 +1,18 @@
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
+import type { Agent, Task } from '@creature/shared';
 import { Player } from './Player.js';
 import { Room } from './Room.js';
+import { TargetHighlight, TargetingSystem, WorldCreatures } from './InteractionLayer.js';
+import {
+  buildInteractables,
+  buildOccluders,
+  interactionPrompt,
+  isActivationKey,
+  resolveInteraction
+} from './interaction.js';
+import type { InteractionRequest } from './interaction.js';
 import { PALETTE, PLAYER } from './worldConfig.js';
 
 export function isWebGLAvailable(): boolean {
@@ -62,26 +72,83 @@ export interface OfficeWorldProps {
   /** True while any overlay/modal is open: releases pointer lock and stops movement. */
   overlayOpen?: boolean;
   onOpenDashboard?: () => void;
+  /** Backend-confirmed agents/tasks used for creature labels and interaction targets. */
+  agents?: readonly Agent[];
+  tasks?: readonly Task[];
+  /** Called once per activation; the host opens the matching shared panel. */
+  onInteract?: (request: InteractionRequest) => void;
 }
 
-export function OfficeWorld({ overlayOpen = false, onOpenDashboard }: OfficeWorldProps): React.JSX.Element {
+const EMPTY_AGENTS: readonly Agent[] = [];
+const EMPTY_TASKS: readonly Task[] = [];
+/** Ignore repeat activations within this window (ms) while the host opens its panel. */
+const ACTIVATION_COOLDOWN_MS = 400;
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+}
+
+export function OfficeWorld({
+  overlayOpen = false,
+  onOpenDashboard,
+  agents = EMPTY_AGENTS,
+  tasks = EMPTY_TASKS,
+  onInteract
+}: OfficeWorldProps): React.JSX.Element {
   const [webgl] = useState(() => isWebGLAvailable());
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [debug, setDebug] = useState(false);
   const [sensitivity, setSensitivity] = useState<number>(PLAYER.defaultSensitivity);
+  const [targetId, setTargetId] = useState<string | null>(null);
   const handleLock = useCallback((v: boolean) => setLocked(v), []);
+
+  const occluders = useMemo(() => buildOccluders(), []);
+  const interactables = useMemo(() => {
+    const byDesk = new Map<string, string>();
+    for (const a of agents) {
+      if (!a.archivedAt && a.deskId && !byDesk.has(a.deskId)) byDesk.set(a.deskId, a.id);
+    }
+    return buildInteractables(byDesk);
+  }, [agents]);
+
+  const interactActive = locked && !overlayOpen;
+  const target = interactActive ? (interactables.find((i) => i.id === targetId) ?? null) : null;
+  const targetAgentName = target?.agentId
+    ? (agents.find((a) => a.id === target.agentId)?.name ?? null)
+    : null;
+
+  const targetRef = useRef(target);
+  targetRef.current = target;
+  const onInteractRef = useRef(onInteract);
+  onInteractRef.current = onInteract;
+  const lastActivation = useRef(0);
+
+  const activate = useCallback(() => {
+    const current = targetRef.current;
+    if (!current) return;
+    const now = performance.now();
+    if (now - lastActivation.current < ACTIVATION_COOLDOWN_MS) return;
+    lastActivation.current = now;
+    onInteractRef.current?.(resolveInteraction(current));
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'F3') {
         e.preventDefault();
         setDebug((d) => !d);
+        return;
+      }
+      if (isActivationKey(e) && !isEditableTarget(e.target)) {
+        e.preventDefault();
+        activate();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [activate]);
 
   if (!webgl) {
     return <WorldFallback reason="WebGL is not available in this browser." onOpenDashboard={onOpenDashboard} />;
@@ -91,7 +158,14 @@ export function OfficeWorld({ overlayOpen = false, onOpenDashboard }: OfficeWorl
   }
 
   return (
-    <div className="world-root" data-testid="office-world">
+    <div
+      className="world-root"
+      data-testid="office-world"
+      onClick={() => {
+        // Click fallback: only while pointer-locked, so the first click just engages the lock.
+        if (locked) activate();
+      }}
+    >
       <WorldErrorBoundary onError={setError}>
         <Canvas
           shadows="soft"
@@ -110,12 +184,30 @@ export function OfficeWorld({ overlayOpen = false, onOpenDashboard }: OfficeWorl
               <Room />
               <Player sensitivity={sensitivity} overlayOpen={overlayOpen} onLockChange={handleLock} />
             </Physics>
+            <WorldCreatures agents={agents} tasks={tasks} occluders={occluders} />
+            <TargetingSystem
+              enabled={interactActive}
+              interactables={interactables}
+              occluders={occluders}
+              onTargetChange={setTargetId}
+            />
+            <TargetHighlight target={target} />
           </Suspense>
         </Canvas>
       </WorldErrorBoundary>
 
       <div className="world-hud" data-testid="world-hud">
-        <div className="world-crosshair" aria-hidden="true" />
+        <div
+          className={`world-crosshair${target ? ' world-crosshair-active' : ''}`}
+          data-testid="world-crosshair"
+          data-targeting={target ? target.type : 'none'}
+          aria-hidden="true"
+        />
+        {target && (
+          <div className="world-interact-prompt" data-testid="world-interact-prompt" role="status">
+            <kbd>E</kbd> {interactionPrompt(target, { agentName: targetAgentName })}
+          </div>
+        )}
         {!locked && !overlayOpen && (
           <div className="world-click-prompt" data-testid="world-click-prompt">
             Click to look around · WASD to walk · Esc to release the mouse
