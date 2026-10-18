@@ -32,6 +32,14 @@ export function validateWorkspacePath(
     };
   }
 
+  if (workspacePath.includes('\0')) {
+    return {
+      valid: false,
+      resolvedPath: '',
+      error: 'Workspace path cannot contain null bytes'
+    };
+  }
+
   if (!allowedRoots || allowedRoots.length === 0) {
     return {
       valid: false,

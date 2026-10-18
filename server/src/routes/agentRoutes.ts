@@ -1,6 +1,71 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
+import { z } from 'zod';
+import { WaitingReasonSchema } from '@creature/shared';
 import type { AgentService } from '../services/agentService.js';
 import { AgentNotFoundError } from '../domain/errors.js';
+
+const MockScenarioSchema = z.enum([
+  'default',
+  'welcome',
+  'controlled_output',
+  'input_echo',
+  'needs_input',
+  'success',
+  'nonzero_exit',
+  'startup_failure',
+  'crash'
+]);
+
+const StartAgentRequestSchema = z
+  .object({
+    taskId: z.string().min(1).max(64).optional(),
+    sessionId: z.string().min(1).max(128).optional(),
+    cols: z.number().int().min(1).max(500).optional(),
+    rows: z.number().int().min(1).max(500).optional(),
+    prompt: z.string().max(100000).optional(),
+    mode: z.enum(['auto', 'plan', 'accept-edits']).optional(),
+    model: z.string().max(128).optional(),
+    effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
+    mockScenario: MockScenarioSchema.optional(),
+    mockOptions: z
+      .object({
+        scenario: MockScenarioSchema.optional(),
+        welcomeMessage: z.string().max(10000).optional(),
+        outputChunks: z.array(z.string().max(65536)).max(100).optional(),
+        chunkIntervalMs: z.number().int().min(0).max(60000).optional(),
+        exitCode: z.number().int().optional(),
+        signal: z.string().max(32).optional(),
+        waitingReason: WaitingReasonSchema.optional(),
+        promptMessage: z.string().max(4096).optional(),
+        startupErrorMessage: z.string().max(2048).optional(),
+        simulateHang: z.boolean().optional()
+      })
+      .strict()
+      .optional()
+  })
+  .strict();
+
+const StopAgentRequestSchema = z
+  .object({
+    exitCode: z.number().int().optional(),
+    signal: z.string().max(32).optional(),
+    force: z.boolean().optional(),
+    timeoutMs: z.number().int().min(10).max(60000).optional()
+  })
+  .strict();
+
+const AgentStdinRequestSchema = z
+  .object({
+    data: z.string().max(4096, 'Terminal input exceeds maximum chunk length (4096)')
+  })
+  .strict();
+
+const AgentResizeRequestSchema = z
+  .object({
+    cols: z.number().int().min(1).max(500).default(80),
+    rows: z.number().int().min(1).max(500).default(24)
+  })
+  .strict();
 
 function getAgentId(req: Request): string {
   const { id } = req.params;
@@ -71,7 +136,8 @@ export function createAgentRouter(agentService: AgentService): Router {
   router.post('/:id/start', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
-      const started = await agentService.startAgent(id, req.body);
+      const validated = StartAgentRequestSchema.parse(req.body ?? {});
+      const started = await agentService.startAgent(id, validated);
       res.json(started);
     } catch (err) {
       next(err);
@@ -82,7 +148,8 @@ export function createAgentRouter(agentService: AgentService): Router {
   router.post('/:id/stop', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
-      const stopped = await agentService.stopAgent(id, req.body);
+      const validated = StopAgentRequestSchema.parse(req.body ?? {});
+      const stopped = await agentService.stopAgent(id, validated);
       res.json(stopped);
     } catch (err) {
       next(err);
@@ -93,16 +160,8 @@ export function createAgentRouter(agentService: AgentService): Router {
   const stdinHandler = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
-      const data = typeof req.body?.data === 'string' ? req.body.data : undefined;
-      if (data === undefined) {
-        res.status(400).json({
-          code: 'VALIDATION_ERROR',
-          message: "Field 'data' must be a string",
-          requestId: req.requestId
-        });
-        return;
-      }
-      await agentService.writeInput(id, data);
+      const validated = AgentStdinRequestSchema.parse(req.body ?? {});
+      await agentService.writeInput(id, validated.data);
       res.json({ success: true, agentId: id });
     } catch (err) {
       next(err);
@@ -116,18 +175,9 @@ export function createAgentRouter(agentService: AgentService): Router {
   router.post('/:id/resize', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
-      const cols = Number(req.body?.cols ?? 80);
-      const rows = Number(req.body?.rows ?? 24);
-      if (isNaN(cols) || isNaN(rows) || cols < 1 || rows < 1) {
-        res.status(400).json({
-          code: 'VALIDATION_ERROR',
-          message: "'cols' and 'rows' must be positive numbers",
-          requestId: req.requestId
-        });
-        return;
-      }
-      await agentService.resizeProcess(id, cols, rows);
-      res.json({ success: true, agentId: id, cols, rows });
+      const validated = AgentResizeRequestSchema.parse(req.body ?? {});
+      await agentService.resizeProcess(id, validated.cols, validated.rows);
+      res.json({ success: true, agentId: id, cols: validated.cols, rows: validated.rows });
     } catch (err) {
       next(err);
     }

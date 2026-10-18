@@ -153,14 +153,16 @@ export class ProcessManager {
     cleanups.push(unExit);
 
     const unError = handle.onError((err) => {
-      this.cleanListeners(agent.id);
-      this.liveHandles.delete(agent.id);
       this.events?.emit({
         type: 'agent:error',
         agentId: agent.id,
         timestamp: new Date().toISOString(),
         payload: { error: err.message }
       });
+      if (!handle.isAlive()) {
+        this.cleanListeners(agent.id);
+        this.liveHandles.delete(agent.id);
+      }
     });
     cleanups.push(unError);
 
@@ -254,18 +256,13 @@ export class ProcessManager {
   }
 
   public async dispose(): Promise<void> {
-    await this.stopAll();
-
-    for (const cleanups of this.listenerCleanups.values()) {
-      for (const fn of cleanups) {
-        try {
-          fn();
-        } catch {
-          // ignore
-        }
-      }
+    for (const agentId of Array.from(this.listenerCleanups.keys())) {
+      this.cleanListeners(agentId);
     }
     this.listenerCleanups.clear();
+
+    await this.stopAll();
+
     this.liveHandles.clear();
     this.startingAgents.clear();
 

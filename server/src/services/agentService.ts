@@ -92,13 +92,16 @@ export class AgentService {
     for (const agent of allAgents) {
       const isAlive = this.processManager.isRunning(agent.id);
       if (!isAlive && (agent.status === 'running' || agent.status === 'waiting')) {
-        await this.agentRepo.update(agent.id, { status: 'stopped' });
         const runtime = this.getOrCreateRuntimeState(agent);
         runtime.status = 'stopped';
         runtime.processStatus = 'stopped';
+        runtime.currentTaskId = null;
+        runtime.currentSessionId = null;
+        runtime.waitingReason = null;
         runtime.stoppedAt = now;
         runtime.lastError = 'Server restarted; previous session was terminated';
         runtime.updatedAt = now;
+        await this.agentRepo.update(agent.id, { status: 'stopped' });
         reconciledCount++;
       }
     }
@@ -294,18 +297,16 @@ export class AgentService {
     if (!existing) return;
 
     const runtime = this.getOrCreateRuntimeState(existing);
-    if (runtime.processStatus === 'stopped') return;
+    if (runtime.processStatus === 'stopped' || runtime.processStatus === 'stopping') return;
 
     const exitCode = payload.exitCode ?? 0;
     const now = new Date().toISOString();
 
     if (exitCode === 0) {
-      if (runtime.processStatus !== 'stopping') {
-        try {
-          transitionProcess(runtime.processStatus, 'stopping');
-        } catch {
-          // ignore
-        }
+      try {
+        transitionProcess(runtime.processStatus, 'stopping');
+      } catch {
+        // ignore
       }
       try {
         runtime.processStatus = transitionProcess('stopping', 'stopped');
@@ -337,6 +338,7 @@ export class AgentService {
         payload: { status: runtime.status, processStatus: runtime.processStatus }
       });
     } else {
+      const wasAlreadyCrashed = runtime.processStatus === 'crashed';
       try {
         runtime.processStatus = transitionProcess(runtime.processStatus, 'crashed');
       } catch {
@@ -350,7 +352,9 @@ export class AgentService {
       runtime.stoppedAt = now;
       runtime.exitCode = exitCode;
       runtime.terminationSignal = payload.signal ?? null;
-      runtime.lastError = `Process exited with code ${exitCode}`;
+      if (!wasAlreadyCrashed || !runtime.lastError) {
+        runtime.lastError = `Process exited with code ${exitCode}`;
+      }
       runtime.updatedAt = now;
 
       await this.agentRepo.update(agentId, { status: runtime.status });
@@ -385,6 +389,7 @@ export class AgentService {
       runtime.status = 'error';
     }
     const now = new Date().toISOString();
+    runtime.stoppedAt = now;
     runtime.lastError = payload.error ?? 'Unknown process error';
     runtime.updatedAt = now;
 
@@ -589,6 +594,36 @@ export class AgentService {
 
     if (runtime.processStatus === 'stopped' && !this.processManager.isRunning(id)) {
       return this.mergeRuntimeSnapshot(existing);
+    }
+
+    if (runtime.processStatus === 'crashed' && !this.processManager.isRunning(id)) {
+      const now = new Date().toISOString();
+      const newProcessStatus = transitionProcess('crashed', 'stopped');
+      const newAgentStatus = transitionAgent(runtime.status, 'stopped');
+      runtime.processStatus = newProcessStatus;
+      runtime.status = newAgentStatus;
+      runtime.stoppedAt = runtime.stoppedAt ?? now;
+      runtime.waitingReason = null;
+      runtime.updatedAt = now;
+
+      await this.agentRepo.update(id, { status: newAgentStatus });
+      const merged = this.mergeRuntimeSnapshot(existing);
+
+      this.events.emit({
+        type: 'agent:stopped',
+        agentId: id,
+        timestamp: now,
+        payload: { agent: merged }
+      });
+
+      this.events.emit({
+        type: 'agent:status_changed',
+        agentId: id,
+        timestamp: now,
+        payload: { status: newAgentStatus, processStatus: newProcessStatus }
+      });
+
+      return merged;
     }
 
     // Transition process status: running/starting -> stopping
