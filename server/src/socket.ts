@@ -13,17 +13,21 @@ import {
   type TerminalExitPayload,
   type OperationErrorPayload,
   type AgentStatePayload,
-  type AgentRuntimeState
+  type AgentRuntimeState,
+  type Task,
+  type TaskStatePayload
 } from '@creature/shared';
 import { type ServerConfig } from './config.js';
 import { logger } from './logger.js';
 import type { AgentService } from './services/agentService.js';
+import type { TaskService } from './services/taskService.js';
 import type { ProcessManager } from './process/processManager.js';
 import type { TerminalSessionManager } from './terminal/terminalSessionManager.js';
 import type { IAgentEventEmitter } from './domain/events.js';
 
 export interface SocketDependencies {
   agentService?: AgentService;
+  taskService?: TaskService;
   processManager?: ProcessManager;
   sessionManager?: TerminalSessionManager;
   events?: IAgentEventEmitter;
@@ -92,16 +96,18 @@ export function setupSocketServer(
     }
   });
 
-  const { agentService, sessionManager, events } = dependencies;
+  const { agentService, taskService, sessionManager, events } = dependencies;
   let snapshotSeqCounter = 0;
 
   // Bind domain events to Socket.IO ONCE at initialization
   if (events && sessionManager) {
     events.on('process:output', (event) => {
+      const agentId = event.agentId;
+      if (!agentId) return;
       const data = event.payload?.data;
       if (typeof data !== 'string' || !data) return;
 
-      const result = sessionManager.appendOutput(event.agentId, data);
+      const result = sessionManager.appendOutput(agentId, data);
       if (!result) return;
 
       const { session } = result;
@@ -120,9 +126,11 @@ export function setupSocketServer(
     });
 
     events.on('process:exit', (event) => {
+      const agentId = event.agentId;
+      if (!agentId) return;
       const exitCode = typeof event.payload?.exitCode === 'number' ? event.payload.exitCode : 0;
       const signal = typeof event.payload?.signal === 'string' ? event.payload.signal : undefined;
-      const session = sessionManager.markExited(event.agentId, { exitCode, signal });
+      const session = sessionManager.markExited(agentId, { exitCode, signal });
 
       if (session) {
         const payload: TerminalExitPayload = {
@@ -151,28 +159,46 @@ export function setupSocketServer(
     };
 
     events.on('agent:status_changed', (event) => {
-      emitAgentState(event.agentId);
+      if (event.agentId) emitAgentState(event.agentId);
     });
 
     events.on('agent:started', (event) => {
-      emitAgentState(event.agentId);
+      if (event.agentId) emitAgentState(event.agentId);
     });
 
     events.on('agent:stopped', (event) => {
-      emitAgentState(event.agentId);
+      if (event.agentId) emitAgentState(event.agentId);
     });
 
     events.on('agent:error', (event) => {
+      const agentId = event.agentId ?? 'unknown';
       const errorMsg =
         typeof event.payload?.error === 'string' ? event.payload.error : 'Unknown agent error';
       const payload: OperationErrorPayload = {
         code: 'AGENT_ERROR',
         message: errorMsg,
-        context: `agent:${event.agentId}`,
+        context: `agent:${agentId}`,
         timestamp: new Date().toISOString()
       };
-      io.to(`agent:${event.agentId}`).emit('operation:error', payload);
+      io.to(`agent:${agentId}`).emit('operation:error', payload);
       io.to('agents:all').emit('operation:error', payload);
+    });
+
+    events.on('task:status_changed', (event) => {
+      const task = event.payload?.task as Task | undefined;
+      const taskId = event.taskId ?? task?.id;
+      if (taskId) {
+        const payload: TaskStatePayload = {
+          taskId,
+          agentId: (event.payload?.agentId as string | undefined) ?? task?.assignedAgentId ?? null,
+          status: (event.payload?.status as string | undefined) ?? task?.status ?? 'pending',
+          timestamp: event.timestamp,
+          payload: event.payload
+        };
+        io.to(`task:${taskId}`).emit('task:state', payload);
+        io.to('tasks:all').emit('task:state', payload);
+        io.emit('task:state', payload);
+      }
     });
   }
 
@@ -224,10 +250,12 @@ export function setupSocketServer(
           }
         }
 
+        const tasks = taskService ? await taskService.listTasks() : [];
+
         const snapshot: StateSnapshotPayload = {
           agents,
           runtimeStates,
-          tasks: [],
+          tasks,
           timestamp: new Date().toISOString(),
           seq: ++snapshotSeqCounter
         };

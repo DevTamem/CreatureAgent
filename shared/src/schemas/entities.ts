@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { AgentIdSchema, TaskIdSchema, DeskIdSchema, IdSchema } from './id.js';
-import { TaskStatusSchema } from './status.js';
+import { AgentIdSchema, DeskIdSchema, IdSchema } from './id.js';
 import { IsoDateTimeSchema } from './timestamp.js';
 
 export * from './agent.js';
@@ -25,31 +24,7 @@ export const DeskSchema = z.object({
 
 export type Desk = z.infer<typeof DeskSchema>;
 
-export const TaskSchema = z.object({
-  id: TaskIdSchema,
-  title: z.string().trim().min(1, 'Task title cannot be empty'),
-  description: z.string().default(''),
-  status: TaskStatusSchema,
-  assignedAgentId: AgentIdSchema.nullable().optional(),
-  repositoryId: IdSchema.nullable().optional(),
-  createdAt: IsoDateTimeSchema,
-  updatedAt: IsoDateTimeSchema
-});
-
-export type Task = z.infer<typeof TaskSchema>;
-
-export const TaskAttemptSchema = z.object({
-  id: IdSchema,
-  taskId: TaskIdSchema,
-  agentId: AgentIdSchema.nullable().optional(),
-  status: z.string().min(1),
-  startedAt: IsoDateTimeSchema,
-  endedAt: IsoDateTimeSchema.nullable().optional(),
-  exitCode: z.number().int().nullable().optional(),
-  errorMessage: z.string().nullable().optional()
-});
-
-export type TaskAttempt = z.infer<typeof TaskAttemptSchema>;
+export * from './task.js';
 
 export const WorkspaceRepositorySchema = z.object({
   id: IdSchema,

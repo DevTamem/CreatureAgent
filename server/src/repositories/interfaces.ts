@@ -64,6 +64,11 @@ export interface CreateTaskInput {
   status?: TaskStatus;
   assignedAgentId?: string | null;
   repositoryId?: string | null;
+  promptSnapshot?: string | null;
+  previewConfirmedAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  resultMetadata?: Record<string, unknown> | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -74,6 +79,11 @@ export interface UpdateTaskInput {
   status?: TaskStatus;
   assignedAgentId?: string | null;
   repositoryId?: string | null;
+  promptSnapshot?: string | null;
+  previewConfirmedAt?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  resultMetadata?: Record<string, unknown> | null;
   updatedAt?: string;
 }
 
@@ -96,17 +106,21 @@ export interface CreateTaskAttemptInput {
   taskId: string;
   agentId?: string | null;
   status: string;
+  promptSnapshot?: string | null;
   startedAt?: string;
   endedAt?: string | null;
   exitCode?: number | null;
   errorMessage?: string | null;
+  resultMetadata?: Record<string, unknown> | null;
 }
 
 export interface UpdateTaskAttemptInput {
   status?: string;
+  promptSnapshot?: string | null;
   endedAt?: string | null;
   exitCode?: number | null;
   errorMessage?: string | null;
+  resultMetadata?: Record<string, unknown> | null;
 }
 
 export interface IConfigRepository {

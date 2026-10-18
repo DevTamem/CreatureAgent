@@ -140,4 +140,55 @@ export class ExecutableNotFoundError extends Error {
   }
 }
 
+export class TaskNotFoundError extends Error {
+  public readonly code = 'TASK_NOT_FOUND';
+  public readonly statusCode = 404;
+
+  constructor(taskId: string) {
+    super(`Task '${taskId}' not found`);
+    this.name = 'TaskNotFoundError';
+  }
+}
+
+export class TaskConflictError extends Error {
+  public readonly code = 'TASK_CONFLICT';
+  public readonly statusCode = 409;
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'TaskConflictError';
+  }
+}
+
+export class TaskUnconfirmedError extends Error {
+  public readonly code = 'TASK_UNCONFIRMED';
+  public readonly statusCode = 400;
+
+  constructor(message: string = 'Task prompt preview must be confirmed before execution') {
+    super(message);
+    this.name = 'TaskUnconfirmedError';
+  }
+}
+
+export class AgentBusyError extends Error {
+  public readonly code = 'AGENT_BUSY';
+  public readonly statusCode = 409;
+
+  constructor(agentId: string, details?: string) {
+    super(`Agent '${agentId}' is currently busy${details ? `: ${details}` : ''}`);
+    this.name = 'AgentBusyError';
+  }
+}
+
+export class RepositoryNotFoundError extends Error {
+  public readonly code = 'REPOSITORY_NOT_FOUND';
+  public readonly statusCode = 404;
+
+  constructor(repositoryId: string) {
+    super(`Repository '${repositoryId}' not found`);
+    this.name = 'RepositoryNotFoundError';
+  }
+}
+
+
 

@@ -169,6 +169,72 @@ describe('Repository Implementations (P02.3)', () => {
       expect(await attemptRepo.findById('attempt-101')).toBeNull();
       expect(await attemptRepo.findByTaskId('task-build-ui')).toHaveLength(0);
     });
+
+    it('round-trips prompt snapshot, timestamps, and result metadata on task and attempt (P07.1)', async () => {
+      const taskRepo = new SqliteTaskRepository(dbManager.getDb());
+      const attemptRepo = new SqliteAttemptRepository(dbManager.getDb());
+
+      const now = new Date().toISOString();
+      const createdTask = await taskRepo.create({
+        id: 'task-roundtrip-1',
+        title: 'Task Roundtrip Test',
+        description: 'Verify all metadata fields',
+        status: 'pending',
+        promptSnapshot: '# Task: Test\nInstructions here...',
+        previewConfirmedAt: now,
+        startedAt: null,
+        completedAt: null,
+        resultMetadata: null
+      });
+
+      expect(createdTask.promptSnapshot).toBe('# Task: Test\nInstructions here...');
+      expect(createdTask.previewConfirmedAt).toBe(now);
+      expect(createdTask.resultMetadata).toBeNull();
+
+      // Update task with timestamps and metadata
+      const updatedTask = await taskRepo.update('task-roundtrip-1', {
+        status: 'completed',
+        startedAt: now,
+        completedAt: now,
+        resultMetadata: { success: true, steps: 3, agent: 'agy' }
+      });
+
+      expect(updatedTask?.status).toBe('completed');
+      expect(updatedTask?.startedAt).toBe(now);
+      expect(updatedTask?.completedAt).toBe(now);
+      expect(updatedTask?.resultMetadata).toEqual({ success: true, steps: 3, agent: 'agy' });
+
+      // Create and update attempt with promptSnapshot and resultMetadata
+      const attempt = await attemptRepo.create({
+        id: 'attempt-roundtrip-1',
+        taskId: 'task-roundtrip-1',
+        status: 'running',
+        promptSnapshot: createdTask.promptSnapshot,
+        startedAt: now,
+        resultMetadata: { initialCheck: 'ok' }
+      });
+
+      expect(attempt.promptSnapshot).toBe('# Task: Test\nInstructions here...');
+      expect(attempt.resultMetadata).toEqual({ initialCheck: 'ok' });
+
+      const updatedAttempt = await attemptRepo.update('attempt-roundtrip-1', {
+        status: 'completed',
+        exitCode: 0,
+        endedAt: now,
+        resultMetadata: { finalResult: 'all passed', exitCode: 0 }
+      });
+
+      expect(updatedAttempt?.status).toBe('completed');
+      expect(updatedAttempt?.exitCode).toBe(0);
+      expect(updatedAttempt?.resultMetadata).toEqual({ finalResult: 'all passed', exitCode: 0 });
+
+      // Verify fetched from fresh query
+      const fetchedTask = await taskRepo.findById('task-roundtrip-1');
+      expect(fetchedTask?.resultMetadata).toEqual({ success: true, steps: 3, agent: 'agy' });
+
+      const fetchedAttempt = await attemptRepo.findById('attempt-roundtrip-1');
+      expect(fetchedAttempt?.resultMetadata).toEqual({ finalResult: 'all passed', exitCode: 0 });
+    });
   });
 
   describe('SqliteWorkspaceRepositoryRepository', () => {

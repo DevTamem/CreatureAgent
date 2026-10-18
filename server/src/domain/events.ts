@@ -8,11 +8,19 @@ export type AgentEventType =
   | 'agent:error'
   | 'process:output'
   | 'process:exit'
-  | 'process:waiting';
+  | 'process:waiting'
+  | 'task:created'
+  | 'task:updated'
+  | 'task:assigned'
+  | 'task:status_changed'
+  | 'task:attempt_started'
+  | 'task:attempt_completed'
+  | 'task:attempt_failed';
 
 export interface AgentDomainEvent {
   type: AgentEventType;
   agentId: string;
+  taskId?: string;
   timestamp: string;
   payload: Record<string, unknown>;
 }
