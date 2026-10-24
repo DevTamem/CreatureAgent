@@ -161,7 +161,8 @@
 ## Blockers / known issues
 - P11 gate requires manual browser verification of the interaction loop (see next action).
 - Pointer lock after Escape may need a click (browser policy); verify the fallback prompt is acceptable.
-- 3D bundle is large (lazy chunk); consider manual chunking in P16.
+- 3D bundle: partly addressed. `client/vite.config.ts` now splits `vendor-three` (235 kB), `vendor-xterm` (332 kB), `vendor-rapier` and a 24 kB `OfficeWorld` chunk (client build passes). The remaining ~3.2 MB `vendor-rapier` chunk is Rapier's inlined WASM and can't be split further; it only loads with the lazy 3D tab. The size-warning limit stays at 1000 kB.
+- Pointer lock after Escape: [Player.tsx](client/src/world/Player.tsx) already retries lock on overlay close and falls back to the "Click to look around" HUD. This can't be fixed in code because browsers require a user gesture, and it needs manual confirmation.
 - Creature bodies are placeholders until P12; no backend desk assignment UI exists in-world until P14.
 
 ## Exact next action
