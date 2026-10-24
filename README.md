@@ -1,28 +1,46 @@
-# AI Creature Office — Resumable Implementation Plan
+# 🏢 AI Creature Office
 
-Start each session with `PLAN.md` and `IMPLEMENTATION_STATUS.md`, then read only the first incomplete phase file.
+A local-first, single-player, playable first-person 3D AI office with a vibrant cartoon/low-poly aesthetic.
 
-- `PLAN.md`: concise master plan, architecture, order, security rules and session prompt.
-- `IMPLEMENTATION_STATUS.md`: checkpoint updated after each session.
-- `phases/`: detailed phase-specific steps and acceptance criteria.
-- `CONTRACTS_AND_TESTING.md`: cross-cutting contract and test guidance; consult only when relevant.
-- `docs/backend.md`: backend operations guide (startup/shutdown, mock mode, real CLI setup, REST/Socket.IO protocols, SQLite backup, security boundaries).
+Instead of managing AI coding agents through ordinary dashboards, **AI Creature Office** puts you directly into an interactive 3D virtual workspace. You can walk around in first person (WASD + mouse look), approach creature employees at their desks, assign tasks, inspect live coding terminals, and monitor truthful, real-time agent execution.
 
-**Token-saving note:** Do not automatically load every phase file into context. Keep future phase details unloaded until needed.
+---
 
-## Developer Setup
+## ✨ Features & Concept
+
+- **Playable 3D Office:** First-person exploration with smooth FPS controls, collisions (powered by Rapier), pointer-lock mouse look, crosshair targeting, and proximity-based object interaction (`[E]` key).
+- **Interactive Workstations & Task Board:** Approach employee desks to inspect status or launch their terminal sessions. Interact with the cork task board on the wall to view, manage, and assign tasks.
+- **Truthful Live Terminal Streams:** Workstation terminals stream real PTY output (`node-pty`) via Socket.IO, with ANSI rendering and interactive input capabilities (`xterm.js`).
+- **Real & Mock Coding Agents:**
+  - **Mock Adapter:** Deterministic, safe offline development and scenario simulation.
+  - **Real CLI:** Integration with allowlisted agent CLIs (e.g. Antigravity CLI `agy`) running bounded, isolated tasks.
+- **2D Cartoon Dashboard:** A companion interface for overview metrics, agent hiring and roster management, task board kanban, and settings.
+- **Persistence & Architecture:** SQLite with automated migrations, structured repository/service boundaries, strict Zod schema validation across backend and client boundaries.
+
+---
+
+## 🏗️ Architecture & Workspaces
+
+The repository is organized as an npm workspace written in TypeScript:
+
+```
+├── shared/     # Shared Zod schemas, TypeScript types, and domain contracts
+├── server/     # Express HTTP REST API, SQLite database, Socket.IO realtime server, PTY adapters
+└── client/     # React + Vite frontend, Three.js / React Three Fiber / Rapier 3D world, xterm.js
+```
+
+---
+
+## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js LTS (`>= 20.0.0`)
-- npm (`>= 10.0.0`)
+- **Node.js**: LTS (`>= 20.0.0`)
+- **npm**: (`>= 10.0.0`)
+- Windows, macOS, or Linux
 
-### Workspace Structure
-- `shared`: common Zod schemas, data contracts, and TypeScript types.
-- `server`: Node.js, Express, Socket.IO backend service.
-- `client`: React, Vite, 3D/2D office interface.
+### Installation
 
-### Getting Started
-1. Install dependencies:
+1. Clone the repository and install dependencies:
    ```bash
    npm install
    ```
@@ -32,8 +50,68 @@ Start each session with `PLAN.md` and `IMPLEMENTATION_STATUS.md`, then read only
    cp .env.example .env
    ```
 
-3. Run verification scripts from repo root:
-   - Run tests: `npm test`
-   - Run linter: `npm run lint`
-   - Run typecheck: `npm run typecheck`
-   - Build packages: `npm run build`
+3. Build packages and type-check:
+   ```bash
+   npm run build
+   npm run typecheck
+   ```
+
+### Running the App
+
+To run both backend and frontend concurrently in development mode:
+
+1. Start the server (port 3001):
+   ```bash
+   npm run dev -w @creature/server
+   ```
+2. Start the client (Vite dev server on port 5173):
+   ```bash
+   npm run dev -w @creature/client
+   ```
+3. Open `http://localhost:5173` in your browser.
+
+---
+
+## 🎮 Controls (3D Mode)
+
+| Action | Control |
+|---|---|
+| **Look around** | Mouse (click canvas to engage pointer lock) |
+| **Walk** | `W`, `A`, `S`, `D` or Arrow keys |
+| **Interact** | `E` or Left Click (when aiming at computer, desk, creature, or task board) |
+| **Release Mouse / Close UI** | `Escape` |
+| **Toggle Physics Wireframes** | `F3` |
+
+---
+
+## 🧪 Verification & Quality Gates
+
+Run all quality checks from the root directory:
+
+- **Run all unit & integration tests:**
+  ```bash
+  npm test
+  ```
+- **Lint code:**
+  ```bash
+  npm run lint
+  ```
+- **Typecheck all workspaces:**
+  ```bash
+  npm run typecheck
+  ```
+- **Build all packages:**
+  ```bash
+  npm run build
+  ```
+
+---
+
+## 📖 Project Documentation & Phased Plan
+
+Development follows an incremental master plan with strict quality checkpoints:
+- [`PLAN.md`](./PLAN.md): Master roadmap, architectural guidelines, and security requirements.
+- [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md): Current implementation state and acceptance gate checklist.
+- [`phases/`](./phases/): Detailed acceptance criteria and specifications for each individual phase.
+- [`docs/backend.md`](./docs/backend.md): Backend operations, lifecycle, PTY adapters, and security documentation.
+- [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md): 3D coordinate system, physics collision layers, and art direction rules.
