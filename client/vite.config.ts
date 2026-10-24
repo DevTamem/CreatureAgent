@@ -20,6 +20,20 @@ export default defineConfig({
   build: {
     outDir: 'build',
     emptyOutDir: true,
-    chunkSizeWarningLimit: 1000
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        // Split heavy 3D dependencies into separately cached vendor chunks.
+        manualChunks(id: string): string | undefined {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@dimforge') || id.includes('@react-three/rapier')) return 'vendor-rapier';
+          if (id.includes('/three/') || id.includes('@react-three') || id.includes('three-stdlib')) {
+            return 'vendor-three';
+          }
+          if (id.includes('@xterm')) return 'vendor-xterm';
+          return undefined;
+        }
+      }
+    }
   }
 });
