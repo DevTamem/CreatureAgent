@@ -3,6 +3,15 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    include: [
+      'three',
+      '@react-three/fiber',
+      '@react-three/drei',
+      '@react-three/rapier',
+      '@dimforge/rapier3d-compat'
+    ]
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -13,6 +22,7 @@ export default defineConfig({
       },
       '/socket.io': {
         target: 'http://127.0.0.1:3001',
+        changeOrigin: true,
         ws: true
       }
     }

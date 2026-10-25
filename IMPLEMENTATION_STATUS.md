@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P12 — not started
-- **Last completed phase:** P11 — First-person interactions (manual browser gate verified by user, 2026-10-25)
-- **Overall status:** In progress (12/18 phases complete)
-- **Last verified commit:** `991fa89` (Updated the README file); P11 code committed in `4f03b13` / `afa2042`
+- **Current phase:** P13 — not started
+- **Last completed phase:** P12 — Bind 3D Office to Backend & Synchronize States (2026-10-25)
+- **Overall status:** In progress (13/18 phases complete)
+- **Last verified commit:** `d646ecd` (Updated the IMPLEMENTATION_STATUS file); P12 verified in automated tests and manual browser run on 2026-10-25
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -103,75 +103,33 @@
   - Built reusable xterm.js terminal panel (`client/src/components/terminal/TerminalPanel.tsx`) with `@xterm/xterm` and `@xterm/addon-fit`, ANSI/UTF-8 streaming, sequence-based history deduplication on reopen, exit banner rendering, explicit Detach Viewer vs Stop Process controls, and hotkey event isolation while typing (P09.3).
   - Built interactive Task Board (`client/src/components/tasks/TaskBoardView.tsx`) with pending/running/completed/failed columns, task creation modal, agent/workspace selector, prompt preview modal, explicit confirmation gate before execution, duplicate-submit locks, attempt history viewer, and real-time updates (P09.4).
   - Built Creature Hiring Studio (`client/src/components/hiring/HiringView.tsx`), Settings View (`client/src/components/settings/SettingsView.tsx`), standardized reusable `<dialog closedby="any">` `GameModal` and `SlideOverPanel` primitives, `:user-invalid` + `aria-invalid` form validation (`formValidation.ts`), and actionable deduplicated `NotificationCenter` (`notificationStore.ts`) (P09.5).
- - **P10 — 3D graybox office:** Documented conventions (`docs/3d-world-conventions.md`); built R3F/Rapier first playable room (`client/src/world/{worldConfig,Room,Player,OfficeWorld}.tsx|ts`) with walls/windows/door, plants, 4 workstations (`desk-1..desk-4`), pointer-lock FPS controls, collisions, F3 collider debug, WebGL/error fallback. Automated: typecheck/lint/tests/build pass; headless Rapier collision tests. Manual browser gate (FPS, console, feel) reported passed by the user on 2026-10-18 (not independently verified by the agent).
- - **P11 — First-person interactions:** Implemented analytic ray targeting (range ~2.5m, occluded by furniture/walls), crosshair state, `[E]` activation prompt, yellow outline/glow highlight, and panel registry mapping computer -> terminal, creature -> agent card, task board -> task board view, and unassigned desk -> desk info. Created billboard name tags and speech bubbles derived strictly from backend-confirmed agent status with sanitized errors/tokens. Verified manual browser gate: crosshair/highlighting, single-activation E key, Esc flow with pointer-lock reacquisition, and absence of console errors (verified by user, 2026-10-25).
+- **P10 — 3D graybox office:** Documented conventions (`docs/3d-world-conventions.md`); built R3F/Rapier first playable room (`client/src/world/{worldConfig,Room,Player,OfficeWorld}.tsx|ts`) with walls/windows/door, plants, 4 workstations (`desk-1..desk-4`), pointer-lock FPS controls, collisions, F3 collider debug, WebGL/error fallback. Automated: typecheck/lint/tests/build pass; headless Rapier collision tests. Manual browser gate (FPS, console, feel) reported passed by the user on 2026-10-18 (not independently verified by the agent).
+- **P11 — First-person interactions:** Implemented analytic ray targeting (range ~2.5m, occluded by furniture/walls), crosshair state, `[E]` activation prompt, yellow outline/glow highlight, and panel registry mapping computer -> terminal, creature -> agent card, task board -> task board view, and unassigned desk -> desk info. Created billboard name tags and speech bubbles derived strictly from backend-confirmed agent status with sanitized errors/tokens. Verified manual browser gate: crosshair/highlighting, single-activation E key, Esc flow with pointer-lock reacquisition, and absence of console errors (verified by user, 2026-10-25).
+- **P12 — Bind 3D office to backend & synchronize states:**
+  - Restored persisted workstation layout (`resolveWorkstations` in `client/src/world/worldConfig.ts`) from backend `Desk[]` records (`GET /api/desks`), clamping out-of-bounds positions inside the room while maintaining designated workstation locations (`desk-1..desk-4`) and rendering vacant workstations with unlit screens (`lit: false`, `emissiveIntensity: 0`, `screenState: 'vacant'`), clean desk surfaces, and empty chairs (P12.1).
+  - Implemented authoritative desk-to-agent binding (`bindWorkstationsToBackend` in `client/src/world/workstationBinding.ts`) positioning assigned creatures at their workstation seat anchors facing their desktop monitors, safely ignoring missing or archived agent references without crashing, and synchronizing desk reassignments instantaneously between the 2D dashboard and the 3D office (including bidirectional in-world desk assignment controls in `world-desk-panel` and socket `state:snapshot` reconciliation) (P12.2).
+  - Built recognizable low-poly cartoon creature character models (`client/src/world/CreatureModel.tsx` + `getCreatureSpeciesVisualSpec`) for every species (`species-fox`, `species-owl`, `species-otter`, `species-dragon`, `species-capybara`, `species-axolotl`, `default`) with species-distinct ears/horns/gills/antenna, tails, wings, beaks, head props, and appearance color palettes, using declarative R3F primitives, `name`/`userData` Three.js metadata (avoiding R3F hyphenated `data-*` property-piercing crashes on 3D `<group>`/`<mesh>` nodes), and ref-only frame transforms with zero geometry/material allocation leaks (P12.3).
+  - Mapped authoritative backend `AgentRuntimeState` and `Task` state to 5 distinct creature postures (`relaxed`, `active`, `questioning`, `cheerful`, `alerted`), overhead 3D status indicators, monitor screen visual modes (`idle` cartoon wallpaper, `working` illuminated scrolling text shimmer, `waiting` prompt cursor, `completed` celebration banner, `error` alert stripe), and truthful billboard status badges and speech bubbles (including `"Ready"` when `idle`, active task when `working`, exact waiting reason when `waiting`, completion message when `completed`, and sanitized/redacted error message when `error`). Verified via automated R3F+Rapier scene mount test (`sceneRender.test.tsx`) and manual browser verification by the user (2026-10-25) (P12.4).
 
-## P11 Verification Session (2026-10-25)
-- **User Verification:** Full manual verification of the interaction loop performed in browser:
-  - Targeting & highlighting: crosshair active state, `[E]` prompt, and target highlight activate only when aiming within ~2.5m at computer, desk, seated creature, or task board; properly blocked by furniture and out-of-range limits.
-  - Activation: single activation with cooldown on `[E]` and mouse click; opens terminal for computers, agent details for creatures, task board for wall corkboard, and desk details for empty workstations.
-  - Escape flow: `Esc` closes active panels and overlays, pointer lock re-engages cleanly (or displays fallback click prompt).
-  - Billboards: floating creature name tags and speech bubbles accurately reflect real-time agent status (`needs_input`, `idle`, etc.) and fade with distance and line of sight.
-  - Clean console: no unhandled runtime or WebGL errors.
-- **Status:** Phase 11 acceptance gate verified and complete.
-
-## P11 Implementation Session (2026-10-18)
-- **Phase attempted:** P11 — First-person interactions
-- **Design:** Targeting is analytic (no Rapier query): camera-center ray vs oriented boxes within `INTERACTION_RANGE` (2.5 m), nearest hit wins, occluded by desks/planters and rejected if the hit is outside the room. A registry maps `computer|creature|task_board|desk` to a panel request; `App.tsx` hosts the existing shared panels (terminal slide-over, `AgentCard`, `TaskBoardView`, small desk-info panel). Creature bodies are simple placeholder blobs (real models are P12); name tags/bubbles come from backend-confirmed state via `deriveVisualAgentStatus`/`sanitizeErrorMessage`.
+## P12 Implementation Session (2026-10-25)
+- **Phase attempted:** P12 — Bind 3D Office to Backend & Synchronize States
 - **Files changed:**
-  - New: `client/src/world/interaction.ts` (targeting, occluders, registry, E-key repeat filter), `client/src/world/presentation.ts` (name/bubble text), `client/src/world/InteractionLayer.tsx` (per-frame targeting, highlight, billboard labels, seated placeholder creatures), `client/src/world/interaction.test.ts` (21 tests), `client/src/world/presentation.test.ts` (7 tests)
-  - Edited: `client/src/world/worldConfig.ts` (`INTERACTION_RANGE`, `TASK_BOARD`), `client/src/world/Room.tsx` (task board model on west wall), `client/src/world/OfficeWorld.tsx` (crosshair state, `[E]` prompt, E/click activation with 400 ms cooldown, agents/tasks/onInteract props), `client/src/world/Player.tsx` (tries to re-acquire pointer lock when an overlay closes), `client/src/App.tsx` (world panels + `handleWorldInteract`), `client/src/components/primitives/SlideOverPanel.tsx` (Escape no longer swallowed by the panel backdrop; still isolated inside the terminal), `client/src/styles/cartoonGame.css`
-- **Commands/tests run (all exit 0):** `npm run typecheck`, `npm run lint` (0 problems), `npm test` (43 files, 316 tests pass), `npm run build -w @creature/client` (OfficeWorld chunk ~3.2 MB, size warning only).
-## Previous session (P09)
-- **Phase attempted:** P09 — Cartoon-game 2D dashboard
-- **Files changed:**
-  - `client/package.json`
-  - `client/tsconfig.json`
-  - `client/vite.config.ts`
-  - `client/index.html`
-  - `client/src/main.tsx`
-  - `client/src/App.tsx`
-  - `client/src/index.ts`
-  - `client/src/styles/cartoonGame.css`
-  - `client/src/domain/creatures.ts`
-  - `client/src/api/apiClient.ts`
-  - `client/src/realtime/socketManager.ts`
-  - `client/src/components/primitives/formValidation.ts`
-  - `client/src/components/primitives/GameModal.tsx`
-  - `client/src/components/primitives/SlideOverPanel.tsx`
-  - `client/src/components/primitives/notificationStore.ts`
-  - `client/src/components/primitives/NotificationCenter.tsx`
-  - `client/src/components/terminal/TerminalPanel.tsx`
-  - `client/src/components/agents/AgentCard.tsx`
-  - `client/src/components/agents/AgentManagementView.tsx`
-  - `client/src/components/tasks/TaskBoardView.tsx`
-  - `client/src/components/hiring/HiringView.tsx`
-  - `client/src/components/settings/SettingsView.tsx`
-  - `client/src/components/overview/OverviewView.tsx`
-  - `client/src/dashboard.test.tsx`
-  - `server/src/routes/deskRoutes.ts`
-  - `server/src/routes/desk.test.ts`
-  - `server/src/app.ts`
-  - `server/src/server.ts`
-  - `vitest.config.ts`
-  - `eslint.config.js`
-  - `IMPLEMENTATION_STATUS.md`
+  - New: `client/src/world/workstationBinding.ts` (pure desk/agent/screen/posture/species binding), `client/src/world/CreatureModel.tsx` (cartoon low-poly species character models & postures), `client/src/world/workstationBinding.test.ts` (14 unit tests covering P12.1–P12.4), `client/src/world/sceneRender.test.tsx` (R3F + Rapier 3D scene mount and live 5-state backend synchronization integration test)
+  - Edited: `client/src/world/worldConfig.ts` (`resolveWorkstations` with null-safe position handling, `clampDeskCoordToRoom`, `makeWorkstation`), `client/src/world/interaction.ts` (`buildOccluders` and `buildInteractables` accept resolved workstations), `client/src/world/presentation.ts` (`statusMeta` and `"Ready"` idle speech bubble), `client/src/world/presentation.test.ts`, `client/src/world/Room.tsx` (`MonitorScreenSurface` with vacant unlit screen, idle cartoon wallpaper, working scrolling text shimmer, waiting/completed/error screen states, and occupied vs vacant workstation rendering with `name`/`userData` metadata on 3D `<group>` nodes), `client/src/world/InteractionLayer.tsx` (`WorldCreatures` rendering `CreatureModel` and billboard status badges + speech bubbles; `TargetHighlight` using `name`/`userData`), `client/src/world/OfficeWorld.tsx` (accepts `desks` prop and binds workstations/interactables/occluders), `client/src/App.tsx` (passes `desks` to `OfficeWorld`, reconciles desk assignments on `state:snapshot`, adds bidirectional desk assignment selector to `world-desk-panel`, and prevents React `StrictMode` from aborting the initial socket connection), `client/src/realtime/socketManager.ts` (`['polling', 'websocket']` transport order for clean dev-proxy handshake), `client/vite.config.ts` (`optimizeDeps.include` for 3D packages so clicking `3D Office` does not trigger a mid-session re-bundle/reload), `client/src/index.ts`, `client/src/styles/cartoonGame.css`, `server/package.json` (`dev` script matching `README.md`)
 - **Commands/tests run:**
-  - `npm run lint`: ESLint checked all workspaces, 0 errors, 0 warnings.
-  - `npm run typecheck`: TypeScript composite project build check (`tsc -b`) passed with 0 errors.
-  - `npm test`: Vitest ran 40 test files (276 tests), 100% passed.
-  - `npm run build`: `tsc -b` compiled all packages cleanly with 0 errors.
-  - `npm run build -w @creature/client`: `tsc -b && vite build` produced production client bundle cleanly.
-- **Actual results:** All acceptance criteria for Phase 09 (P09.1, P09.2, P09.3, P09.4, P09.5) met and verified.
+  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
+  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
+  - `npx vitest run client`: passed (7 test files, 64 client tests passed, including 14 unit tests in `workstationBinding.test.ts` and R3F+Rapier scene mount & live synchronization test in `sceneRender.test.tsx`).
+  - `npm run build -w @creature/client`: passed (`tsc -b && vite build`, production bundle built cleanly).
+  - Manual browser check: 3D office rendering, workstation binding, and runtime synchronization verified working by the user (2026-10-25).
 
 ## Blockers / known issues
-- None currently blocking progression to Phase 12.
+- None blocking progression to Phase 13.
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides an intuitive "Click to look around" prompt.
-- 3D bundle: `client/vite.config.ts` splits `vendor-three` (235 kB), `vendor-xterm` (332 kB), `vendor-rapier` and lazy `OfficeWorld` chunk. The ~3.2 MB `vendor-rapier` chunk is Rapier's inlined WASM and only loads when navigating to the 3D office tab.
-- Creature bodies are currently placeholder geometric models until P12 (which binds backend models, species appearances, and 5 distinct visual postures); in-world desk reassignment UI will follow in P14.
+- 3D bundle: `client/vite.config.ts` splits `vendor-three`, `vendor-xterm`, `vendor-rapier` and lazy `OfficeWorld` chunk (`44.51 kB`).
 
 ## Exact next action
-1. Start the next session with the standard prompt for **P12** (`phases/P12-world-backend.md`).
-2. Read only `phases/P12-world-backend.md` and inspect existing code before making changes.
-3. Implement Phase 12: bind 3D office to backend desk layout, agent workstation mapping, cartoon creature characters by species, and truthful visual states (`working`, `idle`, `waiting`, `completed`, `error`).
+1. Start the next session with the standard prompt for **P13** (`phases/P13-world-terminal.md`).
+2. Read only `phases/P13-world-terminal.md` and inspect existing code before making changes.
+3. Implement Phase 13: workstations & terminals in-world (safe connection to real backend PTY/socket, truthful output/input, honest reconnect/error handling).
 4. Run relevant tests, typecheck, lint, update `IMPLEMENTATION_STATUS.md`, and stop.

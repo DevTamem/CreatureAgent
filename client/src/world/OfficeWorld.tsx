@@ -1,7 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
-import type { Agent, Task } from '@creature/shared';
+import type { Agent, Desk, Task } from '@creature/shared';
 import { Player } from './Player.js';
 import { Room } from './Room.js';
 import { TargetHighlight, TargetingSystem, WorldCreatures } from './InteractionLayer.js';
@@ -13,7 +13,8 @@ import {
   resolveInteraction
 } from './interaction.js';
 import type { InteractionRequest } from './interaction.js';
-import { PALETTE, PLAYER } from './worldConfig.js';
+import { bindWorkstationsToBackend } from './workstationBinding.js';
+import { PALETTE, PLAYER, resolveWorkstations } from './worldConfig.js';
 
 export function isWebGLAvailable(): boolean {
   try {
@@ -72,13 +73,15 @@ export interface OfficeWorldProps {
   /** True while any overlay/modal is open: releases pointer lock and stops movement. */
   overlayOpen?: boolean;
   onOpenDashboard?: () => void;
-  /** Backend-confirmed agents/tasks used for creature labels and interaction targets. */
+  /** Backend-confirmed desks, agents, and tasks used for workstation layout, creature models, and interaction targets. */
+  desks?: readonly Desk[];
   agents?: readonly Agent[];
   tasks?: readonly Task[];
   /** Called once per activation; the host opens the matching shared panel. */
   onInteract?: (request: InteractionRequest) => void;
 }
 
+const EMPTY_DESKS: readonly Desk[] = [];
 const EMPTY_AGENTS: readonly Agent[] = [];
 const EMPTY_TASKS: readonly Task[] = [];
 /** Ignore repeat activations within this window (ms) while the host opens its panel. */
@@ -92,6 +95,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export function OfficeWorld({
   overlayOpen = false,
   onOpenDashboard,
+  desks = EMPTY_DESKS,
   agents = EMPTY_AGENTS,
   tasks = EMPTY_TASKS,
   onInteract
@@ -104,14 +108,21 @@ export function OfficeWorld({
   const [targetId, setTargetId] = useState<string | null>(null);
   const handleLock = useCallback((v: boolean) => setLocked(v), []);
 
-  const occluders = useMemo(() => buildOccluders(), []);
+  const workstations = useMemo(() => resolveWorkstations(desks), [desks]);
+  const boundWorkstations = useMemo(
+    () => bindWorkstationsToBackend(workstations, agents, tasks, desks),
+    [workstations, agents, tasks, desks]
+  );
+  const occluders = useMemo(() => buildOccluders(workstations), [workstations]);
   const interactables = useMemo(() => {
     const byDesk = new Map<string, string>();
-    for (const a of agents) {
-      if (!a.archivedAt && a.deskId && !byDesk.has(a.deskId)) byDesk.set(a.deskId, a.id);
+    for (const b of boundWorkstations) {
+      if (b.agent) {
+        byDesk.set(b.ws.deskId, b.agent.id);
+      }
     }
-    return buildInteractables(byDesk);
-  }, [agents]);
+    return buildInteractables(byDesk, workstations);
+  }, [boundWorkstations, workstations]);
 
   const interactActive = locked && !overlayOpen;
   const target = interactActive ? (interactables.find((i) => i.id === targetId) ?? null) : null;
@@ -181,10 +192,10 @@ export function OfficeWorld({
           <color attach="background" args={[PALETTE.sky]} />
           <Suspense fallback={null}>
             <Physics gravity={[0, -12, 0]} debug={debug} timeStep="vary">
-              <Room />
+              <Room boundWorkstations={boundWorkstations} />
               <Player sensitivity={sensitivity} overlayOpen={overlayOpen} onLockChange={handleLock} />
             </Physics>
-            <WorldCreatures agents={agents} tasks={tasks} occluders={occluders} />
+            <WorldCreatures boundWorkstations={boundWorkstations} occluders={occluders} />
             <TargetingSystem
               enabled={interactActive}
               interactables={interactables}

@@ -118,7 +118,7 @@ export class SocketConnectionManager {
       this.socket = this.socketFactory
         ? this.socketFactory()
         : (io(this.url ?? undefined, {
-            transports: ['websocket', 'polling'],
+            transports: ['polling', 'websocket'],
             reconnection: true,
             reconnectionAttempts: Infinity,
             reconnectionDelay: 1000,

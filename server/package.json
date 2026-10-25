@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tsc -b && node dist/main.js",
     "typecheck": "tsc --noEmit",
     "build": "tsc -b",
     "start": "node dist/main.js"

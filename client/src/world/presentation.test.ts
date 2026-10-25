@@ -29,16 +29,17 @@ function task(over: Partial<Task>): Task {
 }
 
 describe('describeAgent', () => {
-  it('shows name and role', () => {
+  it('shows name, role, and statusMeta', () => {
     const p = describeAgent(agent({}), []);
     expect(p.name).toBe('Fox');
     expect(p.role).toBe('Engineer');
+    expect(p.statusMeta.label).toBe('Idle');
   });
 
-  it('has no speech bubble when idle', () => {
+  it('shows subtle "Ready" speech bubble when idle (P12.4)', () => {
     const p = describeAgent(agent({}), []);
     expect(p.status).toBe('idle');
-    expect(p.bubble).toBeNull();
+    expect(p.bubble).toEqual({ tone: 'idle', text: 'Ready' });
   });
 
   it('shows the active task while working', () => {
@@ -47,7 +48,7 @@ describe('describeAgent', () => {
       [task({})]
     );
     expect(p.status).toBe('working');
-    expect(p.bubble?.text).toBe('Working: Fix the login bug');
+    expect(p.bubble.text).toBe('Working: Fix the login bug');
   });
 
   it('describes why an agent is waiting', () => {
@@ -56,12 +57,12 @@ describe('describeAgent', () => {
       []
     );
     expect(p.status).toBe('waiting');
-    expect(p.bubble?.text).toMatch(/^Needs input/);
+    expect(p.bubble.text).toMatch(/^Needs input/);
     const approval = describeAgent(
       agent({ status: 'waiting', processStatus: 'running', waitingReason: 'permission_approval' }),
       []
     );
-    expect(approval.bubble?.text).toMatch(/^Needs your approval/);
+    expect(approval.bubble.text).toMatch(/^Needs your approval/);
   });
 
   it('shows a sanitized, bounded error message', () => {
@@ -70,16 +71,16 @@ describe('describeAgent', () => {
       []
     );
     expect(p.status).toBe('error');
-    expect(p.bubble?.text).not.toContain('ghp_abcdef123');
-    expect(p.bubble?.text).not.toContain('stack line');
+    expect(p.bubble.text).not.toContain('ghp_abcdef123');
+    expect(p.bubble.text).not.toContain('stack line');
     const long = describeAgent(agent({ status: 'error', lastError: 'x'.repeat(500) }), []);
-    expect(long.bubble!.text.length).toBeLessThanOrEqual(80);
+    expect(long.bubble.text.length).toBeLessThanOrEqual(80);
   });
 
   it('shows completion after a clean exit', () => {
     const p = describeAgent(agent({ status: 'stopped', exitCode: 0 }), []);
     expect(p.status).toBe('completed');
-    expect(p.bubble?.tone).toBe('completed');
+    expect(p.bubble.tone).toBe('completed');
   });
 
   it('truncates with an ellipsis', () => {
@@ -87,4 +88,3 @@ describe('describeAgent', () => {
     expect(truncate('abc', 4)).toBe('abc');
   });
 });
-

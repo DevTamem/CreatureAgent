@@ -106,9 +106,9 @@ export function insideRoom(p: Vec3): boolean {
 }
 
 /** Furniture that blocks line of sight: desks and planters. Walls are handled by `insideRoom`. */
-export function buildOccluders(): Occluder[] {
+export function buildOccluders(workstations: readonly Workstation[] = WORKSTATIONS): Occluder[] {
   const { width: w, depth: d, height: h } = DESK_DIMENSIONS;
-  const occluders: Occluder[] = WORKSTATIONS.map((ws) => ({
+  const occluders: Occluder[] = workstations.map((ws) => ({
     id: ws.deskId,
     box: {
       center: deskLocalToWorld(ws, [0, h / 2, 0]),
@@ -133,10 +133,13 @@ export function buildOccluders(): Occluder[] {
  * Interactables for the office. `agentByDesk` maps deskId -> agentId for creatures
  * currently seated at a workstation (backend-confirmed assignment).
  */
-export function buildInteractables(agentByDesk: ReadonlyMap<string, string>): Interactable[] {
+export function buildInteractables(
+  agentByDesk: ReadonlyMap<string, string>,
+  workstations: readonly Workstation[] = WORKSTATIONS
+): Interactable[] {
   const { width: w, depth: d, height: h } = DESK_DIMENSIONS;
   const list: Interactable[] = [];
-  for (const ws of WORKSTATIONS) {
+  for (const ws of workstations) {
     const rotY = (ws.rotationDeg * Math.PI) / 180;
     const agentId = agentByDesk.get(ws.deskId) ?? null;
     list.push({
@@ -282,4 +285,3 @@ export function resolveInteraction(it: Interactable): InteractionRequest {
 export function isActivationKey(e: { code: string; repeat: boolean }): boolean {
   return e.code === 'KeyE' && !e.repeat;
 }
-
