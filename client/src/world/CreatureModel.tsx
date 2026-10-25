@@ -1,0 +1,474 @@
+import React, { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import type * as THREE from 'three';
+import type {
+  CreaturePostureSpec,
+  CreatureSpeciesVisualSpec
+} from './workstationBinding.js';
+import type { Vec3 } from './worldConfig.js';
+
+export interface CreatureModelProps {
+  agentId: string;
+  seatPosition: Vec3;
+  rotationRad: number;
+  speciesVisuals: CreatureSpeciesVisualSpec;
+  posture: CreaturePostureSpec;
+}
+
+/**
+ * Low-poly cartoon creature character seated at a workstation facing its desktop monitor (+Z).
+ * Uses only declarative R3F primitive meshes and ref-based transform updates so rendering
+ * never leaks geometries/materials or impacts backend/socket performance.
+ */
+export function CreatureModel({
+  agentId,
+  seatPosition,
+  rotationRad,
+  speciesVisuals,
+  posture
+}: CreatureModelProps): React.JSX.Element {
+  const torsoRef = useRef<THREE.Group>(null);
+  const headRef = useRef<THREE.Group>(null);
+  const leftArmRef = useRef<THREE.Group>(null);
+  const rightArmRef = useRef<THREE.Group>(null);
+  const indicatorRef = useRef<THREE.Group>(null);
+
+  const { primaryColor, surfaceColor, earStyle, tailStyle, hasWings, hasBeak, hasHeadProp } =
+    speciesVisuals;
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    const torso = torsoRef.current;
+    const head = headRef.current;
+    const leftArm = leftArmRef.current;
+    const rightArm = rightArmRef.current;
+    const ind = indicatorRef.current;
+
+    if (torso) {
+      let bobY = 0;
+      if (posture.status === 'idle') {
+        bobY = Math.sin(t * 1.8) * 0.012;
+      } else if (posture.status === 'working') {
+        bobY = Math.sin(t * 6.5) * 0.008;
+      } else if (posture.status === 'completed') {
+        bobY = Math.abs(Math.sin(t * 4.2)) * 0.04;
+      } else if (posture.status === 'error') {
+        bobY = Math.sin(t * 12) * 0.006;
+      }
+      torso.position.y = 0.62 + posture.torsoOffsetY + bobY;
+      torso.rotation.x = posture.torsoTiltX;
+    }
+
+    if (head) {
+      let extraYaw = 0;
+      let extraTiltZ = 0;
+      if (posture.status === 'working') {
+        extraYaw = Math.sin(t * 3.2) * 0.06;
+      } else if (posture.status === 'waiting') {
+        extraTiltZ = Math.sin(t * 2.2) * 0.04;
+      } else if (posture.status === 'error') {
+        extraYaw = Math.sin(t * 10) * 0.05;
+      }
+      head.rotation.x = posture.headTiltX;
+      head.rotation.y = posture.headYawY + extraYaw;
+      head.rotation.z = posture.headTiltZ + extraTiltZ;
+    }
+
+    if (leftArm && rightArm) {
+      let leftDelta = 0;
+      let rightDelta = 0;
+      if (posture.status === 'working') {
+        leftDelta = Math.sin(t * 11) * 0.14;
+        rightDelta = -Math.sin(t * 11) * 0.14;
+      } else if (posture.status === 'completed') {
+        leftDelta = Math.sin(t * 5) * 0.12;
+        rightDelta = Math.sin(t * 5) * 0.12;
+      }
+      leftArm.rotation.x = -posture.leftArmPitchX + leftDelta;
+      leftArm.rotation.z = posture.armSpreadZ;
+      rightArm.rotation.x = -posture.rightArmPitchX + rightDelta;
+      rightArm.rotation.z = -posture.armSpreadZ;
+    }
+
+    if (ind) {
+      ind.rotation.y = t * 1.8;
+      ind.position.y = 1.56 + Math.sin(t * 3) * 0.03;
+    }
+  });
+
+  return (
+    <group
+      position={seatPosition}
+      rotation={[0, rotationRad, 0]}
+      name={`world-creature-${agentId}`}
+      userData={{
+        testId: `world-creature-${agentId}`,
+        species: speciesVisuals.speciesId,
+        appearance: speciesVisuals.appearanceId,
+        posture: posture.postureName,
+        visualStatus: posture.status
+      }}
+    >
+      {/* Seated lower legs on chair cushion */}
+      <mesh position={[-0.11, 0.5, 0.12]} castShadow>
+        <boxGeometry args={[0.11, 0.1, 0.24]} />
+        <meshStandardMaterial color={primaryColor} flatShading />
+      </mesh>
+      <mesh position={[0.11, 0.5, 0.12]} castShadow>
+        <boxGeometry args={[0.11, 0.1, 0.24]} />
+        <meshStandardMaterial color={primaryColor} flatShading />
+      </mesh>
+
+      {/* Articulated Torso + Head + Arms + Species Anatomy */}
+      <group
+        ref={torsoRef}
+        position={[0, 0.62 + posture.torsoOffsetY, 0]}
+        rotation={[posture.torsoTiltX, 0, 0]}
+      >
+        {/* Main Torso */}
+        <mesh position={[0, 0.18, 0]} castShadow>
+          <icosahedronGeometry args={[0.26, 1]} />
+          <meshStandardMaterial color={primaryColor} flatShading />
+        </mesh>
+
+        {/* Belly Patch */}
+        <mesh position={[0, 0.17, 0.17]}>
+          <sphereGeometry args={[0.16, 8, 6]} />
+          <meshStandardMaterial color={surfaceColor} flatShading />
+        </mesh>
+
+        {/* Species Tail (behind torso toward -Z) */}
+        {tailStyle === 'bushy' && (
+          <group position={[0, 0.06, -0.26]} rotation={[-0.5, 0, 0]}>
+            <mesh position={[0, 0, -0.08]} castShadow>
+              <coneGeometry args={[0.13, 0.34, 6]} />
+              <meshStandardMaterial color={primaryColor} flatShading />
+            </mesh>
+            <mesh position={[0, 0.14, -0.08]}>
+              <sphereGeometry args={[0.08, 6, 5]} />
+              <meshStandardMaterial color={surfaceColor} flatShading />
+            </mesh>
+          </group>
+        )}
+        {tailStyle === 'sleek' && (
+          <mesh position={[0, 0.04, -0.28]} rotation={[-0.7, 0, 0]} castShadow>
+            <coneGeometry args={[0.09, 0.32, 6]} />
+            <meshStandardMaterial color={primaryColor} flatShading />
+          </mesh>
+        )}
+        {tailStyle === 'spined' && (
+          <group position={[0, 0.05, -0.26]} rotation={[-0.55, 0, 0]}>
+            <mesh castShadow>
+              <coneGeometry args={[0.1, 0.34, 5]} />
+              <meshStandardMaterial color={primaryColor} flatShading />
+            </mesh>
+            <mesh position={[0, 0.16, 0]}>
+              <octahedronGeometry args={[0.07, 0]} />
+              <meshStandardMaterial color="#fbbf24" flatShading />
+            </mesh>
+          </group>
+        )}
+        {tailStyle === 'feathered' && (
+          <mesh position={[0, 0.04, -0.24]} rotation={[0.4, 0, 0]} castShadow>
+            <boxGeometry args={[0.22, 0.05, 0.18]} />
+            <meshStandardMaterial color={primaryColor} flatShading />
+          </mesh>
+        )}
+        {tailStyle === 'fin' && (
+          <mesh position={[0, 0.08, -0.27]} rotation={[0.2, 0, 0]} castShadow>
+            <boxGeometry args={[0.04, 0.22, 0.26]} />
+            <meshStandardMaterial color={surfaceColor} flatShading />
+          </mesh>
+        )}
+
+        {/* Species Wings (Owl / Dragon) */}
+        {hasWings && (
+          <>
+            <mesh position={[-0.22, 0.22, -0.14]} rotation={[0.2, -0.4, 0.3]} castShadow>
+              <boxGeometry args={[0.18, 0.24, 0.04]} />
+              <meshStandardMaterial color={primaryColor} flatShading />
+            </mesh>
+            <mesh position={[0.22, 0.22, -0.14]} rotation={[0.2, 0.4, -0.3]} castShadow>
+              <boxGeometry args={[0.18, 0.24, 0.04]} />
+              <meshStandardMaterial color={primaryColor} flatShading />
+            </mesh>
+          </>
+        )}
+
+        {/* Left Arm */}
+        <group
+          ref={leftArmRef}
+          position={[-0.25, 0.24, 0.04]}
+          rotation={[-posture.leftArmPitchX, 0, posture.armSpreadZ]}
+        >
+          <mesh position={[0, -0.11, 0]} castShadow>
+            <boxGeometry args={[0.09, 0.24, 0.09]} />
+            <meshStandardMaterial color={primaryColor} flatShading />
+          </mesh>
+          <mesh position={[0, -0.23, 0]}>
+            <sphereGeometry args={[0.055, 6, 5]} />
+            <meshStandardMaterial color={surfaceColor} flatShading />
+          </mesh>
+        </group>
+
+        {/* Right Arm */}
+        <group
+          ref={rightArmRef}
+          position={[0.25, 0.24, 0.04]}
+          rotation={[-posture.rightArmPitchX, 0, -posture.armSpreadZ]}
+        >
+          <mesh position={[0, -0.11, 0]} castShadow>
+            <boxGeometry args={[0.09, 0.24, 0.09]} />
+            <meshStandardMaterial color={primaryColor} flatShading />
+          </mesh>
+          <mesh position={[0, -0.23, 0]}>
+            <sphereGeometry args={[0.055, 6, 5]} />
+            <meshStandardMaterial color={surfaceColor} flatShading />
+          </mesh>
+        </group>
+
+        {/* Head Assembly */}
+        <group
+          ref={headRef}
+          position={[0, 0.54, 0.02]}
+          rotation={[posture.headTiltX, posture.headYawY, posture.headTiltZ]}
+        >
+          {/* Main Head */}
+          <mesh castShadow>
+            <icosahedronGeometry args={[0.22, 1]} />
+            <meshStandardMaterial color={primaryColor} flatShading />
+          </mesh>
+
+          {/* Eyes */}
+          <mesh position={[-0.08, 0.04, 0.19]}>
+            <sphereGeometry args={[0.036, 8, 6]} />
+            <meshBasicMaterial color="#1e1b4b" />
+          </mesh>
+          <mesh position={[0.08, 0.04, 0.19]}>
+            <sphereGeometry args={[0.036, 8, 6]} />
+            <meshBasicMaterial color="#1e1b4b" />
+          </mesh>
+          {/* Eye catchlights */}
+          <mesh position={[-0.068, 0.052, 0.22]}>
+            <sphereGeometry args={[0.012, 6, 4]} />
+            <meshBasicMaterial color="#ffffff" />
+          </mesh>
+          <mesh position={[0.092, 0.052, 0.22]}>
+            <sphereGeometry args={[0.012, 6, 4]} />
+            <meshBasicMaterial color="#ffffff" />
+          </mesh>
+
+          {/* Snout or Beak */}
+          {hasBeak ? (
+            <mesh position={[0, -0.02, 0.23]} rotation={[Math.PI / 2, 0, 0]}>
+              <coneGeometry args={[0.045, 0.1, 4]} />
+              <meshStandardMaterial color="#fbbf24" flatShading />
+            </mesh>
+          ) : (
+            <group position={[0, -0.03, 0.2]}>
+              <mesh>
+                <boxGeometry args={[0.12, 0.08, 0.09]} />
+                <meshStandardMaterial color={surfaceColor} flatShading />
+              </mesh>
+              <mesh position={[0, 0.02, 0.05]}>
+                <sphereGeometry args={[0.022, 6, 5]} />
+                <meshBasicMaterial color="#2b2d42" />
+              </mesh>
+            </group>
+          )}
+
+          {/* Species-specific Ears / Horns / Gills / Antenna */}
+          {earStyle === 'fox_pointed' && (
+            <>
+              <mesh position={[-0.13, 0.22, 0]} rotation={[0, 0, 0.2]} castShadow>
+                <coneGeometry args={[0.075, 0.19, 4]} />
+                <meshStandardMaterial color={primaryColor} flatShading />
+              </mesh>
+              <mesh position={[0.13, 0.22, 0]} rotation={[0, 0, -0.2]} castShadow>
+                <coneGeometry args={[0.075, 0.19, 4]} />
+                <meshStandardMaterial color={primaryColor} flatShading />
+              </mesh>
+            </>
+          )}
+
+          {earStyle === 'owl_tufts' && (
+            <>
+              <mesh position={[-0.14, 0.2, 0.02]} rotation={[0, 0, 0.35]} castShadow>
+                <coneGeometry args={[0.05, 0.14, 4]} />
+                <meshStandardMaterial color={primaryColor} flatShading />
+              </mesh>
+              <mesh position={[0.14, 0.2, 0.02]} rotation={[0, 0, -0.35]} castShadow>
+                <coneGeometry args={[0.05, 0.14, 4]} />
+                <meshStandardMaterial color={primaryColor} flatShading />
+              </mesh>
+            </>
+          )}
+
+          {earStyle === 'otter_round' && (
+            <>
+              <mesh position={[-0.18, 0.12, 0]} castShadow>
+                <sphereGeometry args={[0.055, 6, 5]} />
+                <meshStandardMaterial color={primaryColor} flatShading />
+              </mesh>
+              <mesh position={[0.18, 0.12, 0]} castShadow>
+                <sphereGeometry args={[0.055, 6, 5]} />
+                <meshStandardMaterial color={primaryColor} flatShading />
+              </mesh>
+            </>
+          )}
+
+          {earStyle === 'dragon_horns' && (
+            <>
+              <mesh position={[-0.11, 0.23, -0.02]} rotation={[-0.25, 0, 0.25]} castShadow>
+                <coneGeometry args={[0.045, 0.18, 5]} />
+                <meshStandardMaterial color="#fde68a" flatShading />
+              </mesh>
+              <mesh position={[0.11, 0.23, -0.02]} rotation={[-0.25, 0, -0.25]} castShadow>
+                <coneGeometry args={[0.045, 0.18, 5]} />
+                <meshStandardMaterial color="#fde68a" flatShading />
+              </mesh>
+            </>
+          )}
+
+          {earStyle === 'capybara_small' && (
+            <>
+              <mesh position={[-0.14, 0.16, -0.04]} castShadow>
+                <boxGeometry args={[0.06, 0.07, 0.05]} />
+                <meshStandardMaterial color={primaryColor} flatShading />
+              </mesh>
+              <mesh position={[0.14, 0.16, -0.04]} castShadow>
+                <boxGeometry args={[0.06, 0.07, 0.05]} />
+                <meshStandardMaterial color={primaryColor} flatShading />
+              </mesh>
+            </>
+          )}
+
+          {earStyle === 'axolotl_gills' && (
+            <>
+              {[-0.06, 0.02, 0.1].map((yOff, idx) => (
+                <React.Fragment key={idx}>
+                  <mesh position={[-0.23, yOff, 0]} rotation={[0, 0, 0.4 + idx * 0.2]}>
+                    <boxGeometry args={[0.12, 0.035, 0.03]} />
+                    <meshStandardMaterial color="#f472b6" flatShading />
+                  </mesh>
+                  <mesh position={[0.23, yOff, 0]} rotation={[0, 0, -0.4 - idx * 0.2]}>
+                    <boxGeometry args={[0.12, 0.035, 0.03]} />
+                    <meshStandardMaterial color="#f472b6" flatShading />
+                  </mesh>
+                </React.Fragment>
+              ))}
+            </>
+          )}
+
+          {earStyle === 'sprite_antenna' && (
+            <group position={[0, 0.23, 0]}>
+              <mesh position={[0, 0, 0]}>
+                <cylinderGeometry args={[0.015, 0.015, 0.12, 6]} />
+                <meshStandardMaterial color="#94a3b8" />
+              </mesh>
+              <mesh position={[0, 0.08, 0]}>
+                <sphereGeometry args={[0.04, 8, 6]} />
+                <meshStandardMaterial
+                  color="#38bdf8"
+                  emissive="#38bdf8"
+                  emissiveIntensity={0.6}
+                />
+              </mesh>
+            </group>
+          )}
+
+          {/* Zen Capybara Yuzu Citrus Head Prop */}
+          {hasHeadProp && (
+            <group position={[0, 0.22, 0.02]}>
+              <mesh>
+                <sphereGeometry args={[0.055, 8, 6]} />
+                <meshStandardMaterial color="#facc15" flatShading />
+              </mesh>
+              <mesh position={[0.02, 0.055, 0]} rotation={[0, 0, -0.4]}>
+                <boxGeometry args={[0.04, 0.015, 0.02]} />
+                <meshStandardMaterial color="#4ade80" flatShading />
+              </mesh>
+            </group>
+          )}
+        </group>
+      </group>
+
+      {/* Overhead 3D Status Indicator */}
+      {posture.indicator !== 'none' && (
+        <group
+          ref={indicatorRef}
+          position={[0, 1.56, 0.02]}
+          name={`world-creature-indicator-${agentId}`}
+          userData={{
+            testId: `world-creature-indicator-${agentId}`,
+            indicator: posture.indicator
+          }}
+        >
+          {posture.indicator === 'working_pulse' && (
+            <mesh>
+              <octahedronGeometry args={[0.075, 0]} />
+              <meshStandardMaterial
+                color="#38bdf8"
+                emissive="#38bdf8"
+                emissiveIntensity={0.85}
+                flatShading
+              />
+            </mesh>
+          )}
+          {posture.indicator === 'question_mark' && (
+            <group>
+              <mesh position={[0, 0.05, 0]}>
+                <torusGeometry args={[0.055, 0.02, 6, 12, Math.PI * 1.35]} />
+                <meshStandardMaterial
+                  color="#fbbf24"
+                  emissive="#f59e0b"
+                  emissiveIntensity={0.8}
+                />
+              </mesh>
+              <mesh position={[0, -0.05, 0]}>
+                <sphereGeometry args={[0.022, 6, 5]} />
+                <meshStandardMaterial
+                  color="#fbbf24"
+                  emissive="#f59e0b"
+                  emissiveIntensity={0.8}
+                />
+              </mesh>
+            </group>
+          )}
+          {posture.indicator === 'celebration_star' && (
+            <mesh>
+              <octahedronGeometry args={[0.095, 0]} />
+              <meshStandardMaterial
+                color="#34d399"
+                emissive="#10b981"
+                emissiveIntensity={0.9}
+                flatShading
+              />
+            </mesh>
+          )}
+          {posture.indicator === 'warning_bang' && (
+            <group>
+              <mesh position={[0, 0.05, 0]}>
+                <cylinderGeometry args={[0.024, 0.018, 0.11, 6]} />
+                <meshStandardMaterial
+                  color="#f87171"
+                  emissive="#ef4444"
+                  emissiveIntensity={0.9}
+                />
+              </mesh>
+              <mesh position={[0, -0.045, 0]}>
+                <sphereGeometry args={[0.024, 6, 5]} />
+                <meshStandardMaterial
+                  color="#f87171"
+                  emissive="#ef4444"
+                  emissiveIntensity={0.9}
+                />
+              </mesh>
+            </group>
+          )}
+        </group>
+      )}
+    </group>
+  );
+}
+

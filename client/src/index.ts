@@ -30,4 +30,7 @@ export * from './components/tasks/TaskBoardView.js';
 export * from './components/hiring/HiringView.js';
 export * from './components/settings/SettingsView.js';
 export * from './components/overview/OverviewView.js';
+export * from './world/worldConfig.js';
+export * from './world/presentation.js';
+export * from './world/workstationBinding.js';
 export * from './App.js';

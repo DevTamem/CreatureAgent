@@ -193,6 +193,17 @@ export function App({
         });
         return [...mergedActive, ...archivedFromPrev];
       });
+      setDesks((prevDesks) =>
+        prevDesks.map((desk) => {
+          const assigned = snapshot.agents.find(
+            (a) => !a.archivedAt && a.deskId === desk.id
+          );
+          return {
+            ...desk,
+            assignedAgentId: assigned ? assigned.id : null
+          };
+        })
+      );
       if (snapshot.tasks) {
         setTasks(snapshot.tasks);
       }
@@ -286,10 +297,21 @@ export function App({
     };
   }, [api, fetchAllData, includeArchived, pushNotification, socketManager]);
 
+  const disposeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
+    if (disposeTimerRef.current !== null) {
+      clearTimeout(disposeTimerRef.current);
+      disposeTimerRef.current = null;
+    }
+    if (ownsSocketRef.current && socketManager.getState().status === 'disconnected') {
+      socketManager.connect();
+    }
     return () => {
       if (ownsSocketRef.current) {
-        socketManager.dispose();
+        disposeTimerRef.current = setTimeout(() => {
+          disposeTimerRef.current = null;
+          socketManager.dispose();
+        }, 50);
       }
     };
   }, [socketManager]);
@@ -480,9 +502,25 @@ export function App({
 
   const activeTerminalAgent = agents.find((a) => a.id === terminalAgentId) ?? null;
 
-  const worldPanelAgent = worldPanel?.agentId
-    ? (agents.find((a) => a.id === worldPanel.agentId && !a.archivedAt) ?? null)
+  const worldPanelAgent = useMemo(() => {
+    if (!worldPanel) return null;
+    if (worldPanel.kind === 'desk_info' && worldPanel.deskId) {
+      return (
+        agents.find((a) => !a.archivedAt && a.deskId === worldPanel.deskId) ??
+        (worldPanel.agentId
+          ? (agents.find((a) => a.id === worldPanel.agentId && !a.archivedAt) ?? null)
+          : null)
+      );
+    }
+    return worldPanel.agentId
+      ? (agents.find((a) => a.id === worldPanel.agentId && !a.archivedAt) ?? null)
+      : null;
+  }, [agents, worldPanel]);
+
+  const worldPanelDesk = worldPanel?.deskId
+    ? (desks.find((d) => d.id === worldPanel.deskId) ?? null)
     : null;
+
   const worldPanelVisible =
     worldPanel !== null && (worldPanel.kind !== 'agent_details' || worldPanelAgent !== null);
 
@@ -500,6 +538,25 @@ export function App({
     }
     setWorldPanel(request);
   }, []);
+
+  const handleWorldDeskAssignChange = async (newAgentId: string) => {
+    const targetDeskId = worldPanel?.deskId;
+    if (!targetDeskId) return;
+
+    // If unassigning the current occupant
+    if (!newAgentId) {
+      if (worldPanelAgent) {
+        await handleUpdateAgent(worldPanelAgent.id, { deskId: null });
+      }
+      return;
+    }
+
+    // If another agent currently occupies this desk, free it first
+    if (worldPanelAgent && worldPanelAgent.id !== newAgentId) {
+      await handleUpdateAgent(worldPanelAgent.id, { deskId: null });
+    }
+    await handleUpdateAgent(newAgentId, { deskId: targetDeskId });
+  };
 
   const isReconnecting = connectionState.status === 'reconnecting';
   const isBackendDown =
@@ -738,6 +795,7 @@ export function App({
                   <OfficeWorld
                     overlayOpen={Boolean(activeTerminalAgent) || worldPanelVisible}
                     onOpenDashboard={() => setActiveTab('overview')}
+                    desks={desks}
                     agents={agents}
                     tasks={tasks}
                     onInteract={handleWorldInteract}
@@ -847,8 +905,15 @@ export function App({
       <SlideOverPanel
         isOpen={worldPanel?.kind === 'desk_info'}
         onClose={closeWorldPanel}
-        title={worldPanel?.deskId ? `Workstation ${worldPanel.deskId}` : 'Workstation'}
-        badgeText="DESK"
+        title={
+          worldPanelDesk
+            ? worldPanelDesk.name
+            : worldPanel?.deskId
+              ? `Workstation ${worldPanel.deskId}`
+              : 'Workstation'
+        }
+        subtitle={worldPanelAgent ? 'Occupied Workstation' : 'Vacant Workstation — Unlit Screen'}
+        badgeText={worldPanelAgent ? 'OCCUPIED DESK' : 'VACANT DESK'}
         width="md"
         testId="world-desk-panel"
       >
@@ -858,8 +923,49 @@ export function App({
               Seat of <strong>{worldPanelAgent.name}</strong> ({worldPanelAgent.role}).
             </p>
           ) : (
-            <>
-              <p>No creature is assigned to this desk, so there is no terminal to open.</p>
+            <p>
+              No creature is assigned to this desk, so there is no terminal to open. This vacant
+              workstation is ready for assignment or hiring.
+            </p>
+          )}
+
+          {worldPanel?.deskId && (
+            <div className="form-field">
+              <label htmlFor="world-desk-assign-select">Assigned Creature</label>
+              <select
+                id="world-desk-assign-select"
+                className="game-select"
+                value={worldPanelAgent?.id ?? ''}
+                onChange={(e) => void handleWorldDeskAssignChange(e.target.value)}
+                data-testid="world-desk-assign-select"
+              >
+                <option value="">Vacant (Unassigned)</option>
+                {agents
+                  .filter((a) => !a.archivedAt)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.role}){a.deskId && a.deskId !== worldPanel.deskId ? ` — currently at ${a.deskId}` : ''}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
+
+          <div className="world-desk-actions">
+            {worldPanelAgent ? (
+              <button
+                type="button"
+                className="game-btn game-btn-primary"
+                onClick={() => {
+                  const id = worldPanelAgent.id;
+                  closeWorldPanel();
+                  setTerminalAgentId(id);
+                }}
+                data-testid="world-desk-open-terminal-btn"
+              >
+                🖥️ Open Workstation Terminal
+              </button>
+            ) : (
               <button
                 type="button"
                 className="game-btn game-btn-primary"
@@ -870,8 +976,8 @@ export function App({
               >
                 ✨ Hire a Creature
               </button>
-            </>
-          )}
+            )}
+          </div>
         </div>
       </SlideOverPanel>
     </div>

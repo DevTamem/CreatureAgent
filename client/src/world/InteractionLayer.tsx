@@ -3,10 +3,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Edges, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Agent, Task } from '@creature/shared';
-import { getSpeciesMeta } from '../domain/creatures.js';
-import { deskLocalToWorld, findTarget, segmentBlocked } from './interaction.js';
+import { findTarget, segmentBlocked } from './interaction.js';
 import type { Interactable, Occluder } from './interaction.js';
-import { describeAgent } from './presentation.js';
+import { CreatureModel } from './CreatureModel.js';
+import { bindWorkstationsToBackend, type BoundWorkstation } from './workstationBinding.js';
 import { INTERACTION_RANGE, WORKSTATIONS } from './worldConfig.js';
 import type { Vec3 } from './worldConfig.js';
 
@@ -56,7 +56,13 @@ export function TargetHighlight({ target }: { target: Interactable | null }): Re
   const { center, half, rotY } = target.box;
   const pad = 0.04;
   return (
-    <mesh position={center} rotation={[0, rotY, 0]} renderOrder={5} data-testid="world-target-highlight">
+    <mesh
+      position={center}
+      rotation={[0, rotY, 0]}
+      renderOrder={5}
+      name="world-target-highlight"
+      userData={{ testId: 'world-target-highlight' }}
+    >
       <boxGeometry args={[half[0] * 2 + pad, half[1] * 2 + pad, half[2] * 2 + pad]} />
       <meshBasicMaterial color="#ffe066" transparent opacity={0.22} depthWrite={false} />
       <Edges color="#ffd43b" />
@@ -109,76 +115,80 @@ export function WorldLabel({
   );
 }
 
+const EMPTY_AGENTS: readonly Agent[] = [];
+const EMPTY_TASKS: readonly Task[] = [];
+
 /**
- * Seated creatures with floating name tags and speech bubbles for agents assigned to a desk.
- * The body is a simple stand-in until the real creature models arrive in a later phase;
- * all text comes from backend-confirmed state.
+ * Seated cartoon/low-poly creatures with floating name tags, status badges, and speech bubbles
+ * for agents assigned to workstations. All visual states derive strictly from backend-confirmed state.
  */
 export function WorldCreatures({
-  agents,
-  tasks,
+  boundWorkstations,
+  agents = EMPTY_AGENTS,
+  tasks = EMPTY_TASKS,
   occluders
 }: {
-  agents: readonly Agent[];
-  tasks: readonly Task[];
+  boundWorkstations?: readonly BoundWorkstation[];
+  agents?: readonly Agent[];
+  tasks?: readonly Task[];
   occluders: readonly Occluder[];
 }): React.JSX.Element {
-  const seated = useMemo(() => {
-    const result: { agent: Agent; seat: Vec3; head: Vec3; rotY: number }[] = [];
-    for (const ws of WORKSTATIONS) {
-      const agent = agents.find((a) => !a.archivedAt && a.deskId === ws.deskId);
-      if (!agent) continue;
-      result.push({
-        agent,
-        seat: deskLocalToWorld(ws, [0, 0, -0.9]),
-        head: deskLocalToWorld(ws, [0, 1.85, -0.9]),
-        rotY: (ws.rotationDeg * Math.PI) / 180
-      });
-    }
-    return result;
-  }, [agents]);
+  const occupied = useMemo(() => {
+    const resolved =
+      boundWorkstations ?? bindWorkstationsToBackend(WORKSTATIONS, agents, tasks);
+    return resolved.filter(
+      (
+        b
+      ): b is BoundWorkstation & {
+        agent: Agent;
+        posture: NonNullable<BoundWorkstation['posture']>;
+        speciesVisuals: NonNullable<BoundWorkstation['speciesVisuals']>;
+        presentation: NonNullable<BoundWorkstation['presentation']>;
+      } =>
+        Boolean(b.occupied && b.agent && b.posture && b.speciesVisuals && b.presentation)
+    );
+  }, [boundWorkstations, agents, tasks]);
 
   return (
     <>
-      {seated.map(({ agent, seat, head, rotY }) => {
-        const species = getSpeciesMeta(agent.speciesId);
-        const appearance =
-          species.appearances.find((a) => a.id === agent.appearanceId) ?? species.appearances[0];
-        const color = appearance?.colorHex ?? species.primaryColor;
-        const info = describeAgent(agent, tasks);
+      {occupied.map((item) => {
+        const { agent, seatPosition, headPosition, rotationRad, posture, speciesVisuals, presentation } =
+          item;
         return (
           <group key={agent.id}>
-            <group position={seat} rotation={[0, rotY, 0]} data-testid={`world-creature-${agent.id}`}>
-              <mesh position={[0, 0.8, 0]} castShadow>
-                <icosahedronGeometry args={[0.3, 1]} />
-                <meshStandardMaterial color={color} flatShading />
-              </mesh>
-              <mesh position={[0, 1.2, 0.02]} castShadow>
-                <icosahedronGeometry args={[0.22, 1]} />
-                <meshStandardMaterial color={color} flatShading />
-              </mesh>
-              <mesh position={[-0.08, 1.24, 0.2]}>
-                <sphereGeometry args={[0.035, 8, 6]} />
-                <meshBasicMaterial color="#2b2d42" />
-              </mesh>
-              <mesh position={[0.08, 1.24, 0.2]}>
-                <sphereGeometry args={[0.035, 8, 6]} />
-                <meshBasicMaterial color="#2b2d42" />
-              </mesh>
-            </group>
-            <WorldLabel position={head} occluders={occluders} testId={`world-nametag-${agent.id}`}>
-              {info.bubble && (
+            <CreatureModel
+              agentId={agent.id}
+              seatPosition={seatPosition}
+              rotationRad={rotationRad}
+              speciesVisuals={speciesVisuals}
+              posture={posture}
+            />
+            <WorldLabel
+              position={headPosition}
+              occluders={occluders}
+              testId={`world-nametag-${agent.id}`}
+            >
+              {presentation.bubble && (
                 <div
-                  className={`world-speech-bubble world-bubble-${info.bubble.tone}`}
+                  className={`world-speech-bubble world-bubble-${presentation.bubble.tone}`}
                   data-testid={`world-bubble-${agent.id}`}
+                  data-tone={presentation.bubble.tone}
                   role="status"
                 >
-                  {info.bubble.text}
+                  {presentation.bubble.text}
                 </div>
               )}
+              <div
+                className={`world-status-badge ${presentation.statusMeta.badgeClass}`}
+                data-testid={`world-status-badge-${agent.id}`}
+                data-status={presentation.status}
+              >
+                <span aria-hidden="true">{presentation.statusMeta.icon}</span>{' '}
+                <span>{presentation.statusMeta.label}</span>
+              </div>
               <div className="world-nametag">
-                <strong>{info.name}</strong>
-                <span>{info.role}</span>
+                <strong>{presentation.name}</strong>
+                <span>{presentation.role}</span>
               </div>
             </WorldLabel>
           </group>

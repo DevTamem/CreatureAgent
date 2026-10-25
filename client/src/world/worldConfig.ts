@@ -2,6 +2,7 @@
  * 3D world conventions (see docs/3d-world-conventions.md).
  * 1 unit = 1 meter, Y-up. Pure data/logic only - no three.js imports so it is unit-testable in node.
  */
+import type { Desk } from '@creature/shared';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -57,39 +58,114 @@ export const PALETTE = {
 
 export interface Workstation {
   deskId: string;
+  name?: string;
   position: Vec3;
   /** Rotation about Y in degrees. 0 => player side faces +Z, creature sits toward -Z. */
   rotationDeg: number;
   seatAnchor: Vec3;
   interactionAnchor: Vec3;
   interactionRadius: number;
+  assignedAgentId?: string | null;
 }
 
 export const DESK_DIMENSIONS = { width: 1.4, depth: 0.7, height: 0.75 } as const;
 export const INTERACTION_RADIUS = 1.8;
 
-function makeWorkstation(deskId: string, x: number, z: number, rotationDeg: number): Workstation {
+export function makeWorkstation(
+  deskId: string,
+  x: number,
+  z: number,
+  rotationDeg: number,
+  extra?: { name?: string; assignedAgentId?: string | null }
+): Workstation {
   const rad = (rotationDeg * Math.PI) / 180;
   // Local +Z (player side) rotated about Y.
   const fx = Math.sin(rad);
   const fz = Math.cos(rad);
   return {
     deskId,
+    name: extra?.name,
     position: [x, 0, z],
     rotationDeg,
     seatAnchor: [x - fx * 0.9, 0, z - fz * 0.9],
     interactionAnchor: [x + fx * 1.2, 0, z + fz * 1.2],
-    interactionRadius: INTERACTION_RADIUS
+    interactionRadius: INTERACTION_RADIUS,
+    assignedAgentId: extra?.assignedAgentId ?? null
   };
 }
 
 /** Ids and positions match backend desk seeding (server/src/routes/deskRoutes.ts). */
 export const WORKSTATIONS: readonly Workstation[] = [
-  makeWorkstation('desk-1', -4, -3, 0),
-  makeWorkstation('desk-2', 0, -3, 0),
-  makeWorkstation('desk-3', 4, -3, 0),
-  makeWorkstation('desk-4', -4, 2, 180)
+  makeWorkstation('desk-1', -4, -3, 0, { name: 'Desk 1 — Sunlight Window' }),
+  makeWorkstation('desk-2', 0, -3, 0, { name: 'Desk 2 — North Corner' }),
+  makeWorkstation('desk-3', 4, -3, 0, { name: 'Desk 3 — Plant Nook' }),
+  makeWorkstation('desk-4', -4, 2, 180, { name: 'Desk 4 — Center Pod A' })
 ];
+
+/** Clamps a desk coordinate so a persisted/custom backend desk stays safely inside the room walls. */
+export function clampDeskCoordToRoom(x: number, z: number): { x: number; z: number } {
+  const maxAbsX = ROOM.width / 2 - DESK_DIMENSIONS.width / 2 - 0.35;
+  const maxAbsZ = ROOM.depth / 2 - DESK_DIMENSIONS.depth / 2 - 1.1;
+  const safeX = Number.isFinite(x) ? Math.max(-maxAbsX, Math.min(maxAbsX, x)) : 0;
+  const safeZ = Number.isFinite(z) ? Math.max(-maxAbsZ, Math.min(maxAbsZ, z)) : 0;
+  return { x: safeX, z: safeZ };
+}
+
+/**
+ * Restores workstation layout from backend `Desk[]` configuration while maintaining
+ * the designated office workstations if backend desks have not loaded yet.
+ */
+export function resolveWorkstations(desks?: readonly Desk[]): Workstation[] {
+  if (!desks || desks.length === 0) {
+    return [...WORKSTATIONS];
+  }
+
+  const byId = new Map<string, Desk>();
+  for (const d of desks) {
+    if (d && typeof d.id === 'string' && d.id.trim().length > 0) {
+      byId.set(d.id, d);
+    }
+  }
+
+  const resolved: Workstation[] = [];
+  const seenIds = new Set<string>();
+
+  for (const base of WORKSTATIONS) {
+    const persisted = byId.get(base.deskId);
+    seenIds.add(base.deskId);
+    if (!persisted) {
+      resolved.push(base);
+      continue;
+    }
+    const rawX = persisted.position?.x ?? base.position[0];
+    const rawZ = persisted.position?.z ?? base.position[2];
+    const { x, z } = clampDeskCoordToRoom(rawX, rawZ);
+    const rot = Number.isFinite(persisted.rotation) ? persisted.rotation : base.rotationDeg;
+    resolved.push(
+      makeWorkstation(persisted.id, x, z, rot, {
+        name: persisted.name,
+        assignedAgentId: persisted.assignedAgentId ?? null
+      })
+    );
+  }
+
+  for (const d of desks) {
+    if (!d || seenIds.has(d.id)) continue;
+    seenIds.add(d.id);
+    const rawX = d.position?.x ?? 0;
+    const rawZ = d.position?.z ?? 0;
+    const { x, z } = clampDeskCoordToRoom(rawX, rawZ);
+    const rot = Number.isFinite(d.rotation) ? d.rotation : 0;
+    resolved.push(
+      makeWorkstation(d.id, x, z, rot, {
+        name: d.name,
+        assignedAgentId: d.assignedAgentId ?? null
+      })
+    );
+  }
+
+  return resolved;
+}
 
 export interface PlanterDef {
   id: string;
@@ -208,8 +284,13 @@ export function applyMouseLook(
 }
 
 /** Checks 2D point against solid footprints (desks/planters) for static validation tests. */
-export function pointInsideFurniture(x: number, z: number, margin = 0): boolean {
-  for (const w of WORKSTATIONS) {
+export function pointInsideFurniture(
+  x: number,
+  z: number,
+  margin = 0,
+  workstations: readonly Workstation[] = WORKSTATIONS
+): boolean {
+  for (const w of workstations) {
     const rad = (w.rotationDeg * Math.PI) / 180;
     const dx = x - w.position[0];
     const dz = z - w.position[2];

@@ -862,3 +862,11 @@ dialog.game-modal::backdrop {
 .world-bubble-completed { background: #d3f9d8; }
 .world-bubble-error { background: #ffe3e3; }
 .world-desk-info { display: flex; flex-direction: column; gap: 12px; padding: 8px; }
+
+
+/* P12 world-backend binding & visual states */
+.world-bubble-idle { background: #f8f9fa; opacity: 0.92; font-weight: 600; }
+.world-status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 2px solid #2b2d42; font-size: 0.68rem; font-weight: 800; background: #fff4e0; white-space: nowrap; }
+.world-desk-vacant { opacity: 0.85; background: #e9ecef; }
+.world-desk-occupied { background: #fff4e0; }
+.world-desk-actions { display: flex; gap: 8px; flex-wrap: wrap; }

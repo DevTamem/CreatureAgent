@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, CylinderCollider, RigidBody, interactionGroups } from '@react-three/rapier';
 import { Html } from '@react-three/drei';
+import type * as THREE from 'three';
 import {
   DESK_DIMENSIONS,
   DOOR,
@@ -13,6 +15,12 @@ import {
   WORKSTATIONS
 } from './worldConfig.js';
 import type { PlanterDef, Workstation } from './worldConfig.js';
+import {
+  bindWorkstationsToBackend,
+  getScreenVisualSpec,
+  type BoundWorkstation,
+  type ScreenVisualSpec
+} from './workstationBinding.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -195,9 +203,132 @@ export function Plant({ def }: { def: PlanterDef }): React.JSX.Element {
   );
 }
 
-export function WorkstationModel({ ws }: { ws: Workstation }): React.JSX.Element {
+const CODE_LINE_WIDTHS = [0.46, 0.34, 0.5, 0.28] as const;
+const CODE_LINE_BASE_Y = [0.1, 0.03, -0.04, -0.11] as const;
+
+function MonitorScreenSurface({
+  screen,
+  zOffset,
+  flipY = false
+}: {
+  screen: ScreenVisualSpec;
+  zOffset: number;
+  flipY?: boolean;
+}): React.JSX.Element {
+  const shimmerGroupRef = useRef<THREE.Group>(null);
+  const promptCursorRef = useRef<THREE.Mesh>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (screen.hasScrollingText && shimmerGroupRef.current) {
+      const children = shimmerGroupRef.current.children;
+      for (let i = 0; i < children.length; i++) {
+        const line = children[i];
+        if (!line) continue;
+        const base = CODE_LINE_BASE_Y[i] ?? 0;
+        const scrolled = ((base + t * 0.14 + 0.16) % 0.32) - 0.16;
+        line.position.y = scrolled;
+        line.scale.x = 0.75 + 0.25 * Math.sin(t * 5 + i * 1.4);
+      }
+    }
+    if (screen.hasWaitingPrompt && promptCursorRef.current) {
+      promptCursorRef.current.visible = Math.sin(t * 6) >= 0;
+    }
+  });
+
+  const overlayZ = zOffset > 0 ? 0.003 : -0.003;
+
+  return (
+    <group position={[0, 0, zOffset]} rotation={[0, flipY ? Math.PI : 0, 0]}>
+      <mesh>
+        <planeGeometry args={[0.62, 0.37]} />
+        <meshStandardMaterial
+          color={screen.baseColor}
+          emissive={screen.emissiveColor}
+          emissiveIntensity={screen.emissiveIntensity}
+        />
+      </mesh>
+
+      {/* Idle Cartoon Wallpaper: pastel sun & rolling hill */}
+      {screen.hasWallpaper && (
+        <group position={[0, 0, overlayZ]}>
+          <mesh position={[-0.16, 0.08, 0]}>
+            <circleGeometry args={[0.055, 12]} />
+            <meshBasicMaterial color="#ffd166" />
+          </mesh>
+          <mesh position={[0, -0.11, 0]}>
+            <planeGeometry args={[0.58, 0.11]} />
+            <meshBasicMaterial color="#52b788" />
+          </mesh>
+        </group>
+      )}
+
+      {/* Working Scrolling Text Shimmer */}
+      {screen.hasScrollingText && (
+        <group ref={shimmerGroupRef} position={[0, 0, overlayZ]}>
+          {CODE_LINE_WIDTHS.map((width, idx) => (
+            <mesh key={idx} position={[-0.26 + width / 2, CODE_LINE_BASE_Y[idx] ?? 0, 0]}>
+              <planeGeometry args={[width, 0.028]} />
+              <meshBasicMaterial color={idx % 2 === 0 ? '#4ade80' : '#7dd3fc'} />
+            </mesh>
+          ))}
+        </group>
+      )}
+
+      {/* Waiting Prompt Indicator */}
+      {screen.hasWaitingPrompt && (
+        <group position={[0, 0, overlayZ]}>
+          <mesh position={[-0.06, 0.03, 0]}>
+            <planeGeometry args={[0.34, 0.04]} />
+            <meshBasicMaterial color="#fde68a" />
+          </mesh>
+          <mesh ref={promptCursorRef} position={[0.16, 0.03, 0]}>
+            <planeGeometry args={[0.04, 0.06]} />
+            <meshBasicMaterial color="#ffffff" />
+          </mesh>
+        </group>
+      )}
+
+      {/* Completed Celebration Banner */}
+      {screen.hasCompletionBanner && (
+        <group position={[0, 0, overlayZ]}>
+          <mesh position={[0, 0, 0]}>
+            <planeGeometry args={[0.44, 0.09]} />
+            <meshBasicMaterial color="#a7f3d0" />
+          </mesh>
+        </group>
+      )}
+
+      {/* Error Warning Stripe */}
+      {screen.hasErrorAlert && (
+        <group position={[0, 0, overlayZ]}>
+          <mesh position={[0, 0.04, 0]}>
+            <planeGeometry args={[0.46, 0.06]} />
+            <meshBasicMaterial color="#fecaca" />
+          </mesh>
+          <mesh position={[0, -0.05, 0]}>
+            <planeGeometry args={[0.3, 0.04]} />
+            <meshBasicMaterial color="#fca5a5" />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
+export function WorkstationModel({
+  ws,
+  bound
+}: {
+  ws: Workstation;
+  bound?: BoundWorkstation;
+}): React.JSX.Element {
   const { width: w, depth: d, height: h } = DESK_DIMENSIONS;
   const rot = (ws.rotationDeg * Math.PI) / 180;
+  const occupied = bound?.occupied ?? false;
+  const screen = bound?.screen ?? getScreenVisualSpec('vacant');
+  const agentName = bound?.agent?.name ?? null;
+
   return (
     <RigidBody
       type="fixed"
@@ -215,15 +346,46 @@ export function WorkstationModel({ ws }: { ws: Workstation }): React.JSX.Element
       <Box size={[w, 0.06, d]} position={[0, h - 0.03, 0]} color={PALETTE.deskTop} />
       <Box size={[0.06, h - 0.06, d - 0.06]} position={[-w / 2 + 0.05, (h - 0.06) / 2, 0]} color={PALETTE.desk} />
       <Box size={[0.06, h - 0.06, d - 0.06]} position={[w / 2 - 0.05, (h - 0.06) / 2, 0]} color={PALETTE.desk} />
-      {/* Monitor faces the player side (+Z) so terminals are visible to the player */}
+
+      {/* Monitor stand + bezel */}
       <Box size={[0.08, 0.2, 0.08]} position={[0, h + 0.1, -0.05]} color={PALETTE.monitor} />
       <Box size={[0.7, 0.45, 0.05]} position={[0, h + 0.4, -0.05]} color={PALETTE.monitor} />
-      <mesh position={[0, h + 0.4, -0.022]}>
-        <planeGeometry args={[0.62, 0.37]} />
-        <meshStandardMaterial color={PALETTE.screen} emissive={PALETTE.screen} emissiveIntensity={0.6} />
-      </mesh>
+
+      {/* Monitor screens: player side (+Z) and creature side (-Z) */}
+      <group
+        position={[0, h + 0.4, -0.05]}
+        name={`world-monitor-${ws.deskId}`}
+        userData={{
+          testId: `world-monitor-${ws.deskId}`,
+          screenState: screen.state,
+          lit: screen.lit
+        }}
+      >
+        <MonitorScreenSurface screen={screen} zOffset={0.028} />
+        <MonitorScreenSurface screen={screen} zOffset={-0.028} flipY />
+        {/* Power LED indicator on lower-right bezel */}
+        <mesh position={[0.28, -0.19, 0.028]}>
+          <sphereGeometry args={[0.014, 6, 5]} />
+          <meshStandardMaterial
+            color={screen.ledColor}
+            emissive={screen.lit ? screen.ledColor : '#000000'}
+            emissiveIntensity={screen.lit ? 0.9 : 0}
+          />
+        </mesh>
+      </group>
+
+      {/* Keyboard & desktop PC tower */}
       <Box size={[0.45, 0.025, 0.15]} position={[0, h + 0.015, 0.18]} color="#e9ecef" />
       <Box size={[0.2, 0.4, 0.4]} position={[-w / 2 + 0.25, h + 0.2, -0.05]} color="#adb5bd" />
+
+      {/* Occupied workstation desk accessory (warm coffee mug when occupied; clean desk when vacant) */}
+      {occupied && (
+        <mesh position={[w / 2 - 0.26, h + 0.055, 0.14]} castShadow>
+          <cylinderGeometry args={[0.045, 0.04, 0.11, 8]} />
+          <meshStandardMaterial color="#ffd166" flatShading />
+        </mesh>
+      )}
+
       {/* Chair at the creature seat (behind the desk, facing +Z) */}
       <group position={[0, 0, -0.9]}>
         <Box size={[0.5, 0.08, 0.5]} position={[0, 0.45, 0]} color={PALETTE.chair} />
@@ -232,9 +394,16 @@ export function WorkstationModel({ ws }: { ws: Workstation }): React.JSX.Element
         <Box size={[0.5, 0.05, 0.05]} position={[0, 0.03, 0]} color={PALETTE.monitor} />
         <Box size={[0.05, 0.05, 0.5]} position={[0, 0.03, 0]} color={PALETTE.monitor} />
       </group>
+
       <Html position={[0, h + 0.95, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
-        <div className="world-desk-label" data-testid={`world-label-${ws.deskId}`}>
-          {ws.deskId}
+        <div
+          className={`world-desk-label ${occupied ? 'world-desk-occupied' : 'world-desk-vacant'}`}
+          data-testid={`world-label-${ws.deskId}`}
+          data-occupied={occupied ? '1' : '0'}
+          data-screen-state={screen.state}
+        >
+          <span>{ws.deskId}</span>
+          <small>{agentName ? ` · ${agentName}` : ' · Vacant'}</small>
         </div>
       </Html>
     </RigidBody>
@@ -268,8 +437,16 @@ export function TaskBoardModel(): React.JSX.Element {
   );
 }
 
-export function Room(): React.JSX.Element {
+export function Room({
+  boundWorkstations
+}: {
+  boundWorkstations?: readonly BoundWorkstation[];
+} = {}): React.JSX.Element {
   const { width: W, depth: D, wallHeight: H, wallThickness: T } = ROOM;
+  const effectiveBounds = useMemo(
+    () => boundWorkstations ?? bindWorkstationsToBackend(WORKSTATIONS),
+    [boundWorkstations]
+  );
   const winOpenings: Opening[] = WINDOWS.centersX.map((cx) => ({
     cx,
     w: WINDOWS.width,
@@ -329,8 +506,8 @@ export function Room(): React.JSX.Element {
       <Sky />
       <TaskBoardModel />
 
-      {WORKSTATIONS.map((ws) => (
-        <WorkstationModel key={ws.deskId} ws={ws} />
+      {effectiveBounds.map((bound) => (
+        <WorkstationModel key={bound.ws.deskId} ws={bound.ws} bound={bound} />
       ))}
       {PLANTERS.map((p) => (
         <Plant key={p.id} def={p} />
@@ -354,4 +531,3 @@ export function Room(): React.JSX.Element {
     </>
   );
 }
-
