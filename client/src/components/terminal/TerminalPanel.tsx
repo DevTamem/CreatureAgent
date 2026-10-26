@@ -2,14 +2,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import type { Agent } from '@creature/shared';
-import type { SocketConnectionManager } from '../../realtime/socketManager.js';
+import type {
+  ConnectionStateSnapshot,
+  SocketConnectionManager
+} from '../../realtime/socketManager.js';
 import type { StartAgentRequestDto } from '../../api/apiClient.js';
+import { sanitizeErrorMessage } from '../../domain/creatures.js';
 
 export interface TerminalPanelProps {
   agent: Agent;
   socketManager: SocketConnectionManager;
   onStartProcess?: (agentId: string, options?: StartAgentRequestDto) => Promise<void>;
   onStopProcess?: (agentId: string) => Promise<void>;
+  onClose?: () => void;
   variant?: 'inline' | 'overlay';
 }
 
@@ -18,6 +23,13 @@ export interface ExitInfo {
   signal?: string;
   timestamp: string;
 }
+
+export type TerminalProcessBadgeState =
+  | 'reconnecting'
+  | 'running'
+  | 'exited'
+  | 'crashed'
+  | 'stopped';
 
 /**
  * Strips ANSI escape sequences for the accessible transcript mirror so screen readers
@@ -28,11 +40,40 @@ export function stripAnsiCodes(input: string): string {
   return input.replace(/\x1B\[[0-?]*[ -/]*[@-~]/g, '');
 }
 
+/**
+ * Formats process run duration between two ISO timestamps for P13.4 exit/crash badges.
+ */
+export function formatProcessDuration(
+  startedAt: string | null | undefined,
+  endedAt: string | null | undefined
+): string {
+  if (!startedAt || !endedAt) return '< 1s';
+  const startMs = Date.parse(startedAt);
+  const endMs = Date.parse(endedAt);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) {
+    return '< 1s';
+  }
+  const totalSeconds = (endMs - startMs) / 1000;
+  if (totalSeconds === 0) {
+    return '0s';
+  }
+  if (totalSeconds < 1) {
+    return `${totalSeconds.toFixed(1)}s`;
+  }
+  if (totalSeconds < 60) {
+    return `${Math.round(totalSeconds)}s`;
+  }
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = Math.round(totalSeconds % 60);
+  return `${mins}m ${secs}s`;
+}
+
 export function TerminalPanel({
   agent,
   socketManager,
   onStartProcess,
   onStopProcess,
+  onClose,
   variant = 'inline'
 }: TerminalPanelProps): React.ReactElement {
   const xtermHostRef = useRef<HTMLDivElement | null>(null);
@@ -42,25 +83,91 @@ export function TerminalPanel({
   const [sessionId, setSessionId] = useState<string | null>(agent.currentSessionId ?? null);
   const sessionIdRef = useRef<string | null>(agent.currentSessionId ?? null);
   const lastSeqRef = useRef<number>(-1);
+  const attachedAtRef = useRef<string | null>(agent.startedAt ?? null);
 
   const [viewerState, setViewerState] = useState<'attaching' | 'attached' | 'detached' | 'exited'>(
     'attaching'
+  );
+  const viewerStateRef = useRef<'attaching' | 'attached' | 'detached' | 'exited'>('attaching');
+  const [connectionState, setConnectionState] = useState<ConnectionStateSnapshot>(() =>
+    socketManager.getState()
   );
   const [dimensions, setDimensions] = useState<{ cols: number; rows: number }>({
     cols: 80,
     rows: 24
   });
+  const dimensionsRef = useRef<{ cols: number; rows: number }>({ cols: 80, rows: 24 });
   const [transcript, setTranscript] = useState<string>('');
   const [exitInfo, setExitInfo] = useState<ExitInfo | null>(null);
   const [commandInput, setCommandInput] = useState<string>('');
   const [attachError, setAttachError] = useState<string | null>(null);
   const [isBusyAction, setIsBusyAction] = useState<boolean>(false);
 
+  const updateViewerState = useCallback(
+    (next: 'attaching' | 'attached' | 'detached' | 'exited') => {
+      viewerStateRef.current = next;
+      setViewerState(next);
+    },
+    []
+  );
+
   // Sync ref with state
   const updateSessionId = useCallback((nextId: string | null) => {
     sessionIdRef.current = nextId;
     setSessionId(nextId);
   }, []);
+
+  const updateDimensions = useCallback((cols: number, rows: number) => {
+    dimensionsRef.current = { cols, rows };
+    setDimensions({ cols, rows });
+  }, []);
+
+  const syncHostDimensions = useCallback(() => {
+    const hostEl = xtermHostRef.current;
+    let nextCols = dimensionsRef.current.cols;
+    let nextRows = dimensionsRef.current.rows;
+
+    if (fitAddonRef.current && termRef.current) {
+      try {
+        fitAddonRef.current.fit();
+        nextCols = termRef.current.cols;
+        nextRows = termRef.current.rows;
+      } catch {
+        // fallback to host measurement
+      }
+    } else if (hostEl && hostEl.clientWidth > 0 && hostEl.clientHeight > 0) {
+      nextCols = Math.max(20, Math.min(500, Math.floor(hostEl.clientWidth / 8)));
+      nextRows = Math.max(5, Math.min(200, Math.floor(hostEl.clientHeight / 18)));
+    }
+
+    updateDimensions(nextCols, nextRows);
+    if (sessionIdRef.current && viewerStateRef.current === 'attached') {
+      socketManager.resizeTerminal(sessionIdRef.current, nextCols, nextRows);
+    }
+  }, [socketManager, updateDimensions]);
+
+  // Subscribe to realtime socket connection status and reconcile on recovery (P13.4)
+  const prevConnStatusRef = useRef(socketManager.getState().status);
+  useEffect(() => {
+    return socketManager.onConnectionState((state) => {
+      const prev = prevConnStatusRef.current;
+      prevConnStatusRef.current = state.status;
+      setConnectionState(state);
+
+      if (
+        state.status === 'connected' &&
+        (prev === 'reconnecting' || prev === 'backend_down' || prev === 'disconnected') &&
+        viewerStateRef.current !== 'detached'
+      ) {
+        updateViewerState('attaching');
+        socketManager.attachTerminal(
+          agent.id,
+          dimensionsRef.current.cols,
+          dimensionsRef.current.rows
+        );
+      }
+    });
+  }, [agent.id, socketManager, updateViewerState]);
 
   // Initialize xterm.js instance once
   useEffect(() => {
@@ -101,38 +208,20 @@ export function TerminalPanel({
         term.open(hostEl);
         try {
           fitAddon.fit();
-          setDimensions({ cols: term.cols, rows: term.rows });
+          updateDimensions(term.cols, term.rows);
         } catch {
           // Layout may not be measured yet
         }
 
         term.onData((data) => {
           const activeSession = sessionIdRef.current;
-          if (activeSession) {
+          if (activeSession && viewerStateRef.current === 'attached') {
             socketManager.sendTerminalInput(activeSession, data);
           }
         });
 
         termRef.current = term;
         fitAddonRef.current = fitAddon;
-
-        if (typeof ResizeObserver !== 'undefined') {
-          resizeObserver = new ResizeObserver(() => {
-            if (!fitAddonRef.current || !termRef.current) return;
-            try {
-              fitAddonRef.current.fit();
-              const nextCols = termRef.current.cols;
-              const nextRows = termRef.current.rows;
-              setDimensions({ cols: nextCols, rows: nextRows });
-              if (sessionIdRef.current) {
-                socketManager.resizeTerminal(sessionIdRef.current, nextCols, nextRows);
-              }
-            } catch {
-              // ignore transient layout errors
-            }
-          });
-          resizeObserver.observe(hostEl);
-        }
       } catch {
         // Fallback smoothly to transcript view if canvas/WebGL is unavailable
         termRef.current = null;
@@ -140,7 +229,20 @@ export function TerminalPanel({
       }
     }
 
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        syncHostDimensions();
+      });
+      resizeObserver.observe(hostEl);
+    }
+
+    const onWindowResize = () => {
+      syncHostDimensions();
+    };
+    window.addEventListener('resize', onWindowResize);
+
     return () => {
+      window.removeEventListener('resize', onWindowResize);
       resizeObserver?.disconnect();
       try {
         term?.dispose();
@@ -150,23 +252,31 @@ export function TerminalPanel({
       termRef.current = null;
       fitAddonRef.current = null;
     };
-  }, [socketManager]);
+  }, [socketManager, syncHostDimensions, updateDimensions]);
+
+  const isProcessRunning =
+    agent.processStatus === 'running' || agent.processStatus === 'starting';
+  const isProcessRunningRef = useRef(isProcessRunning);
+  isProcessRunningRef.current = isProcessRunning;
 
   // Subscribe to Socket.IO terminal events and attach to session for current agent
   useEffect(() => {
     lastSeqRef.current = -1;
     setAttachError(null);
     setExitInfo(null);
-    setViewerState('attaching');
+    updateViewerState('attaching');
 
     const unsubAttached = socketManager.onTerminalAttached((payload) => {
       if (payload.agentId !== agent.id) return;
 
       updateSessionId(payload.sessionId);
+      if (!attachedAtRef.current) {
+        attachedAtRef.current = payload.timestamp;
+      }
       lastSeqRef.current = payload.seq;
-      setDimensions({ cols: payload.cols, rows: payload.rows });
+      updateDimensions(payload.cols, payload.rows);
       setAttachError(null);
-      setViewerState(payload.status === 'exited' ? 'exited' : 'attached');
+      updateViewerState(payload.status === 'exited' ? 'exited' : 'attached');
 
       // Reset terminal & replace with authoritative history (prevents duplicate output on reopen!)
       const joinedHistory = payload.history.join('');
@@ -208,7 +318,7 @@ export function TerminalPanel({
 
     const unsubExit = socketManager.onTerminalExit((payload) => {
       if (payload.agentId !== agent.id) return;
-      setViewerState('exited');
+      updateViewerState('exited');
       setExitInfo({
         exitCode: payload.exitCode,
         signal: payload.signal,
@@ -233,26 +343,38 @@ export function TerminalPanel({
         payload.context === 'terminal:input' ||
         payload.context === `agent:${agent.id}`
       ) {
-        setAttachError(payload.message);
         if (payload.context === 'terminal:attach') {
-          setViewerState('detached');
+          updateSessionId(null);
+          updateViewerState('detached');
+          // When opening a stopped workstation, PROCESS_NOT_FOUND simply means no active/cached
+          // session exists on the server; show the clean stopped banner instead of an error alert.
+          if (payload.code === 'PROCESS_NOT_FOUND' && !isProcessRunningRef.current) {
+            setAttachError(null);
+            return;
+          }
         }
+        setAttachError(sanitizeErrorMessage(payload.message));
       }
     });
 
     // Re-attach automatically if socket reconnects while viewer is not explicitly detached
     const unsubReconnect = socketManager.onReconnect(() => {
-      setViewerState((current) => {
-        if (current !== 'detached') {
-          socketManager.attachTerminal(agent.id, dimensions.cols, dimensions.rows);
-          return 'attaching';
-        }
-        return current;
-      });
+      if (viewerStateRef.current !== 'detached') {
+        updateViewerState('attaching');
+        socketManager.attachTerminal(
+          agent.id,
+          dimensionsRef.current.cols,
+          dimensionsRef.current.rows
+        );
+      }
     });
 
-    // Perform initial attach request
-    socketManager.attachTerminal(agent.id, dimensions.cols, dimensions.rows);
+    // Perform initial attach request (never spawns a process on the backend)
+    socketManager.attachTerminal(
+      agent.id,
+      dimensionsRef.current.cols,
+      dimensionsRef.current.rows
+    );
 
     return () => {
       unsubAttached();
@@ -264,12 +386,69 @@ export function TerminalPanel({
         socketManager.detachTerminal(sessionIdRef.current, agent.id);
       }
     };
-    // Only re-run when agent.id or agent.currentSessionId changes
-  }, [agent.id, agent.currentSessionId, socketManager, updateSessionId]);
+  }, [agent.id, socketManager, updateDimensions, updateSessionId, updateViewerState]);
+
+  // Reconcile when a new session starts or when backend snapshot marks a previously running agent stopped/crashed
+  const prevProcessStatusRef = useRef(agent.processStatus);
+  useEffect(() => {
+    const prevStatus = prevProcessStatusRef.current;
+    prevProcessStatusRef.current = agent.processStatus;
+
+    if (agent.startedAt) {
+      attachedAtRef.current = agent.startedAt;
+    }
+
+    const becameRunning =
+      (agent.processStatus === 'running' || agent.processStatus === 'starting') &&
+      prevStatus !== 'running' &&
+      prevStatus !== 'starting';
+    const hasNewSessionId =
+      Boolean(agent.currentSessionId) && agent.currentSessionId !== sessionIdRef.current;
+
+    if (becameRunning || hasNewSessionId) {
+      setExitInfo(null);
+      setAttachError(null);
+      updateViewerState('attaching');
+      socketManager.attachTerminal(
+        agent.id,
+        dimensionsRef.current.cols,
+        dimensionsRef.current.rows
+      );
+      return;
+    }
+
+    // If backend snapshot reconciled a previously running agent to stopped/crashed (e.g. after server restart)
+    if (
+      (prevStatus === 'running' || prevStatus === 'starting') &&
+      (agent.processStatus === 'stopped' || agent.processStatus === 'crashed') &&
+      viewerStateRef.current !== 'exited'
+    ) {
+      if (
+        agent.exitCode !== null ||
+        agent.processStatus === 'crashed' ||
+        agent.status === 'error'
+      ) {
+        updateViewerState('exited');
+      } else {
+        updateSessionId(null);
+        updateViewerState('detached');
+      }
+    }
+  }, [
+    agent.id,
+    agent.processStatus,
+    agent.currentSessionId,
+    agent.exitCode,
+    agent.status,
+    agent.startedAt,
+    socketManager,
+    updateSessionId,
+    updateViewerState
+  ]);
 
   const handleManualAttach = () => {
     setAttachError(null);
-    setViewerState('attaching');
+    updateViewerState('attaching');
     socketManager.attachTerminal(agent.id, dimensions.cols, dimensions.rows);
   };
 
@@ -277,7 +456,7 @@ export function TerminalPanel({
     if (sessionIdRef.current) {
       socketManager.detachTerminal(sessionIdRef.current, agent.id);
     }
-    setViewerState('detached');
+    updateViewerState('detached');
   };
 
   const handleFitResize = () => {
@@ -291,8 +470,15 @@ export function TerminalPanel({
       } catch {
         // fallback to current dimensions
       }
+    } else if (
+      xtermHostRef.current &&
+      xtermHostRef.current.clientWidth > 0 &&
+      xtermHostRef.current.clientHeight > 0
+    ) {
+      nextCols = Math.max(20, Math.min(500, Math.floor(xtermHostRef.current.clientWidth / 8)));
+      nextRows = Math.max(5, Math.min(200, Math.floor(xtermHostRef.current.clientHeight / 18)));
     }
-    setDimensions({ cols: nextCols, rows: nextRows });
+    updateDimensions(nextCols, nextRows);
     if (sessionIdRef.current) {
       socketManager.resizeTerminal(sessionIdRef.current, nextCols, nextRows);
     }
@@ -314,11 +500,13 @@ export function TerminalPanel({
     if (!onStartProcess || isBusyAction) return;
     setIsBusyAction(true);
     setAttachError(null);
+    setExitInfo(null);
     try {
       await onStartProcess(
         agent.id,
         agent.profileId === 'mock' ? { mockScenario: 'input_echo' } : {}
       );
+      updateViewerState('attaching');
       socketManager.attachTerminal(agent.id, dimensions.cols, dimensions.rows);
     } finally {
       setIsBusyAction(false);
@@ -335,13 +523,103 @@ export function TerminalPanel({
     }
   };
 
-  // Prevent global hotkeys (WASD, E, Space) from firing while typing inside the terminal
+  // Prevent global hotkeys (WASD, E, Space, F3) from firing while typing inside the terminal,
+  // while allowing Escape to dismiss the workstation overlay smoothly back to gameplay (P13.2 / P13.3).
   const stopGlobalHotkeys = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      if (onClose) {
+        e.stopPropagation();
+        onClose();
+      }
+      return;
+    }
     e.stopPropagation();
   };
 
-  const isProcessRunning =
-    agent.processStatus === 'running' || agent.processStatus === 'starting';
+  // Forward raw keystrokes from the terminal host in headless/fallback mode while isolating hotkeys (P13.2)
+  const handleHostKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      if (onClose) {
+        e.stopPropagation();
+        onClose();
+      }
+      return;
+    }
+    e.stopPropagation();
+
+    if (termRef.current !== null) {
+      // Native xterm.js onData handles raw keystrokes when canvas terminal is active
+      return;
+    }
+    const activeSession = sessionIdRef.current;
+    if (!activeSession || viewerStateRef.current !== 'attached') return;
+
+    if (e.ctrlKey && (e.key === 'c' || e.key === 'C')) {
+      e.preventDefault();
+      socketManager.sendTerminalInput(activeSession, '\x03');
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      socketManager.sendTerminalInput(activeSession, '\n');
+      return;
+    }
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      socketManager.sendTerminalInput(activeSession, '\x7f');
+      return;
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      socketManager.sendTerminalInput(activeSession, '\t');
+      return;
+    }
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      socketManager.sendTerminalInput(activeSession, e.key);
+    }
+  };
+
+  // Derive truthful exit / crash info from live socket event OR authoritative backend agent state (P13.4)
+  const effectiveExitInfo: ExitInfo | null =
+    exitInfo ??
+    (!isProcessRunning &&
+    (agent.exitCode !== null ||
+      agent.processStatus === 'crashed' ||
+      agent.status === 'error')
+      ? {
+          exitCode: agent.exitCode ?? (agent.processStatus === 'crashed' || agent.status === 'error' ? 1 : 0),
+          signal: agent.terminationSignal ?? undefined,
+          timestamp: agent.stoppedAt ?? agent.updatedAt
+        }
+      : null);
+
+  const exitDuration = effectiveExitInfo
+    ? formatProcessDuration(
+        agent.startedAt ?? attachedAtRef.current,
+        effectiveExitInfo.timestamp
+      )
+    : null;
+
+  const isCrashed =
+    !isProcessRunning &&
+    (agent.processStatus === 'crashed' ||
+      agent.status === 'error' ||
+      (effectiveExitInfo !== null && effectiveExitInfo.exitCode !== 0));
+
+  const isSocketReconnecting =
+    connectionState.status === 'reconnecting' || connectionState.status === 'backend_down';
+
+  const processBadgeState: TerminalProcessBadgeState = isSocketReconnecting
+    ? 'reconnecting'
+    : isProcessRunning && exitInfo === null
+      ? 'running'
+      : isCrashed
+        ? 'crashed'
+        : effectiveExitInfo !== null
+          ? 'exited'
+          : 'stopped';
+
+  const sanitizedAgentError = agent.lastError ? sanitizeErrorMessage(agent.lastError) : null;
 
   return (
     <section
@@ -353,6 +631,19 @@ export function TerminalPanel({
     >
       <header className="terminal-panel-toolbar">
         <div className="terminal-toolbar-left">
+          <span
+            className={`game-pill terminal-process-badge-${processBadgeState}`}
+            data-testid="terminal-process-status"
+            data-process-status={processBadgeState}
+          >
+            {processBadgeState === 'reconnecting' && '🟡 Reconnecting'}
+            {processBadgeState === 'running' && '⚙️ Process Running'}
+            {processBadgeState === 'exited' &&
+              `🏁 Process Exited (Code ${effectiveExitInfo?.exitCode ?? 0} • ${exitDuration})`}
+            {processBadgeState === 'crashed' &&
+              `💥 Process Crashed (Code ${effectiveExitInfo?.exitCode ?? 1} • ${exitDuration})`}
+            {processBadgeState === 'stopped' && `⏹ Process Stopped (${agent.status})`}
+          </span>
           <span
             className={`game-pill terminal-badge-${viewerState}`}
             data-testid="terminal-viewer-state"
@@ -433,23 +724,73 @@ export function TerminalPanel({
         </div>
       </header>
 
+      {isSocketReconnecting && (
+        <div
+          className="terminal-banner terminal-banner-warning"
+          role="status"
+          data-testid="terminal-reconnect-banner"
+        >
+          <strong>
+            🔄 {connectionState.status === 'backend_down' ? 'Backend Connection Lost' : 'Reconnecting to Backend...'}
+          </strong>
+          <span>
+            Live terminal stream will automatically re-attach and reconcile with authoritative backend state upon recovery.
+          </span>
+        </div>
+      )}
+
+      {!isProcessRunning && !effectiveExitInfo && !isCrashed && (
+        <div
+          className="terminal-banner terminal-banner-stopped"
+          data-testid="terminal-stopped-banner"
+        >
+          <div>
+            <strong>
+              Workstation Agent Stopped — Status: {agent.status.toUpperCase()}
+            </strong>
+            <span>
+              {agent.name} ({agent.profileId} in <code>{agent.workspace}</code>) has no active background process. Inspecting a computer never auto-starts a process.
+            </span>
+          </div>
+          {onStartProcess && (
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-success"
+              onClick={() => void handleStartClick()}
+              disabled={isBusyAction}
+              data-testid="terminal-stopped-start-btn"
+            >
+              ▶ Start Process
+            </button>
+          )}
+        </div>
+      )}
+
       {attachError && (
         <div className="terminal-banner terminal-banner-warning" data-testid="terminal-error-banner">
           <span>ℹ️ {attachError}</span>
         </div>
       )}
 
-      {exitInfo && (
+      {effectiveExitInfo && (
         <div
           className={`terminal-banner ${
-            exitInfo.exitCode === 0 ? 'terminal-banner-success' : 'terminal-banner-danger'
+            !isCrashed && effectiveExitInfo.exitCode === 0
+              ? 'terminal-banner-success'
+              : 'terminal-banner-danger'
           }`}
           data-testid="terminal-exit-banner"
         >
-          <strong>
-            Process Exited (Code {exitInfo.exitCode}
-            {exitInfo.signal ? `, Signal: ${exitInfo.signal}` : ''})
-          </strong>
+          <div>
+            <strong>
+              {isCrashed ? 'Process Crashed' : 'Process Exited'} (Code {effectiveExitInfo.exitCode}
+              {effectiveExitInfo.signal ? `, Signal: ${effectiveExitInfo.signal}` : ''})
+            </strong>{' '}
+            <span data-testid="terminal-exit-duration">Duration: {exitDuration}</span>
+            {sanitizedAgentError && (
+              <div data-testid="terminal-crash-error">Error: {sanitizedAgentError}</div>
+            )}
+          </div>
           <span>Session history remains inspectable until TTL expires.</span>
         </div>
       )}
@@ -458,6 +799,10 @@ export function TerminalPanel({
         <div
           ref={xtermHostRef}
           className="terminal-xterm-host"
+          tabIndex={0}
+          role="region"
+          aria-label={`Interactive terminal viewport for ${agent.name}`}
+          onKeyDown={handleHostKeyDown}
           data-testid="terminal-xterm-host"
         />
         <pre

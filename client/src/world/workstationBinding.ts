@@ -493,3 +493,68 @@ export function bindWorkstationsToBackend(
   });
 }
 
+export type WorkstationComputerInspectionState =
+  | 'empty_desk'
+  | 'stopped_agent'
+  | 'active_terminal';
+
+export interface WorkstationComputerInspection {
+  state: WorkstationComputerInspectionState;
+  deskId: string;
+  deskName: string;
+  agentId: string | null;
+  agent: Agent | null;
+  sessionId: string | null;
+  processStatus: Agent['processStatus'] | null;
+  shouldPresentHiringModal: boolean;
+  autoStartProcess: false;
+}
+
+/**
+ * Maps desk ID → assigned agent ID → active terminal session for P13.1 workstation computer interaction.
+ * - If desk is empty, indicates that the hiring interaction modal should be presented.
+ * - If agent is stopped/crashed, returns `stopped_agent` with the agent's status and no auto-start.
+ * - If agent is running/starting, returns `active_terminal` with the active session ID.
+ * - Opening the workstation computer overlay never starts or stops a background process automatically.
+ */
+export function resolveWorkstationComputerInspection(
+  deskId: string,
+  agents: readonly Agent[] = [],
+  desks?: readonly Desk[]
+): WorkstationComputerInspection {
+  const workstations = resolveWorkstations(desks);
+  const boundList = bindWorkstationsToBackend(workstations, agents, [], desks);
+  const bound = boundList.find((b) => b.ws.deskId === deskId);
+  const deskName = bound?.deskName ?? desks?.find((d) => d.id === deskId)?.name ?? deskId;
+  const agent = bound?.agent ?? null;
+
+  if (!agent) {
+    return {
+      state: 'empty_desk',
+      deskId,
+      deskName,
+      agentId: null,
+      agent: null,
+      sessionId: null,
+      processStatus: null,
+      shouldPresentHiringModal: true,
+      autoStartProcess: false
+    };
+  }
+
+  const isRunning = agent.processStatus === 'running' || agent.processStatus === 'starting';
+
+  return {
+    state: isRunning ? 'active_terminal' : 'stopped_agent',
+    deskId,
+    deskName,
+    agentId: agent.id,
+    agent,
+    sessionId: agent.currentSessionId ?? null,
+    processStatus: agent.processStatus,
+    shouldPresentHiringModal: false,
+    autoStartProcess: false
+  };
+}
+
+

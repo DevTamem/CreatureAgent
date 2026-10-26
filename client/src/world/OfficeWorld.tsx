@@ -12,7 +12,7 @@ import {
   isActivationKey,
   resolveInteraction
 } from './interaction.js';
-import type { InteractionRequest } from './interaction.js';
+import type { Interactable, InteractionRequest } from './interaction.js';
 import { bindWorkstationsToBackend } from './workstationBinding.js';
 import { PALETTE, PLAYER, resolveWorkstations } from './worldConfig.js';
 
@@ -50,11 +50,16 @@ class WorldErrorBoundary extends React.Component<
 
 export function WorldFallback({
   reason,
-  onOpenDashboard
+  onOpenDashboard,
+  interactables = [],
+  onInteract
 }: {
   reason: string;
   onOpenDashboard?: () => void;
+  interactables?: readonly Interactable[];
+  onInteract?: (request: InteractionRequest) => void;
 }): React.JSX.Element {
+  const computers = interactables.filter((i) => i.type === 'computer' && i.deskId);
   return (
     <div className="world-fallback" role="alert" data-testid="world-fallback">
       <h2>3D office unavailable</h2>
@@ -64,6 +69,21 @@ export function WorldFallback({
         <button type="button" className="game-btn game-btn-primary" onClick={onOpenDashboard}>
           Open 2D Dashboard
         </button>
+      )}
+      {onInteract && computers.length > 0 && (
+        <div className="world-desk-actions" data-testid="world-fallback-computers">
+          {computers.map((comp) => (
+            <button
+              key={comp.id}
+              type="button"
+              className="game-btn game-btn-xs game-btn-secondary"
+              onClick={() => onInteract(resolveInteraction(comp))}
+              data-testid={`world-computer-interact-${comp.deskId}`}
+            >
+              🖥️ Inspect {comp.deskId}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -87,9 +107,12 @@ const EMPTY_TASKS: readonly Task[] = [];
 /** Ignore repeat activations within this window (ms) while the host opens its panel. */
 const ACTIVATION_COOLDOWN_MS = 400;
 
-function isEditableTarget(target: EventTarget | null): boolean {
+function isEditableOrOverlayTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+  if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+    return true;
+  }
+  return Boolean(target.closest('.terminal-panel, .slide-over-drawer, .game-modal'));
 }
 
 export function OfficeWorld({
@@ -147,25 +170,42 @@ export function OfficeWorld({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      if (overlayOpen || isEditableOrOverlayTarget(e.target)) {
+        return;
+      }
       if (e.code === 'F3') {
         e.preventDefault();
         setDebug((d) => !d);
         return;
       }
-      if (isActivationKey(e) && !isEditableTarget(e.target)) {
+      if (isActivationKey(e)) {
         e.preventDefault();
         activate();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [activate]);
+  }, [activate, overlayOpen]);
 
   if (!webgl) {
-    return <WorldFallback reason="WebGL is not available in this browser." onOpenDashboard={onOpenDashboard} />;
+    return (
+      <WorldFallback
+        reason="WebGL is not available in this browser."
+        onOpenDashboard={onOpenDashboard}
+        interactables={interactables}
+        onInteract={onInteract}
+      />
+    );
   }
   if (error) {
-    return <WorldFallback reason={`The 3D scene failed to start: ${error}`} onOpenDashboard={onOpenDashboard} />;
+    return (
+      <WorldFallback
+        reason={`The 3D scene failed to start: ${error}`}
+        onOpenDashboard={onOpenDashboard}
+        interactables={interactables}
+        onInteract={onInteract}
+      />
+    );
   }
 
   return (

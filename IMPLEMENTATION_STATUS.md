@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P13 — not started
-- **Last completed phase:** P12 — Bind 3D Office to Backend & Synchronize States (2026-10-25)
-- **Overall status:** In progress (13/18 phases complete)
-- **Last verified commit:** `d646ecd` (Updated the IMPLEMENTATION_STATUS file); P12 verified in automated tests and manual browser run on 2026-10-25
+- **Current phase:** P14 — not started
+- **Last completed phase:** P13 — In-World Workstations & Safe Terminal Connection (2026-10-26)
+- **Overall status:** In progress (14/18 phases complete)
+- **Last verified commit:** `d646ecd` (Updated the IMPLEMENTATION_STATUS file); P13 verified in automated unit, UI, and integration tests on 2026-10-26
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -110,26 +110,30 @@
   - Implemented authoritative desk-to-agent binding (`bindWorkstationsToBackend` in `client/src/world/workstationBinding.ts`) positioning assigned creatures at their workstation seat anchors facing their desktop monitors, safely ignoring missing or archived agent references without crashing, and synchronizing desk reassignments instantaneously between the 2D dashboard and the 3D office (including bidirectional in-world desk assignment controls in `world-desk-panel` and socket `state:snapshot` reconciliation) (P12.2).
   - Built recognizable low-poly cartoon creature character models (`client/src/world/CreatureModel.tsx` + `getCreatureSpeciesVisualSpec`) for every species (`species-fox`, `species-owl`, `species-otter`, `species-dragon`, `species-capybara`, `species-axolotl`, `default`) with species-distinct ears/horns/gills/antenna, tails, wings, beaks, head props, and appearance color palettes, using declarative R3F primitives, `name`/`userData` Three.js metadata (avoiding R3F hyphenated `data-*` property-piercing crashes on 3D `<group>`/`<mesh>` nodes), and ref-only frame transforms with zero geometry/material allocation leaks (P12.3).
   - Mapped authoritative backend `AgentRuntimeState` and `Task` state to 5 distinct creature postures (`relaxed`, `active`, `questioning`, `cheerful`, `alerted`), overhead 3D status indicators, monitor screen visual modes (`idle` cartoon wallpaper, `working` illuminated scrolling text shimmer, `waiting` prompt cursor, `completed` celebration banner, `error` alert stripe), and truthful billboard status badges and speech bubbles (including `"Ready"` when `idle`, active task when `working`, exact waiting reason when `waiting`, completion message when `completed`, and sanitized/redacted error message when `error`). Verified via automated R3F+Rapier scene mount test (`sceneRender.test.tsx`) and manual browser verification by the user (2026-10-25) (P12.4).
+- **P13 — In-world workstations & safe terminal connection:**
+  - Implemented workstation computer inspection resolver (`resolveWorkstationComputerInspection` in `client/src/world/workstationBinding.ts`) mapping `deskId` → `assignedAgentId` → active terminal session (`active_terminal`, `stopped_agent`, or `empty_desk`), presenting the in-world hiring interaction modal (`world-hiring-modal` with `HiringView` pre-selected to the target `deskId`) when the desk is empty, and displaying stopped agent status (`terminal-stopped-banner`) with an explicit `▶ Start Process` action when the agent is stopped, without ever auto-starting or auto-stopping a background process on open (P13.1).
+  - Connected the in-world workstation terminal overlay (`TerminalPanel` inside `terminal-slide-over`) directly to the real backend Socket.IO terminal session (`terminal:attach`, `terminal:output`, `terminal:input`, `terminal:resize`), forwarding both native xterm.js `onData` and headless/fallback host keystrokes (`terminal-xterm-host`), synchronizing dimensions via `ResizeObserver` and window resize events, and strictly isolating WASD/E/F3 movement and world hotkeys across `TerminalPanel`, `OfficeWorld`, and `Player` while typing (P13.2).
+  - Enabled immediate `Escape`-to-close from anywhere inside the workstation terminal overlay (`SlideOverPanel` and `TerminalPanel`), cleanly detaching the socket viewer (`terminal:detach`) without interrupting running background processes, restoring first-person controls and pointer lock on close, and re-attaching on re-inspection with sequence-deduplicated bounded history (P13.3).
+  - Added truthful process and connection status badges (`terminal-process-status` with states `reconnecting`, `running`, `exited`, `crashed`, `stopped`), process duration calculation (`formatProcessDuration` and `terminal-exit-duration`), sanitized crash error display (`terminal-crash-error`), reconnection status banner (`terminal-reconnect-banner`), and automatic session re-attachment and state reconciliation upon network recovery or backend restart (P13.4).
 
-## P12 Implementation Session (2026-10-25)
-- **Phase attempted:** P12 — Bind 3D Office to Backend & Synchronize States
+## P13 Implementation Session (2026-10-26)
+- **Phase attempted:** P13 — In-World Workstations & Safe Terminal Connection
 - **Files changed:**
-  - New: `client/src/world/workstationBinding.ts` (pure desk/agent/screen/posture/species binding), `client/src/world/CreatureModel.tsx` (cartoon low-poly species character models & postures), `client/src/world/workstationBinding.test.ts` (14 unit tests covering P12.1–P12.4), `client/src/world/sceneRender.test.tsx` (R3F + Rapier 3D scene mount and live 5-state backend synchronization integration test)
-  - Edited: `client/src/world/worldConfig.ts` (`resolveWorkstations` with null-safe position handling, `clampDeskCoordToRoom`, `makeWorkstation`), `client/src/world/interaction.ts` (`buildOccluders` and `buildInteractables` accept resolved workstations), `client/src/world/presentation.ts` (`statusMeta` and `"Ready"` idle speech bubble), `client/src/world/presentation.test.ts`, `client/src/world/Room.tsx` (`MonitorScreenSurface` with vacant unlit screen, idle cartoon wallpaper, working scrolling text shimmer, waiting/completed/error screen states, and occupied vs vacant workstation rendering with `name`/`userData` metadata on 3D `<group>` nodes), `client/src/world/InteractionLayer.tsx` (`WorldCreatures` rendering `CreatureModel` and billboard status badges + speech bubbles; `TargetHighlight` using `name`/`userData`), `client/src/world/OfficeWorld.tsx` (accepts `desks` prop and binds workstations/interactables/occluders), `client/src/App.tsx` (passes `desks` to `OfficeWorld`, reconciles desk assignments on `state:snapshot`, adds bidirectional desk assignment selector to `world-desk-panel`, and prevents React `StrictMode` from aborting the initial socket connection), `client/src/realtime/socketManager.ts` (`['polling', 'websocket']` transport order for clean dev-proxy handshake), `client/vite.config.ts` (`optimizeDeps.include` for 3D packages so clicking `3D Office` does not trigger a mid-session re-bundle/reload), `client/src/index.ts`, `client/src/styles/cartoonGame.css`, `server/package.json` (`dev` script matching `README.md`)
+  - New: `client/src/world/worldTerminal.test.tsx` (7 tests covering P13.1–P13.4 workstation computer inspection, empty-desk hiring modal, stopped-agent state, authentic PTY streaming, raw keystroke forwarding, WASD/E hotkey isolation, resize sync, Escape-to-close detach/re-open, and reconnecting/running/exited/crashed status badges with duration)
+  - Edited: `client/src/world/workstationBinding.ts` (`resolveWorkstationComputerInspection`), `client/src/components/terminal/TerminalPanel.tsx` (`formatProcessDuration`, `TerminalProcessBadgeState`, `terminal-process-status`, `terminal-stopped-banner`, `terminal-reconnect-banner`, `terminal-exit-duration`, `terminal-crash-error`, raw keystroke forwarding on `terminal-xterm-host`, Escape-to-close forwarding, and reconnect/restart reconciliation), `client/src/components/primitives/SlideOverPanel.tsx` (allow `Escape` inside `.terminal-panel` to dismiss overlay), `client/src/components/hiring/HiringView.tsx` (`initialDeskId` and `onHired` support for in-world empty-desk hiring), `client/src/world/OfficeWorld.tsx` (`isEditableOrOverlayTarget` hotkey isolation and `WorldFallback` workstation computer actions), `client/src/world/Player.tsx` (overlay/input target hotkey guard), `client/src/App.tsx` (`handleWorldInteract` using `resolveWorkstationComputerInspection`, in-world `world-hiring-modal`, suppression of false-alarm `PROCESS_NOT_FOUND` global error toasts on stopped workstation attach probes), `client/src/styles/cartoonGame.css` (P13 badge, banner, and modal styles)
 - **Commands/tests run:**
   - `npm run typecheck`: passed (`tsc -b`, 0 errors).
   - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npx vitest run client`: passed (7 test files, 64 client tests passed, including 14 unit tests in `workstationBinding.test.ts` and R3F+Rapier scene mount & live synchronization test in `sceneRender.test.tsx`).
+  - `npx vitest run client`: passed (8 test files, 71 client tests passed, including 7 new P13 tests in `worldTerminal.test.tsx`).
   - `npm run build -w @creature/client`: passed (`tsc -b && vite build`, production bundle built cleanly).
-  - Manual browser check: 3D office rendering, workstation binding, and runtime synchronization verified working by the user (2026-10-25).
 
 ## Blockers / known issues
-- None blocking progression to Phase 13.
+- None blocking progression to Phase 14.
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides an intuitive "Click to look around" prompt.
-- 3D bundle: `client/vite.config.ts` splits `vendor-three`, `vendor-xterm`, `vendor-rapier` and lazy `OfficeWorld` chunk (`44.51 kB`).
+- 3D bundle: `client/vite.config.ts` splits `vendor-three`, `vendor-xterm`, `vendor-rapier` and lazy `OfficeWorld` chunk (`33.14 kB`).
 
 ## Exact next action
-1. Start the next session with the standard prompt for **P13** (`phases/P13-world-terminal.md`).
-2. Read only `phases/P13-world-terminal.md` and inspect existing code before making changes.
-3. Implement Phase 13: workstations & terminals in-world (safe connection to real backend PTY/socket, truthful output/input, honest reconnect/error handling).
+1. Start the next session with the standard prompt for **P14** (`phases/P14-hiring-customization.md`).
+2. Read only `phases/P14-hiring-customization.md` and inspect existing code before making changes.
+3. Implement Phase 14: in-world & dashboard hiring, appearance customization, and workspace assignment.
 4. Run relevant tests, typecheck, lint, update `IMPLEMENTATION_STATUS.md`, and stop.

@@ -870,3 +870,18 @@ dialog.game-modal::backdrop {
 .world-desk-vacant { opacity: 0.85; background: #e9ecef; }
 .world-desk-occupied { background: #fff4e0; }
 .world-desk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* P13 workstation terminals, status badges & in-world hiring modal */
+.terminal-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--border-strong); font-size: 13px; }
+.terminal-banner div { display: flex; flex-direction: column; gap: 2px; }
+.terminal-banner-warning { background: #fef3c7; color: #92400e; }
+.terminal-banner-success { background: #d1fae5; color: #065f46; }
+.terminal-banner-danger { background: #fee2e2; color: #991b1b; }
+.terminal-banner-stopped { background: #e0f2fe; color: #075985; }
+.terminal-process-badge-running { background: #d1fae5; color: #065f46; }
+.terminal-process-badge-reconnecting { background: #fef3c7; color: #92400e; }
+.terminal-process-badge-exited { background: #e0e7ff; color: #3730a3; }
+.terminal-process-badge-crashed { background: #fee2e2; color: #991b1b; }
+.terminal-process-badge-stopped { background: #f1f5f9; color: #334155; }
+.world-hiring-modal-section { margin-top: 8px; padding-top: 12px; border-top: 2px dashed var(--border-soft); }
+
