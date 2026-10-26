@@ -55,10 +55,11 @@ export function SlideOverPanel({
       data-testid={`${testId}-backdrop`}
       onClick={onClose}
       onKeyDown={(e) => {
-        // Keep world/global hotkeys out, but let Escape close the panel. Inside the terminal,
-        // Escape is a real CLI key, so it stays isolated there (use the close button instead).
-        const inTerminal = (e.target as HTMLElement).closest?.('.terminal-panel');
-        if (e.key === 'Escape' && !inTerminal) return;
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onClose();
+          return;
+        }
         e.stopPropagation();
       }}
       onKeyUp={(e) => e.stopPropagation()}

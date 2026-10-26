@@ -25,6 +25,7 @@ import { TaskBoardView } from './components/tasks/TaskBoardView.js';
 import { AgentManagementView } from './components/agents/AgentManagementView.js';
 import { AgentCard } from './components/agents/AgentCard.js';
 import type { InteractionRequest } from './world/interaction.js';
+import { resolveWorkstationComputerInspection } from './world/workstationBinding.js';
 import { HiringView } from './components/hiring/HiringView.js';
 import {
   loadLocalUiPreferences,
@@ -266,6 +267,14 @@ export function App({
     });
 
     const unsubOpError = socketManager.onOperationError((errPayload) => {
+      // Probing a stopped workstation for an exited session buffer returns PROCESS_NOT_FOUND;
+      // TerminalPanel presents the clean stopped-state banner directly without a global error toast.
+      if (
+        errPayload.context === 'terminal:attach' &&
+        errPayload.code === 'PROCESS_NOT_FOUND'
+      ) {
+        return;
+      }
       pushNotification({
         dedupeKey: `op-err:${errPayload.code}:${errPayload.message}`,
         type: 'error',
@@ -531,13 +540,38 @@ export function App({
 
   const closeWorldPanel = useCallback(() => setWorldPanel(null), []);
 
-  const handleWorldInteract = useCallback((request: InteractionRequest) => {
-    if (request.kind === 'terminal' && request.agentId) {
-      setTerminalAgentId(request.agentId);
-      return;
-    }
-    setWorldPanel(request);
-  }, []);
+  const handleWorldInteract = useCallback(
+    (request: InteractionRequest) => {
+      if (
+        request.deskId &&
+        (request.kind === 'terminal' || request.interactableId.startsWith('computer:'))
+      ) {
+        const inspection = resolveWorkstationComputerInspection(
+          request.deskId,
+          agents,
+          desks
+        );
+        if (inspection.agentId) {
+          setWorldPanel(null);
+          setTerminalAgentId(inspection.agentId);
+          return;
+        }
+        setWorldPanel({
+          ...request,
+          kind: 'desk_info',
+          agentId: null
+        });
+        return;
+      }
+      if (request.kind === 'terminal' && request.agentId) {
+        setWorldPanel(null);
+        setTerminalAgentId(request.agentId);
+        return;
+      }
+      setWorldPanel(request);
+    },
+    [agents, desks]
+  );
 
   const handleWorldDeskAssignChange = async (newAgentId: string) => {
     const targetDeskId = worldPanel?.deskId;
@@ -840,6 +874,7 @@ export function App({
             socketManager={socketManager}
             onStartProcess={handleStartAgent}
             onStopProcess={handleStopAgent}
+            onClose={() => setTerminalAgentId(null)}
             variant="overlay"
           />
         )}
@@ -912,20 +947,25 @@ export function App({
               ? `Workstation ${worldPanel.deskId}`
               : 'Workstation'
         }
-        subtitle={worldPanelAgent ? 'Occupied Workstation' : 'Vacant Workstation — Unlit Screen'}
-        badgeText={worldPanelAgent ? 'OCCUPIED DESK' : 'VACANT DESK'}
-        width="md"
+        subtitle={
+          worldPanelAgent
+            ? 'Occupied Workstation'
+            : 'Vacant Workstation — Assign or Hire a Creature'
+        }
+        badgeText={worldPanelAgent ? 'OCCUPIED DESK' : 'VACANT WORKSTATION'}
+        width={worldPanelAgent ? 'md' : 'xl'}
         testId="world-desk-panel"
       >
         <div className="world-desk-info" data-testid="world-desk-info">
           {worldPanelAgent ? (
             <p>
-              Seat of <strong>{worldPanelAgent.name}</strong> ({worldPanelAgent.role}).
+              Seat of <strong>{worldPanelAgent.name}</strong> ({worldPanelAgent.role}) • Status:{' '}
+              <strong>{worldPanelAgent.status.toUpperCase()}</strong> ({worldPanelAgent.processStatus}).
             </p>
           ) : (
-            <p>
-              No creature is assigned to this desk, so there is no terminal to open. This vacant
-              workstation is ready for assignment or hiring.
+            <p data-testid="world-empty-workstation-message">
+              No creature is assigned to this desk, so there is no active terminal session. Assign an
+              existing creature or recruit a new one below.
             </p>
           )}
 
@@ -968,16 +1008,36 @@ export function App({
             ) : (
               <button
                 type="button"
-                className="game-btn game-btn-primary"
+                className="game-btn game-btn-secondary"
                 onClick={() => {
                   closeWorldPanel();
                   setActiveTab('hiring');
                 }}
+                data-testid="world-desk-switch-hiring-tab-btn"
               >
-                ✨ Hire a Creature
+                ✨ Open Full 2D Hiring Tab
               </button>
             )}
           </div>
+
+          {!worldPanelAgent && (
+            <div
+              className="world-hiring-modal-section"
+              data-testid="world-hiring-modal"
+            >
+              <HiringView
+                agents={agents}
+                desks={desks}
+                config={config}
+                initialDeskId={worldPanel?.deskId ?? null}
+                onHireAgent={handleCreateAgent}
+                onNavigateAgents={() => {
+                  closeWorldPanel();
+                  setActiveTab('agents');
+                }}
+              />
+            </div>
+          )}
         </div>
       </SlideOverPanel>
     </div>

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   APPROVED_PROFILE_IDS,
   type Agent,
@@ -25,6 +25,8 @@ export interface HiringViewProps {
   config: PublicAppConfig | null;
   onHireAgent: (input: CreateAgentDto) => Promise<Agent>;
   onNavigateAgents: () => void;
+  initialDeskId?: string | null;
+  onHired?: (agent: Agent) => void;
 }
 
 export function HiringView({
@@ -32,7 +34,9 @@ export function HiringView({
   desks,
   config,
   onHireAgent,
-  onNavigateAgents
+  onNavigateAgents,
+  initialDeskId = null,
+  onHired
 }: HiringViewProps): React.ReactElement {
   const allowedRoots = config?.allowedWorkspaceRoots?.length
     ? config.allowedWorkspaceRoots
@@ -48,7 +52,13 @@ export function HiringView({
   const [profileId, setProfileId] = useState<ApprovedProfileId>('mock');
   const [selectedRoot, setSelectedRoot] = useState<string>(allowedRoots[0]);
   const [subFolder, setSubFolder] = useState<string>('default');
-  const [deskId, setDeskId] = useState<string>('');
+  const [deskId, setDeskId] = useState<string>(initialDeskId ?? '');
+
+  useEffect(() => {
+    if (initialDeskId !== undefined && initialDeskId !== null) {
+      setDeskId(initialDeskId);
+    }
+  }, [initialDeskId]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitLockRef = useRef(false);
@@ -98,6 +108,7 @@ export function HiringView({
       });
       setLastHired(hired);
       setName('');
+      onHired?.(hired);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to hire creature agent');
     } finally {

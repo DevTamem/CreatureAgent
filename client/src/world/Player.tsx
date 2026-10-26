@@ -90,6 +90,14 @@ export function Player({ sensitivity, overlayOpen, onLockChange }: PlayerProps):
     };
     const onKey = (down: boolean) => (e: KeyboardEvent) => {
       if (!locked.current || overlayRef.current) return;
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) ||
+          Boolean(e.target.closest('.terminal-panel, .slide-over-drawer, .game-modal')))
+      ) {
+        return;
+      }
       const k = keyToMove(e.code);
       if (!k) return;
       e.preventDefault();
