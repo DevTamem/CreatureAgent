@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { AgentSchema, type Agent } from '@creature/shared';
+import { AgentSchema, isSafeCatalogId, type Agent } from '@creature/shared';
 import type {
   IAgentRepository,
   CreateAgentInput,
@@ -36,12 +36,15 @@ function rowToAgent(row: AgentRow): Agent {
     }
   }
 
+  const safeSpeciesId = isSafeCatalogId(row.species_id) ? row.species_id : 'default';
+  const safeAppearanceId = isSafeCatalogId(row.appearance_id) ? row.appearance_id : 'default';
+
   return AgentSchema.parse({
     id: row.id,
     name: row.name,
     role: row.role,
-    speciesId: row.species_id ?? 'default',
-    appearanceId: row.appearance_id ?? 'default',
+    speciesId: safeSpeciesId,
+    appearanceId: safeAppearanceId,
     profileId: row.profile_id ?? 'mock',
     workspace: row.workspace ?? './workspaces/default',
     repositoryId: row.repository_id ?? null,
@@ -118,30 +121,40 @@ export class SqliteAgentRepository implements IAgentRepository {
       const metadataStr = input.metadata ? JSON.stringify(input.metadata) : null;
       const version = 1;
 
-      const stmt = this.db.prepare(`
-        INSERT INTO agents (
-          id, name, role, species_id, appearance_id, profile_id,
-          workspace, repository_id, version, status, desk_id,
-          metadata, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
+      const tx = this.db.transaction(() => {
+        const stmt = this.db.prepare(`
+          INSERT INTO agents (
+            id, name, role, species_id, appearance_id, profile_id,
+            workspace, repository_id, version, status, desk_id,
+            metadata, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `);
 
-      stmt.run(
-        input.id,
-        input.name,
-        role,
-        speciesId,
-        appearanceId,
-        profileId,
-        workspace,
-        repositoryId,
-        version,
-        status,
-        deskId,
-        metadataStr,
-        createdAt,
-        updatedAt
-      );
+        stmt.run(
+          input.id,
+          input.name,
+          role,
+          speciesId,
+          appearanceId,
+          profileId,
+          workspace,
+          repositoryId,
+          version,
+          status,
+          deskId,
+          metadataStr,
+          createdAt,
+          updatedAt
+        );
+
+        if (deskId) {
+          this.db
+            .prepare('UPDATE desks SET assigned_agent_id = ?, updated_at = ? WHERE id = ?')
+            .run(input.id, updatedAt, deskId);
+        }
+      });
+
+      tx();
 
       return AgentSchema.parse({
         id: input.id,
@@ -232,7 +245,35 @@ export class SqliteAgentRepository implements IAgentRepository {
       values.push(id);
 
       const sql = `UPDATE agents SET ${sets.join(', ')} WHERE id = ?`;
-      this.db.prepare(sql).run(...values);
+      const tx = this.db.transaction(() => {
+        if (updates.deskId !== undefined) {
+          if (existing.deskId && existing.deskId !== updates.deskId) {
+            this.db
+              .prepare(
+                'UPDATE desks SET assigned_agent_id = NULL, updated_at = ? WHERE id = ? AND assigned_agent_id = ?'
+              )
+              .run(updatedAt, existing.deskId, id);
+          }
+
+          if (updates.deskId !== null && updates.displaceOccupant) {
+            this.db
+              .prepare(
+                'UPDATE agents SET desk_id = NULL, version = version + 1, updated_at = ? WHERE desk_id = ? AND id != ? AND archived_at IS NULL'
+              )
+              .run(updatedAt, updates.deskId, id);
+          }
+        }
+
+        this.db.prepare(sql).run(...values);
+
+        if (updates.deskId !== undefined && updates.deskId !== null) {
+          this.db
+            .prepare('UPDATE desks SET assigned_agent_id = ?, updated_at = ? WHERE id = ?')
+            .run(id, updatedAt, updates.deskId);
+        }
+      });
+
+      tx();
 
       return this.findById(id);
     } catch (err: unknown) {
@@ -251,12 +292,23 @@ export class SqliteAgentRepository implements IAgentRepository {
       }
 
       const now = new Date().toISOString();
-      const stmt = this.db.prepare(`
-        UPDATE agents
-        SET archived_at = ?, desk_id = NULL, version = version + 1, updated_at = ?
-        WHERE id = ?
-      `);
-      stmt.run(now, now, id);
+      const tx = this.db.transaction(() => {
+        if (existing.deskId) {
+          this.db
+            .prepare(
+              'UPDATE desks SET assigned_agent_id = NULL, updated_at = ? WHERE id = ? AND assigned_agent_id = ?'
+            )
+            .run(now, existing.deskId, id);
+        }
+        this.db
+          .prepare(`
+            UPDATE agents
+            SET archived_at = ?, desk_id = NULL, version = version + 1, updated_at = ?
+            WHERE id = ?
+          `)
+          .run(now, now, id);
+      });
+      tx();
 
       return this.findById(id);
     } catch (err: unknown) {
@@ -269,9 +321,17 @@ export class SqliteAgentRepository implements IAgentRepository {
 
   public async delete(id: string): Promise<boolean> {
     try {
-      const stmt = this.db.prepare('DELETE FROM agents WHERE id = ?');
-      const result = stmt.run(id);
-      return result.changes > 0;
+      const now = new Date().toISOString();
+      let changes = 0;
+      const tx = this.db.transaction(() => {
+        this.db
+          .prepare('UPDATE desks SET assigned_agent_id = NULL, updated_at = ? WHERE assigned_agent_id = ?')
+          .run(now, id);
+        const result = this.db.prepare('DELETE FROM agents WHERE id = ?').run(id);
+        changes = result.changes;
+      });
+      tx();
+      return changes > 0;
     } catch (err: unknown) {
       throw new DatabaseError(
         `Failed to delete agent ${id}: ${err instanceof Error ? err.message : String(err)}`,
