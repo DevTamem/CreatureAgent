@@ -97,6 +97,9 @@ export function App({
 
   const [terminalAgentId, setTerminalAgentId] = useState<string | null>(null);
   const [worldPanel, setWorldPanel] = useState<InteractionRequest | null>(null);
+  const [initialEditAgentId, setInitialEditAgentId] = useState<string | null>(null);
+  const [pendingDeskAssignAgentId, setPendingDeskAssignAgentId] = useState<string | null>(null);
+  const [deskAssignError, setDeskAssignError] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<GameNotification[]>([]);
   const [uiPreferences, setUiPreferences] = useState<LocalUiPreferences>(() =>
     loadLocalUiPreferences()
@@ -350,9 +353,26 @@ export function App({
 
   const handleUpdateAgent = async (id: string, updates: UpdateAgentDto): Promise<Agent> => {
     const updated = await api.updateAgent(id, updates);
-    setAgents((prev) => prev.map((a) => (a.id === id ? updated : a)));
-    const updatedDesks = await api.listDesks().catch(() => desks);
-    setDesks(updatedDesks);
+    if (updates.displaceOccupant || updates.deskId !== undefined || updates.confirmStop) {
+      const [freshAgents, updatedDesks, freshTasks] = await Promise.all([
+        api.listAgents({ includeArchived }).catch(() => null),
+        api.listDesks().catch(() => desks),
+        updates.confirmStop ? api.listTasks().catch(() => null) : Promise.resolve(null)
+      ]);
+      if (freshAgents) {
+        setAgents(freshAgents.map((a) => (a.id === id ? updated : a)));
+      } else {
+        setAgents((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      }
+      setDesks(updatedDesks);
+      if (freshTasks) {
+        setTasks(freshTasks);
+      }
+    } else {
+      setAgents((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      const updatedDesks = await api.listDesks().catch(() => desks);
+      setDesks(updatedDesks);
+    }
     pushNotification({
       dedupeKey: `agent-updated:${id}`,
       type: 'info',
@@ -362,15 +382,26 @@ export function App({
     return updated;
   };
 
-  const handleArchiveAgent = async (id: string): Promise<void> => {
-    const archived = await api.archiveAgent(id);
+  const handleArchiveAgent = async (
+    id: string,
+    options?: { confirmStop?: boolean }
+  ): Promise<void> => {
+    const archived = options
+      ? await api.archiveAgent(id, options)
+      : await api.archiveAgent(id);
     setAgents((prev) =>
       includeArchived
         ? prev.map((a) => (a.id === id ? archived : a))
         : prev.filter((a) => a.id !== id)
     );
-    const updatedDesks = await api.listDesks().catch(() => desks);
+    const [updatedDesks, freshTasks] = await Promise.all([
+      api.listDesks().catch(() => desks),
+      options?.confirmStop ? api.listTasks().catch(() => null) : Promise.resolve(null)
+    ]);
     setDesks(updatedDesks);
+    if (freshTasks) {
+      setTasks(freshTasks);
+    }
     pushNotification({
       dedupeKey: `agent-archived:${id}`,
       type: 'info',
@@ -538,10 +569,16 @@ export function App({
     if (worldPanel && !worldPanelVisible) setWorldPanel(null);
   }, [worldPanel, worldPanelVisible]);
 
-  const closeWorldPanel = useCallback(() => setWorldPanel(null), []);
+  const closeWorldPanel = useCallback(() => {
+    setWorldPanel(null);
+    setPendingDeskAssignAgentId(null);
+    setDeskAssignError(null);
+  }, []);
 
   const handleWorldInteract = useCallback(
     (request: InteractionRequest) => {
+      setPendingDeskAssignAgentId(null);
+      setDeskAssignError(null);
       if (
         request.deskId &&
         (request.kind === 'terminal' || request.interactableId.startsWith('computer:'))
@@ -573,23 +610,88 @@ export function App({
     [agents, desks]
   );
 
+  const agentHasActiveWork = useCallback(
+    (agent: Agent | null | undefined): boolean => {
+      if (!agent) return false;
+      const isRunning =
+        agent.processStatus === 'running' || agent.processStatus === 'starting';
+      const hasActiveTask =
+        Boolean(agent.currentTaskId) ||
+        tasks.some((t) => t.assignedAgentId === agent.id && t.status === 'in_progress');
+      return isRunning || hasActiveTask;
+    },
+    [tasks]
+  );
+
+  const executeWorldDeskAssignment = async (
+    newAgentId: string,
+    confirmStop: boolean
+  ): Promise<void> => {
+    const targetDeskId = worldPanel?.deskId;
+    if (!targetDeskId) return;
+    setDeskAssignError(null);
+
+    try {
+      // If unassigning the current occupant
+      if (!newAgentId) {
+        if (worldPanelAgent) {
+          await handleUpdateAgent(worldPanelAgent.id, {
+            deskId: null,
+            ...(confirmStop ? { confirmStop: true } : {})
+          });
+        }
+        setPendingDeskAssignAgentId(null);
+        return;
+      }
+
+      // If another agent currently occupies this desk and we are assigning a different agent:
+      // use transactional displaceOccupant if confirmStop is true, or free occupant then assign
+      if (worldPanelAgent && worldPanelAgent.id !== newAgentId) {
+        if (confirmStop) {
+          await handleUpdateAgent(newAgentId, {
+            deskId: targetDeskId,
+            confirmStop: true,
+            displaceOccupant: true
+          });
+          setPendingDeskAssignAgentId(null);
+          return;
+        }
+        await handleUpdateAgent(worldPanelAgent.id, { deskId: null });
+      }
+      await handleUpdateAgent(newAgentId, {
+        deskId: targetDeskId,
+        ...(confirmStop ? { confirmStop: true, displaceOccupant: true } : {})
+      });
+      setPendingDeskAssignAgentId(null);
+    } catch (err: unknown) {
+      setDeskAssignError(err instanceof Error ? err.message : 'Failed to reassign desk');
+    }
+  };
+
   const handleWorldDeskAssignChange = async (newAgentId: string) => {
     const targetDeskId = worldPanel?.deskId;
     if (!targetDeskId) return;
+    setDeskAssignError(null);
 
-    // If unassigning the current occupant
-    if (!newAgentId) {
-      if (worldPanelAgent) {
-        await handleUpdateAgent(worldPanelAgent.id, { deskId: null });
-      }
+    const targetAgent = newAgentId ? agents.find((a) => a.id === newAgentId) : null;
+    const occupantChanging = (worldPanelAgent?.id ?? '') !== newAgentId;
+    if (!occupantChanging) {
+      setPendingDeskAssignAgentId(null);
       return;
     }
 
-    // If another agent currently occupies this desk, free it first
-    if (worldPanelAgent && worldPanelAgent.id !== newAgentId) {
-      await handleUpdateAgent(worldPanelAgent.id, { deskId: null });
+    const occupantActive = agentHasActiveWork(worldPanelAgent);
+    const targetActive =
+      Boolean(targetAgent) &&
+      targetAgent?.deskId !== targetDeskId &&
+      agentHasActiveWork(targetAgent);
+
+    if (occupantActive || targetActive) {
+      setPendingDeskAssignAgentId(newAgentId);
+      return;
     }
-    await handleUpdateAgent(newAgentId, { deskId: targetDeskId });
+
+    await executeWorldDeskAssignment(newAgentId, false);
   };
 
   const isReconnecting = connectionState.status === 'reconnecting';
@@ -805,6 +907,8 @@ export function App({
                   onStopAgent={handleStopAgent}
                   onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
                   onNavigateHiring={() => setActiveTab('hiring')}
+                  initialEditAgentId={initialEditAgentId}
+                  onClearInitialEditAgent={() => setInitialEditAgentId(null)}
                 />
               )}
 
@@ -814,6 +918,8 @@ export function App({
                   desks={desks}
                   config={config}
                   onHireAgent={handleCreateAgent}
+                  onStartAgent={handleStartAgent}
+                  onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
                   onNavigateAgents={() => setActiveTab('agents')}
                 />
               )}
@@ -897,7 +1003,8 @@ export function App({
             tasks={tasks}
             onStart={handleStartAgent}
             onStop={handleStopAgent}
-            onEdit={() => {
+            onEdit={(agent) => {
+              setInitialEditAgentId(agent.id);
               closeWorldPanel();
               setActiveTab('agents');
             }}
@@ -975,7 +1082,11 @@ export function App({
               <select
                 id="world-desk-assign-select"
                 className="game-select"
-                value={worldPanelAgent?.id ?? ''}
+                value={
+                  pendingDeskAssignAgentId !== null
+                    ? pendingDeskAssignAgentId
+                    : (worldPanelAgent?.id ?? '')
+                }
                 onChange={(e) => void handleWorldDeskAssignChange(e.target.value)}
                 data-testid="world-desk-assign-select"
               >
@@ -988,6 +1099,52 @@ export function App({
                     </option>
                   ))}
               </select>
+            </div>
+          )}
+
+          {deskAssignError && (
+            <div
+              className="form-error-banner"
+              role="alert"
+              data-testid="world-desk-assign-error"
+            >
+              ⚠️ {deskAssignError}
+            </div>
+          )}
+
+          {pendingDeskAssignAgentId !== null && (
+            <div
+              className="real-process-confirm-box"
+              role="alert"
+              data-testid="world-desk-reassign-confirm"
+            >
+              <p className="text-xs">
+                ⚠️ Reassigning this workstation affects an agent with an active process or running
+                task. Confirm to cleanly stop active work and update the desk assignment.
+              </p>
+              <div className="real-process-confirm-actions">
+                <button
+                  type="button"
+                  className="game-btn game-btn-xs game-btn-danger"
+                  onClick={() =>
+                    void executeWorldDeskAssignment(pendingDeskAssignAgentId, true)
+                  }
+                  data-testid="world-desk-confirm-reassign-btn"
+                >
+                  ⏹ Stop Active Work & Reassign
+                </button>
+                <button
+                  type="button"
+                  className="game-btn game-btn-xs game-btn-ghost"
+                  onClick={() => {
+                    setPendingDeskAssignAgentId(null);
+                    setDeskAssignError(null);
+                  }}
+                  data-testid="world-desk-cancel-reassign-btn"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
 
@@ -1031,6 +1188,11 @@ export function App({
                 config={config}
                 initialDeskId={worldPanel?.deskId ?? null}
                 onHireAgent={handleCreateAgent}
+                onStartAgent={handleStartAgent}
+                onOpenTerminal={(agent) => {
+                  closeWorldPanel();
+                  setTerminalAgentId(agent.id);
+                }}
                 onNavigateAgents={() => {
                   closeWorldPanel();
                   setActiveTab('agents');

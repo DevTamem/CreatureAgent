@@ -14,7 +14,8 @@ import {
 } from '@creature/shared';
 import type {
   IAgentRepository,
-  IDeskRepository
+  IDeskRepository,
+  ITaskRepository
 } from '../repositories/interfaces.js';
 import type { ConfigService } from './configService.js';
 import {
@@ -52,21 +53,28 @@ export interface StopAgentOptions extends StopProcessOptions {
   timeoutMs?: number;
 }
 
+export interface ArchiveAgentOptions {
+  confirmStop?: boolean;
+}
+
 export class AgentService {
   private readonly runtimeStates = new Map<string, AgentRuntimeState>();
   public readonly events: IAgentEventEmitter;
   private readonly processManager: ProcessManager;
+  private taskRepo?: ITaskRepository;
 
   constructor(
     private readonly agentRepo: IAgentRepository,
     private readonly deskRepo: IDeskRepository,
     private readonly configService: ConfigService,
     eventEmitter?: IAgentEventEmitter,
-    processManager?: ProcessManager
+    processManager?: ProcessManager,
+    taskRepo?: ITaskRepository
   ) {
     this.events = eventEmitter ?? new AgentEventEmitter();
     this.processManager =
       processManager ?? new ProcessManager(this.configService, this.events);
+    this.taskRepo = taskRepo;
 
     // Synchronize agent runtime state and DB when processes terminate or error
     this.events.on('process:exit', (evt) => {
@@ -82,6 +90,80 @@ export class AgentService {
         evt.payload as { error?: string }
       );
     });
+  }
+
+  public setTaskRepository(taskRepo: ITaskRepository): void {
+    this.taskRepo = taskRepo;
+  }
+
+  public async hasActiveWork(agentId: string): Promise<{
+    isRunning: boolean;
+    hasActiveTask: boolean;
+    activeTaskIds: string[];
+  }> {
+    const existing = await this.agentRepo.findById(agentId);
+    const runtime = existing ? this.getOrCreateRuntimeState(existing) : null;
+    const isRunning =
+      this.processManager.isRunning(agentId) ||
+      runtime?.processStatus === 'running' ||
+      runtime?.processStatus === 'starting';
+
+    const inProgressTasks = this.taskRepo
+      ? await this.taskRepo.findAll({ assignedAgentId: agentId, status: 'in_progress' })
+      : [];
+    const activeTaskIds = [...new Set([
+      ...(runtime?.currentTaskId ? [runtime.currentTaskId] : []),
+      ...inProgressTasks.map((t) => t.id)
+    ])];
+
+    return {
+      isRunning,
+      hasActiveTask: activeTaskIds.length > 0,
+      activeTaskIds
+    };
+  }
+
+  private async stopActiveWorkForAgent(agentId: string, reason: string): Promise<void> {
+    const existing = await this.agentRepo.findById(agentId);
+    if (!existing) return;
+    const runtime = this.getOrCreateRuntimeState(existing);
+
+    if (
+      this.processManager.isRunning(agentId) ||
+      runtime.processStatus === 'running' ||
+      runtime.processStatus === 'starting'
+    ) {
+      await this.stopAgent(agentId, { force: true });
+    }
+
+    runtime.currentTaskId = null;
+    runtime.currentSessionId = null;
+
+    if (this.taskRepo) {
+      const inProgressTasks = await this.taskRepo.findAll({
+        assignedAgentId: agentId,
+        status: 'in_progress'
+      });
+      const now = new Date().toISOString();
+      for (const task of inProgressTasks) {
+        const updatedTask = await this.taskRepo.update(task.id, {
+          status: 'failed',
+          completedAt: now,
+          resultMetadata: {
+            ...(task.resultMetadata ?? {}),
+            error: reason,
+            stoppedByConfirmation: true
+          }
+        });
+        this.events.emit({
+          type: 'task:status_changed',
+          taskId: task.id,
+          agentId,
+          timestamp: now,
+          payload: { status: 'failed', error: reason, task: updatedTask }
+        });
+      }
+    }
   }
 
   public async reconcileStaleStates(): Promise<number> {
@@ -177,6 +259,10 @@ export class AgentService {
       throw new InvalidProfileError(validated.profileId);
     }
 
+    // Validate workspace path on server against allowed workspace roots
+    const config = await this.configService.getRawConfig();
+    assertWorkspaceAllowed(validated.workspace, config.allowedWorkspaceRoots);
+
     const agentId = input.id && input.id.trim().length > 0
       ? input.id.trim()
       : `agent-${crypto.randomUUID().slice(0, 8)}`;
@@ -207,7 +293,7 @@ export class AgentService {
       metadata: validated.metadata
     });
 
-    // If desk was assigned, update desk's assignedAgentId
+    // Ensure desk's assignedAgentId is synced (transactional inside SqliteAgentRepository)
     if (validated.deskId) {
       await this.deskRepo.update(validated.deskId, {
         assignedAgentId: agentId
@@ -246,35 +332,92 @@ export class AgentService {
       }
     }
 
-    // Handle desk assignment updates
-    if (validated.deskId !== undefined) {
-      if (validated.deskId !== null) {
-        const desk = await this.deskRepo.findById(validated.deskId);
-        if (!desk) {
-          throw new DeskNotFoundError(validated.deskId);
-        }
+    // Validate workspace path if provided
+    if (validated.workspace !== undefined) {
+      const config = await this.configService.getRawConfig();
+      assertWorkspaceAllowed(validated.workspace, config.allowedWorkspaceRoots);
+    }
 
-        const occupying = await this.agentRepo.findByDeskId(validated.deskId);
-        if (occupying && occupying.id !== id) {
+    const isReassigningDesk =
+      validated.deskId !== undefined && (validated.deskId ?? null) !== (existing.deskId ?? null);
+    const isChangingExecutionEnv =
+      (validated.workspace !== undefined && validated.workspace !== existing.workspace) ||
+      (validated.profileId !== undefined && validated.profileId !== existing.profileId);
+
+    if (isReassigningDesk || isChangingExecutionEnv) {
+      const activeWork = await this.hasActiveWork(id);
+      if (activeWork.isRunning || activeWork.hasActiveTask) {
+        if (!validated.confirmStop) {
+          throw new AgentConflictError(
+            `Cannot reassign desk or change workspace/profile for agent '${id}' while its process is running or a task is in progress. Stop the agent first or confirm stopping active work.`
+          );
+        }
+        await this.stopActiveWorkForAgent(id, 'Agent desk or configuration was reassigned');
+      }
+    }
+
+    // Validate desk assignment and optional occupant displacement BEFORE writing
+    let displacedOccupantId: string | null = null;
+    if (validated.deskId !== undefined && validated.deskId !== null) {
+      const desk = await this.deskRepo.findById(validated.deskId);
+      if (!desk) {
+        throw new DeskNotFoundError(validated.deskId);
+      }
+
+      const occupying = await this.agentRepo.findByDeskId(validated.deskId);
+      if (occupying && occupying.id !== id) {
+        if (!validated.displaceOccupant) {
           throw new DeskAlreadyOccupiedError(validated.deskId, occupying.id);
         }
 
-        // Free previous desk if changed
+        const occupantWork = await this.hasActiveWork(occupying.id);
+        if (occupantWork.isRunning || occupantWork.hasActiveTask) {
+          if (!validated.confirmStop) {
+            throw new AgentConflictError(
+              `Cannot displace occupying agent '${occupying.id}' from desk '${validated.deskId}' while its process is running or a task is in progress. Stop the agent first or confirm stopping active work.`
+            );
+          }
+          await this.stopActiveWorkForAgent(
+            occupying.id,
+            `Displaced from desk '${validated.deskId}'`
+          );
+        }
+        displacedOccupantId = occupying.id;
+      }
+    }
+
+    const { confirmStop: _confirmStop, displaceOccupant, ...repoFields } = validated;
+    const updated = await this.agentRepo.update(id, {
+      ...repoFields,
+      displaceOccupant
+    });
+    if (!updated) {
+      throw new AgentNotFoundError(id);
+    }
+
+    // Keep deskRepo synchronized after transactional agent update
+    if (validated.deskId !== undefined) {
+      if (validated.deskId !== null) {
         if (existing.deskId && existing.deskId !== validated.deskId) {
           await this.deskRepo.update(existing.deskId, { assignedAgentId: null });
         }
-
-        // Assign to new desk
         await this.deskRepo.update(validated.deskId, { assignedAgentId: id });
       } else if (existing.deskId) {
-        // Clearing desk
         await this.deskRepo.update(existing.deskId, { assignedAgentId: null });
       }
     }
 
-    const updated = await this.agentRepo.update(id, validated);
-    if (!updated) {
-      throw new AgentNotFoundError(id);
+    if (displacedOccupantId) {
+      const refreshedDisplaced = await this.agentRepo.findById(displacedOccupantId);
+      if (refreshedDisplaced) {
+        const mergedDisplaced = this.mergeRuntimeSnapshot(refreshedDisplaced);
+        this.events.emit({
+          type: 'agent:updated',
+          agentId: displacedOccupantId,
+          timestamp: new Date().toISOString(),
+          payload: { updates: { deskId: null }, agent: mergedDisplaced }
+        });
+      }
     }
 
     const merged = this.mergeRuntimeSnapshot(updated);
@@ -321,6 +464,9 @@ export class AgentService {
       runtime.stoppedAt = now;
       runtime.exitCode = 0;
       runtime.terminationSignal = payload.signal ?? null;
+      runtime.currentTaskId = null;
+      runtime.currentSessionId = null;
+      runtime.waitingReason = null;
       runtime.updatedAt = now;
 
       await this.agentRepo.update(agentId, { status: runtime.status });
@@ -352,6 +498,9 @@ export class AgentService {
       runtime.stoppedAt = now;
       runtime.exitCode = exitCode;
       runtime.terminationSignal = payload.signal ?? null;
+      runtime.currentTaskId = null;
+      runtime.currentSessionId = null;
+      runtime.waitingReason = null;
       if (!wasAlreadyCrashed || !runtime.lastError) {
         runtime.lastError = `Process exited with code ${exitCode}`;
       }
@@ -390,6 +539,9 @@ export class AgentService {
     }
     const now = new Date().toISOString();
     runtime.stoppedAt = now;
+    runtime.currentTaskId = null;
+    runtime.currentSessionId = null;
+    runtime.waitingReason = null;
     runtime.lastError = payload.error ?? 'Unknown process error';
     runtime.updatedAt = now;
 
@@ -403,7 +555,7 @@ export class AgentService {
     });
   }
 
-  public async archiveAgent(id: string): Promise<Agent> {
+  public async archiveAgent(id: string, options?: ArchiveAgentOptions): Promise<Agent> {
     const existing = await this.agentRepo.findById(id);
     if (!existing) {
       throw new AgentNotFoundError(id);
@@ -411,19 +563,14 @@ export class AgentService {
 
     // Requirement: "Do not silently kill a process on archive."
     const runtime = this.getOrCreateRuntimeState(existing);
-    if (
-      this.processManager.isRunning(id) ||
-      runtime.processStatus === 'running' ||
-      runtime.processStatus === 'starting'
-    ) {
-      throw new AgentConflictError(
-        `Cannot archive agent '${id}' while its process is running (status: ${runtime.processStatus}). Stop the agent before archiving.`
-      );
-    }
-
-    // Unassign desk if assigned
-    if (existing.deskId) {
-      await this.deskRepo.update(existing.deskId, { assignedAgentId: null });
+    const activeWork = await this.hasActiveWork(id);
+    if (activeWork.isRunning || activeWork.hasActiveTask) {
+      if (!options?.confirmStop) {
+        throw new AgentConflictError(
+          `Cannot archive agent '${id}' while its process is running (status: ${runtime.processStatus}). Stop the agent before archiving.`
+        );
+      }
+      await this.stopActiveWorkForAgent(id, 'Agent was archived');
     }
 
     const archived = await this.agentRepo.archive(id);
@@ -431,7 +578,16 @@ export class AgentService {
       throw new AgentNotFoundError(id);
     }
 
+    // Keep deskRepo synchronized after transactional archive
+    if (existing.deskId) {
+      await this.deskRepo.update(existing.deskId, { assignedAgentId: null });
+    }
+
     runtime.status = 'stopped';
+    runtime.processStatus = 'stopped';
+    runtime.currentTaskId = null;
+    runtime.currentSessionId = null;
+    runtime.waitingReason = null;
     runtime.updatedAt = new Date().toISOString();
 
     const merged = this.mergeRuntimeSnapshot(archived);
@@ -446,28 +602,26 @@ export class AgentService {
     return merged;
   }
 
-  public async deleteAgent(id: string): Promise<boolean> {
+  public async deleteAgent(id: string, options?: ArchiveAgentOptions): Promise<boolean> {
     const existing = await this.agentRepo.findById(id);
     if (!existing) {
       return false;
     }
 
-    const runtime = this.getOrCreateRuntimeState(existing);
-    if (
-      this.processManager.isRunning(id) ||
-      runtime.processStatus === 'running' ||
-      runtime.processStatus === 'starting'
-    ) {
-      throw new AgentConflictError(
-        `Cannot delete agent '${id}' while its process is running. Stop the agent before deleting.`
-      );
-    }
-
-    if (existing.deskId) {
-      await this.deskRepo.update(existing.deskId, { assignedAgentId: null });
+    const activeWork = await this.hasActiveWork(id);
+    if (activeWork.isRunning || activeWork.hasActiveTask) {
+      if (!options?.confirmStop) {
+        throw new AgentConflictError(
+          `Cannot delete agent '${id}' while its process is running. Stop the agent before deleting.`
+        );
+      }
+      await this.stopActiveWorkForAgent(id, 'Agent was deleted');
     }
 
     const deleted = await this.agentRepo.delete(id);
+    if (existing.deskId) {
+      await this.deskRepo.update(existing.deskId, { assignedAgentId: null });
+    }
     if (deleted) {
       this.runtimeStates.delete(id);
     }
@@ -644,6 +798,8 @@ export class AgentService {
     runtime.stoppedAt = now;
     runtime.exitCode = payload.exitCode ?? options?.exitCode ?? 0;
     runtime.terminationSignal = payload.signal ?? options?.signal ?? null;
+    runtime.currentTaskId = null;
+    runtime.currentSessionId = null;
     runtime.waitingReason = null;
     runtime.updatedAt = now;
 

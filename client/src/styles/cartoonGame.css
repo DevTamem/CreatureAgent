@@ -885,3 +885,10 @@ dialog.game-modal::backdrop {
 .terminal-process-badge-stopped { background: #f1f5f9; color: #334155; }
 .world-hiring-modal-section { margin-top: 8px; padding-top: 12px; border-top: 2px dashed var(--border-soft); }
 
+/* P14 hiring, customization & safe active-work confirmation */
+.real-cli-profile-notice { margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; }
+.real-process-confirm-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; border: 2px solid #ea580c; color: #9a3412; margin-top: 6px; }
+.real-process-confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hiring-success-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+

@@ -37,6 +37,7 @@ export interface UpdateAgentInput {
   metadata?: Record<string, unknown>;
   archivedAt?: string | null;
   updatedAt?: string;
+  displaceOccupant?: boolean;
 }
 
 export interface CreateDeskInput {

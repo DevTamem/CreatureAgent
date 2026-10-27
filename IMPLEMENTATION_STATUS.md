@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P14 — not started
-- **Last completed phase:** P13 — In-World Workstations & Safe Terminal Connection (2026-10-26)
-- **Overall status:** In progress (14/18 phases complete)
-- **Last verified commit:** `d646ecd` (Updated the IMPLEMENTATION_STATUS file); P13 verified in automated unit, UI, and integration tests on 2026-10-26
+- **Current phase:** P15 — not started (optional; may proceed to P15 or skip to P16 per PLAN.md)
+- **Last completed phase:** P14 — Hiring, Customization & Workspace Assignment (2026-10-27)
+- **Overall status:** In progress (15/18 phases complete)
+- **Last verified commit:** `d646ecd` (Updated the IMPLEMENTATION_STATUS file); P14 verified in automated unit, UI, and integration tests on 2026-10-27
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -115,25 +115,29 @@
   - Connected the in-world workstation terminal overlay (`TerminalPanel` inside `terminal-slide-over`) directly to the real backend Socket.IO terminal session (`terminal:attach`, `terminal:output`, `terminal:input`, `terminal:resize`), forwarding both native xterm.js `onData` and headless/fallback host keystrokes (`terminal-xterm-host`), synchronizing dimensions via `ResizeObserver` and window resize events, and strictly isolating WASD/E/F3 movement and world hotkeys across `TerminalPanel`, `OfficeWorld`, and `Player` while typing (P13.2).
   - Enabled immediate `Escape`-to-close from anywhere inside the workstation terminal overlay (`SlideOverPanel` and `TerminalPanel`), cleanly detaching the socket viewer (`terminal:detach`) without interrupting running background processes, restoring first-person controls and pointer lock on close, and re-attaching on re-inspection with sequence-deduplicated bounded history (P13.3).
   - Added truthful process and connection status badges (`terminal-process-status` with states `reconnecting`, `running`, `exited`, `crashed`, `stopped`), process duration calculation (`formatProcessDuration` and `terminal-exit-duration`), sanitized crash error display (`terminal-crash-error`), reconnection status banner (`terminal-reconnect-banner`), and automatic session re-attachment and state reconciliation upon network recovery or backend restart (P13.4).
+- **P14 — Hiring, customization & workspace assignment:**
+  - Implemented end-to-end hiring at empty desks (`HiringView` in both 2D tab and 3D `world-hiring-modal`) with server-side validation of `workspace` against `allowedWorkspaceRoots` (`assertWorkspaceAllowed` in `createAgent` and `updateAgent`) and approved CLI profile (`ApprovedProfileIdSchema`), transactional desk assignment in SQLite, appearance after server confirmation, and explicit confirmation gates (`hiring-confirm-real-process`, `agent-confirm-real-start-*`, `terminal-confirm-real-start`) before launching any real CLI process (`profileId !== 'mock'`) (P14.1).
+  - Centralized the finite creature species and appearance catalog (`CREATURE_SPECIES_CATALOG`, `isSafeCatalogId`, `resolveCreatureAppearance`, and `SafeAgentMetadataSchema`) in `@creature/shared`, rejecting arbitrary model/mesh paths (`modelPath`, `modelUrl`, `meshPath`, `meshUrl`, `gltfPath`, `glbPath`, or path-like IDs), rendering identical species and coat colors across 2D (`HiringView`, `AgentCard`, `AgentManagementView` edit modal with live preview and appearance swatches) and 3D (`getCreatureSpeciesVisualSpec`, `bindWorkstationsToBackend`, `CreatureModel`), and falling back safely to `'default'` when unknown or corrupted DB values are encountered (P14.2).
+  - Implemented safe archive and desk/workspace/profile reassignment protection (`hasActiveWork`, `stopActiveWorkForAgent`, `confirmStop`, `displaceOccupant`) across `AgentService`, `SqliteAgentRepository`, `TaskService`, `AgentCard`, `AgentManagementView`, and `App` (`world-desk-panel`), requiring explicit confirmation when an agent (or displaced desk occupant) has a running process or `in_progress` task, stopping active processes cleanly without leaving orphans, reconciling interrupted tasks to `failed` while preserving full task and attempt history, and updating `agents.desk_id` and `desks.assigned_agent_id` atomically inside SQLite transactions (P14.3).
 
-## P13 Implementation Session (2026-10-26)
-- **Phase attempted:** P13 — In-World Workstations & Safe Terminal Connection
+## P14 Implementation Session (2026-10-27)
+- **Phase attempted:** P14 — Hiring, Customization & Workspace Assignment
 - **Files changed:**
-  - New: `client/src/world/worldTerminal.test.tsx` (7 tests covering P13.1–P13.4 workstation computer inspection, empty-desk hiring modal, stopped-agent state, authentic PTY streaming, raw keystroke forwarding, WASD/E hotkey isolation, resize sync, Escape-to-close detach/re-open, and reconnecting/running/exited/crashed status badges with duration)
-  - Edited: `client/src/world/workstationBinding.ts` (`resolveWorkstationComputerInspection`), `client/src/components/terminal/TerminalPanel.tsx` (`formatProcessDuration`, `TerminalProcessBadgeState`, `terminal-process-status`, `terminal-stopped-banner`, `terminal-reconnect-banner`, `terminal-exit-duration`, `terminal-crash-error`, raw keystroke forwarding on `terminal-xterm-host`, Escape-to-close forwarding, and reconnect/restart reconciliation), `client/src/components/primitives/SlideOverPanel.tsx` (allow `Escape` inside `.terminal-panel` to dismiss overlay), `client/src/components/hiring/HiringView.tsx` (`initialDeskId` and `onHired` support for in-world empty-desk hiring), `client/src/world/OfficeWorld.tsx` (`isEditableOrOverlayTarget` hotkey isolation and `WorldFallback` workstation computer actions), `client/src/world/Player.tsx` (overlay/input target hotkey guard), `client/src/App.tsx` (`handleWorldInteract` using `resolveWorkstationComputerInspection`, in-world `world-hiring-modal`, suppression of false-alarm `PROCESS_NOT_FOUND` global error toasts on stopped workstation attach probes), `client/src/styles/cartoonGame.css` (P13 badge, banner, and modal styles)
+  - New: `client/src/world/hiringCustomization.test.tsx` (3 comprehensive end-to-end UI/world tests covering P14.1–P14.3)
+  - Edited: `shared/src/schemas/agent.ts` (shared `CREATURE_SPECIES_CATALOG`, `resolveCreatureAppearance`, `isSafeCatalogId`, `SafeAgentMetadataSchema`, `confirmStop`, `displaceOccupant`, `ArchiveAgentSchema`), `server/src/repositories/interfaces.ts` (`displaceOccupant` on `UpdateAgentInput`), `server/src/repositories/sqlite/agentRepository.ts` (transactional `create`, `update`, `archive`, `delete` syncing `desks.assigned_agent_id` and sanitizing `species_id`/`appearance_id` on read), `server/src/services/agentService.ts` (`setTaskRepository`, `hasActiveWork`, `stopActiveWorkForAgent`, workspace validation on create/update, active-work conflict protection on archive/reassignment), `server/src/services/taskService.ts` (link `taskRepo` to `agentService`; mark signal-terminated process exits as `failed`), `server/src/routes/agentRoutes.ts` (`ArchiveAgentSchema` parsing on archive/delete), `server/src/services/agentService.test.ts` (P14.1–P14.3 backend unit tests), `client/src/api/apiClient.ts` (`archiveAgent` options), `client/src/domain/creatures.ts` & `client/src/world/workstationBinding.ts` (shared catalog & `resolveCreatureAppearance` integration), `client/src/components/hiring/HiringView.tsx` (real CLI notice and post-hire start confirmation gate), `client/src/components/agents/AgentCard.tsx` (real CLI start confirmation and active-work archive confirmation), `client/src/components/agents/AgentManagementView.tsx` (edit modal appearance swatches, live preview card, and active-work reassignment confirmation), `client/src/components/terminal/TerminalPanel.tsx` (real CLI start confirmation), `client/src/App.tsx` (in-world edit wiring, `world-desk-panel` active-work reassignment confirmation, and multi-agent desk state refresh), `client/src/styles/cartoonGame.css` (P14 confirmation and notice styles)
 - **Commands/tests run:**
   - `npm run typecheck`: passed (`tsc -b`, 0 errors).
   - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npx vitest run client`: passed (8 test files, 71 client tests passed, including 7 new P13 tests in `worldTerminal.test.tsx`).
+  - `npx vitest run client shared`: passed (19 test files, 148 tests passed, including `hiringCustomization.test.tsx`).
+  - `npx vitest run server/src/services server/src/repositories server/src/terminal server/src/utils`: passed (7 test files, 57 server unit tests passed, including P14.1–P14.3 in `agentService.test.ts`).
   - `npm run build -w @creature/client`: passed (`tsc -b && vite build`, production bundle built cleanly).
 
 ## Blockers / known issues
-- None blocking progression to Phase 14.
+- None blocking progression to Phase 15 (optional) or Phase 16.
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides an intuitive "Click to look around" prompt.
 - 3D bundle: `client/vite.config.ts` splits `vendor-three`, `vendor-xterm`, `vendor-rapier` and lazy `OfficeWorld` chunk (`33.14 kB`).
 
 ## Exact next action
-1. Start the next session with the standard prompt for **P14** (`phases/P14-hiring-customization.md`).
-2. Read only `phases/P14-hiring-customization.md` and inspect existing code before making changes.
-3. Implement Phase 14: in-world & dashboard hiring, appearance customization, and workspace assignment.
-4. Run relevant tests, typecheck, lint, update `IMPLEMENTATION_STATUS.md`, and stop.
+1. Start the next session with the standard prompt for **P15** (`phases/P15-optional-github.md`) or, if skipping optional GitHub integration, **P16** (`phases/P16-polish-acceptance.md`).
+2. Read only the target phase file inside `phases/` and inspect existing code before making changes.
+3. Implement only that phase, run relevant tests, typecheck, lint, update `IMPLEMENTATION_STATUS.md`, and stop.

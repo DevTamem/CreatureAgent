@@ -197,10 +197,13 @@ export class CreatureApiClient {
     });
   }
 
-  public async archiveAgent(id: string): Promise<Agent> {
+  public async archiveAgent(
+    id: string,
+    options: { confirmStop?: boolean } = {}
+  ): Promise<Agent> {
     return this.request<Agent>(`/api/agents/${encodeURIComponent(id)}/archive`, {
       method: 'POST',
-      body: JSON.stringify({})
+      body: JSON.stringify(options)
     });
   }
 

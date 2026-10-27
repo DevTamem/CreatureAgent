@@ -11,8 +11,10 @@ import {
   CREATURE_SPECIES_CATALOG,
   getSpeciesMeta,
   PROFILE_DISPLAY_INFO,
+  resolveCreatureAppearance,
   ROLE_PRESETS
 } from '../../domain/creatures.js';
+import type { StartAgentRequestDto } from '../../api/apiClient.js';
 import {
   handleFormBlurCapture,
   handleFormInput,
@@ -27,6 +29,8 @@ export interface HiringViewProps {
   onNavigateAgents: () => void;
   initialDeskId?: string | null;
   onHired?: (agent: Agent) => void;
+  onStartAgent?: (id: string, options?: StartAgentRequestDto) => Promise<void>;
+  onOpenTerminal?: (agent: Agent) => void;
 }
 
 export function HiringView({
@@ -36,7 +40,9 @@ export function HiringView({
   onHireAgent,
   onNavigateAgents,
   initialDeskId = null,
-  onHired
+  onHired,
+  onStartAgent,
+  onOpenTerminal
 }: HiringViewProps): React.ReactElement {
   const allowedRoots = config?.allowedWorkspaceRoots?.length
     ? config.allowedWorkspaceRoots
@@ -64,11 +70,13 @@ export function HiringView({
   const submitLockRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastHired, setLastHired] = useState<Agent | null>(null);
+  const [confirmingRealStart, setConfirmingRealStart] = useState(false);
+  const [isStartingHired, setIsStartingHired] = useState(false);
+  const [hiredProcessStarted, setHiredProcessStarted] = useState(false);
 
-  const speciesMeta = getSpeciesMeta(selectedSpeciesId);
-  const currentAppearance =
-    speciesMeta.appearances.find((a) => a.id === selectedAppearanceId) ??
-    speciesMeta.appearances[0];
+  const resolvedAppearance = resolveCreatureAppearance(selectedSpeciesId, selectedAppearanceId);
+  const speciesMeta = resolvedAppearance.species;
+  const currentAppearance = resolvedAppearance.appearance;
 
   const handleSelectSpecies = (speciesId: string) => {
     setSelectedSpeciesId(speciesId);
@@ -92,13 +100,15 @@ export function HiringView({
     setIsSubmitting(true);
     setErrorMsg(null);
     setLastHired(null);
+    setConfirmingRealStart(false);
+    setHiredProcessStarted(false);
 
     try {
       const hired = await onHireAgent({
         name: name.trim(),
         role: role.trim() || speciesMeta.defaultRole,
-        speciesId: selectedSpeciesId,
-        appearanceId: selectedAppearanceId,
+        speciesId: speciesMeta.id,
+        appearanceId: currentAppearance.id,
         deskId: deskId ? deskId : null,
         profileId,
         workspace: resolvedWorkspace,
@@ -114,6 +124,27 @@ export function HiringView({
     } finally {
       submitLockRef.current = false;
       setIsSubmitting(false);
+    }
+  };
+
+  const handleRequestStartHired = async () => {
+    if (!lastHired || !onStartAgent || isStartingHired) return;
+    if (lastHired.profileId !== 'mock' && !confirmingRealStart) {
+      setConfirmingRealStart(true);
+      return;
+    }
+    setIsStartingHired(true);
+    setErrorMsg(null);
+    try {
+      const options: StartAgentRequestDto =
+        lastHired.profileId === 'mock' ? { mockScenario: 'input_echo' } : {};
+      await onStartAgent(lastHired.id, options);
+      setConfirmingRealStart(false);
+      setHiredProcessStarted(true);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to start process');
+    } finally {
+      setIsStartingHired(false);
     }
   };
 
@@ -147,16 +178,75 @@ export function HiringView({
         >
           <div>
             🎉 <strong>{lastHired.name}</strong> ({lastHired.role}) has joined the office at{' '}
-            <code>{lastHired.workspace}</code>!
+            <code>{lastHired.workspace}</code>
+            {lastHired.deskId ? ` (Assigned to ${lastHired.deskId})` : ''}!
+            {hiredProcessStarted && (
+              <span data-testid="hiring-process-started-badge"> • ⚡ Process Running</span>
+            )}
           </div>
-          <button
-            type="button"
-            className="game-btn game-btn-xs game-btn-primary"
-            onClick={onNavigateAgents}
-            data-testid="hiring-inspect-agent-btn"
-          >
-            Inspect in Roster →
-          </button>
+          <div className="hiring-success-actions">
+            {onStartAgent && !hiredProcessStarted && !confirmingRealStart && (
+              <button
+                type="button"
+                className="game-btn game-btn-xs game-btn-success"
+                onClick={() => void handleRequestStartHired()}
+                disabled={isStartingHired}
+                data-testid="hiring-start-agent-btn"
+              >
+                ▶ Start Agent Process
+              </button>
+            )}
+            {onOpenTerminal && (
+              <button
+                type="button"
+                className="game-btn game-btn-xs game-btn-secondary"
+                onClick={() => onOpenTerminal(lastHired)}
+                data-testid="hiring-open-terminal-btn"
+              >
+                💻 Open Terminal
+              </button>
+            )}
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-primary"
+              onClick={onNavigateAgents}
+              data-testid="hiring-inspect-agent-btn"
+            >
+              Inspect in Roster →
+            </button>
+          </div>
+          {confirmingRealStart && (
+            <div
+              className="real-process-confirm-box"
+              role="alert"
+              data-testid="hiring-confirm-real-process"
+            >
+              <div>
+                <strong>⚠️ Confirm Real CLI Launch:</strong> Start allowlisted CLI{' '}
+                <code>{lastHired.profileId}</code> in workspace <code>{lastHired.workspace}</code>?
+              </div>
+              <div className="real-process-confirm-actions">
+                <button
+                  type="button"
+                  className="game-btn game-btn-xs game-btn-success"
+                  onClick={() => void handleRequestStartHired()}
+                  disabled={isStartingHired}
+                  data-testid="hiring-confirm-real-start-btn"
+                >
+                  {isStartingHired ? 'Starting...' : '✅ Confirm & Launch Real CLI'}
+                </button>
+                <button
+                  type="button"
+                  className="game-btn game-btn-xs game-btn-secondary"
+                  onClick={() => setConfirmingRealStart(false)}
+                  disabled={isStartingHired}
+                  data-testid="hiring-cancel-real-start-btn"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -341,6 +431,16 @@ export function HiringView({
             <small className="field-hint">
               {PROFILE_DISPLAY_INFO[profileId]?.description}
             </small>
+            {profileId !== 'mock' && (
+              <div
+                className="real-cli-profile-notice"
+                data-testid="hire-real-cli-notice"
+              >
+                🔒 <strong>Real CLI Profile:</strong> Hiring saves the agent in <code>idle</code> /{' '}
+                <code>stopped</code> state. Starting a real CLI process requires explicit
+                confirmation.
+              </div>
+            )}
           </div>
 
           <div className="form-row-2">

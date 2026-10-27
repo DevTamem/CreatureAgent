@@ -57,6 +57,7 @@ export class TaskService {
     eventEmitter?: IAgentEventEmitter
   ) {
     this.events = eventEmitter ?? new AgentEventEmitter();
+    this.agentService.setTaskRepository?.(this.taskRepo);
 
     // Listen to agent lifecycle / process termination to complete or fail active tasks
     this.events.on('process:exit', (evt) => {
@@ -676,7 +677,7 @@ export class TaskService {
     const task = await this.taskRepo.findById(taskId);
     if (!task) return;
 
-    if (exitCode === 0) {
+    if (exitCode === 0 && !payload.signal) {
       // Completed successfully
       await this.attemptRepo.update(attemptId, {
         status: 'completed',
@@ -713,8 +714,10 @@ export class TaskService {
         payload: { status: 'completed', task: updated }
       });
     } else {
-      // Failed with non-zero exit code
-      const errorMsg = `Process exited with code ${exitCode}`;
+      // Failed with non-zero exit code or terminated by signal
+      const errorMsg = payload.signal
+        ? `Process terminated by signal ${payload.signal}`
+        : `Process exited with code ${exitCode}`;
       await this.attemptRepo.update(attemptId, {
         status: 'failed',
         endedAt: now,

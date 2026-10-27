@@ -102,6 +102,7 @@ export function TerminalPanel({
   const [commandInput, setCommandInput] = useState<string>('');
   const [attachError, setAttachError] = useState<string | null>(null);
   const [isBusyAction, setIsBusyAction] = useState<boolean>(false);
+  const [confirmingRealStart, setConfirmingRealStart] = useState<boolean>(false);
 
   const updateViewerState = useCallback(
     (next: 'attaching' | 'attached' | 'detached' | 'exited') => {
@@ -496,9 +497,14 @@ export function TerminalPanel({
     setCommandInput('');
   };
 
-  const handleStartClick = async () => {
+  const handleStartClick = async (confirmedReal = false) => {
     if (!onStartProcess || isBusyAction) return;
+    if (agent.profileId !== 'mock' && !confirmedReal) {
+      setConfirmingRealStart(true);
+      return;
+    }
     setIsBusyAction(true);
+    setConfirmingRealStart(false);
     setAttachError(null);
     setExitInfo(null);
     try {
@@ -712,7 +718,7 @@ export function TerminalPanel({
               <button
                 type="button"
                 className="game-btn game-btn-xs game-btn-success"
-                onClick={() => void handleStartClick()}
+                onClick={() => void handleStartClick(false)}
                 disabled={isBusyAction}
                 title="Start agent process on the backend"
                 data-testid="terminal-start-btn"
@@ -723,6 +729,39 @@ export function TerminalPanel({
           )}
         </div>
       </header>
+
+      {confirmingRealStart && !isProcessRunning && (
+        <div
+          className="terminal-banner terminal-banner-warning"
+          role="alert"
+          data-testid="terminal-confirm-real-start"
+        >
+          <div>
+            <strong>⚠️ Confirm Real CLI Launch:</strong> Start allowlisted CLI{' '}
+            <code>{agent.profileId}</code> in workspace <code>{agent.workspace}</code>?
+          </div>
+          <div className="real-process-confirm-actions">
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-success"
+              onClick={() => void handleStartClick(true)}
+              disabled={isBusyAction}
+              data-testid="terminal-confirm-real-start-btn"
+            >
+              ✅ Confirm & Start Real Process
+            </button>
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-secondary"
+              onClick={() => setConfirmingRealStart(false)}
+              disabled={isBusyAction}
+              data-testid="terminal-cancel-real-start-btn"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {isSocketReconnecting && (
         <div
@@ -756,7 +795,7 @@ export function TerminalPanel({
             <button
               type="button"
               className="game-btn game-btn-xs game-btn-success"
-              onClick={() => void handleStartClick()}
+              onClick={() => void handleStartClick(false)}
               disabled={isBusyAction}
               data-testid="terminal-stopped-start-btn"
             >

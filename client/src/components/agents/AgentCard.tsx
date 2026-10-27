@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import type { Agent, Desk, Task } from '@creature/shared';
 import {
   deriveVisualAgentStatus,
-  getSpeciesMeta,
   getVisualStatusMeta,
   PROFILE_DISPLAY_INFO,
+  resolveCreatureAppearance,
   sanitizeErrorMessage
 } from '../../domain/creatures.js';
 import type { StartAgentRequestDto } from '../../api/apiClient.js';
@@ -16,7 +16,7 @@ export interface AgentCardProps {
   onStart: (agentId: string, options?: StartAgentRequestDto) => Promise<void>;
   onStop: (agentId: string) => Promise<void>;
   onEdit: (agent: Agent) => void;
-  onArchive: (agentId: string) => Promise<void>;
+  onArchive: (agentId: string, options?: { confirmStop?: boolean }) => Promise<void>;
   onOpenTerminal: (agent: Agent) => void;
 }
 
@@ -31,12 +31,14 @@ export function AgentCard({
   onOpenTerminal
 }: AgentCardProps): React.ReactElement {
   const [isBusy, setIsBusy] = useState(false);
+  const [confirmingRealStart, setConfirmingRealStart] = useState(false);
+  const [confirmingArchiveStop, setConfirmingArchiveStop] = useState(false);
   const [selectedMockScenario, setSelectedMockScenario] =
     useState<NonNullable<StartAgentRequestDto['mockScenario']>>('input_echo');
 
-  const species = getSpeciesMeta(agent.speciesId);
-  const appearance =
-    species.appearances.find((a) => a.id === agent.appearanceId) ?? species.appearances[0];
+  const resolvedAppearance = resolveCreatureAppearance(agent.speciesId, agent.appearanceId);
+  const species = resolvedAppearance.species;
+  const appearance = resolvedAppearance.appearance;
   const visualStatus = deriveVisualAgentStatus(agent, tasks);
   const statusMeta = getVisualStatusMeta(visualStatus);
 
@@ -48,16 +50,25 @@ export function AgentCard({
 
   const sanitizedError = sanitizeErrorMessage(agent.lastError);
   const isRunning = agent.processStatus === 'running' || agent.processStatus === 'starting';
+  const hasActiveTask =
+    Boolean(agent.currentTaskId) ||
+    tasks.some((t) => t.assignedAgentId === agent.id && t.status === 'in_progress');
+  const hasActiveWork = isRunning || hasActiveTask;
   const isArchived = Boolean(agent.archivedAt);
   const profileInfo = PROFILE_DISPLAY_INFO[agent.profileId] ?? PROFILE_DISPLAY_INFO.mock;
 
-  const handleStart = async () => {
+  const handleStart = async (confirmedReal = false) => {
     if (isBusy) return;
+    if (agent.profileId !== 'mock' && !confirmedReal) {
+      setConfirmingRealStart(true);
+      return;
+    }
     setIsBusy(true);
     try {
       const options: StartAgentRequestDto =
         agent.profileId === 'mock' ? { mockScenario: selectedMockScenario } : {};
       await onStart(agent.id, options);
+      setConfirmingRealStart(false);
     } finally {
       setIsBusy(false);
     }
@@ -68,16 +79,26 @@ export function AgentCard({
     setIsBusy(true);
     try {
       await onStop(agent.id);
+      setConfirmingArchiveStop(false);
     } finally {
       setIsBusy(false);
     }
   };
 
-  const handleArchive = async () => {
-    if (isBusy || isRunning) return;
+  const handleArchive = async (confirmStop = false) => {
+    if (isBusy) return;
+    if (hasActiveWork && !confirmStop) {
+      setConfirmingArchiveStop(true);
+      return;
+    }
     setIsBusy(true);
     try {
-      await onArchive(agent.id);
+      if (confirmStop) {
+        await onArchive(agent.id, { confirmStop: true });
+      } else {
+        await onArchive(agent.id);
+      }
+      setConfirmingArchiveStop(false);
     } finally {
       setIsBusy(false);
     }
@@ -213,6 +234,74 @@ export function AgentCard({
         </div>
       )}
 
+      {/* Real CLI Launch Confirmation */}
+      {confirmingRealStart && !isRunning && (
+        <div
+          className="real-process-confirm-box"
+          role="alert"
+          data-testid={`agent-confirm-real-start-${agent.id}`}
+        >
+          <div>
+            <strong>⚠️ Confirm Real CLI Launch:</strong> Start allowlisted CLI{' '}
+            <code>{agent.profileId}</code> in workspace <code>{agent.workspace}</code>?
+          </div>
+          <div className="real-process-confirm-actions">
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-success"
+              onClick={() => void handleStart(true)}
+              disabled={isBusy}
+              data-testid={`agent-confirm-real-start-btn-${agent.id}`}
+            >
+              ✅ Confirm & Start Real Process
+            </button>
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-secondary"
+              onClick={() => setConfirmingRealStart(false)}
+              disabled={isBusy}
+              data-testid={`agent-cancel-real-start-btn-${agent.id}`}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Safe Archive Confirmation when Active Work Exists */}
+      {confirmingArchiveStop && (
+        <div
+          className="real-process-confirm-box"
+          role="alert"
+          data-testid={`agent-archive-confirm-${agent.id}`}
+        >
+          <div>
+            <strong>⚠️ Active Work in Progress:</strong> {agent.name} has a running process or
+            active task. Stop active work before archiving (task history will be preserved)?
+          </div>
+          <div className="real-process-confirm-actions">
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-danger"
+              onClick={() => void handleArchive(true)}
+              disabled={isBusy}
+              data-testid={`agent-confirm-stop-archive-btn-${agent.id}`}
+            >
+              ⏹ Stop Active Work & Archive
+            </button>
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-secondary"
+              onClick={() => setConfirmingArchiveStop(false)}
+              disabled={isBusy}
+              data-testid={`agent-cancel-archive-btn-${agent.id}`}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Card Actions Footer */}
       {!isArchived ? (
         <footer className="agent-card-footer">
@@ -240,7 +329,7 @@ export function AgentCard({
                 <button
                   type="button"
                   className="game-btn game-btn-sm game-btn-success"
-                  onClick={() => void handleStart()}
+                  onClick={() => void handleStart(false)}
                   disabled={isBusy}
                   data-testid={`agent-start-btn-${agent.id}`}
                 >
@@ -282,11 +371,11 @@ export function AgentCard({
             <button
               type="button"
               className="game-btn game-btn-sm game-btn-ghost"
-              onClick={() => void handleArchive()}
-              disabled={isBusy || isRunning}
+              onClick={() => void handleArchive(false)}
+              disabled={isBusy}
               title={
-                isRunning
-                  ? 'Stop the running process before archiving this creature'
+                hasActiveWork
+                  ? 'Confirm stopping active work before archiving this creature'
                   : 'Archive creature agent'
               }
               data-testid={`agent-archive-btn-${agent.id}`}

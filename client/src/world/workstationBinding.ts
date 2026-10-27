@@ -7,7 +7,7 @@
 import type { Agent, Desk, Task } from '@creature/shared';
 import {
   deriveVisualAgentStatus,
-  getSpeciesMeta,
+  resolveCreatureAppearance,
   type VisualAgentStatus
 } from '../domain/creatures.js';
 import { deskLocalToWorld } from './interaction.js';
@@ -279,10 +279,8 @@ export function getCreatureSpeciesVisualSpec(
   speciesId: string | undefined | null,
   appearanceId: string | undefined | null
 ): CreatureSpeciesVisualSpec {
-  const meta = getSpeciesMeta(speciesId);
-  const appearance =
-    meta.appearances.find((a) => a.id === appearanceId) ?? meta.appearances[0];
-  const primaryColor = appearance?.colorHex ?? meta.primaryColor;
+  const resolved = resolveCreatureAppearance(speciesId, appearanceId);
+  const { species: meta, appearance, primaryColor } = resolved;
 
   switch (meta.id) {
     case 'species-fox':

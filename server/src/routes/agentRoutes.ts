@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
-import { WaitingReasonSchema } from '@creature/shared';
+import { ArchiveAgentSchema, WaitingReasonSchema } from '@creature/shared';
 import type { AgentService } from '../services/agentService.js';
 import { AgentNotFoundError } from '../domain/errors.js';
 
@@ -125,7 +125,8 @@ export function createAgentRouter(agentService: AgentService): Router {
   router.post('/:id/archive', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
-      const archived = await agentService.archiveAgent(id);
+      const validated = ArchiveAgentSchema.parse(req.body ?? {});
+      const archived = await agentService.archiveAgent(id, validated);
       res.json(archived);
     } catch (err) {
       next(err);
@@ -187,7 +188,8 @@ export function createAgentRouter(agentService: AgentService): Router {
   router.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
-      const archived = await agentService.archiveAgent(id);
+      const validated = ArchiveAgentSchema.parse(req.body ?? {});
+      const archived = await agentService.archiveAgent(id, validated);
       res.json(archived);
     } catch (err) {
       next(err);

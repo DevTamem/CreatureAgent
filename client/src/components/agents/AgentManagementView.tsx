@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   APPROVED_PROFILE_IDS,
   type Agent,
@@ -12,6 +12,7 @@ import {
 import {
   CREATURE_SPECIES_CATALOG,
   getSpeciesMeta,
+  resolveCreatureAppearance,
   ROLE_PRESETS
 } from '../../domain/creatures.js';
 import type { StartAgentRequestDto } from '../../api/apiClient.js';
@@ -32,11 +33,22 @@ export interface AgentManagementViewProps {
   onToggleIncludeArchived: (next: boolean) => void;
   onCreateAgent: (input: CreateAgentDto) => Promise<Agent>;
   onUpdateAgent: (id: string, updates: UpdateAgentDto) => Promise<Agent>;
-  onArchiveAgent: (id: string) => Promise<void>;
+  onArchiveAgent: (id: string, options?: { confirmStop?: boolean }) => Promise<void>;
   onStartAgent: (id: string, options?: StartAgentRequestDto) => Promise<void>;
   onStopAgent: (id: string) => Promise<void>;
   onOpenTerminal: (agent: Agent) => void;
   onNavigateHiring: () => void;
+  initialEditAgentId?: string | null;
+  onClearInitialEditAgent?: () => void;
+}
+
+function agentHasActiveWork(agent: Agent | undefined | null, tasks: readonly Task[]): boolean {
+  if (!agent) return false;
+  const isRunning = agent.processStatus === 'running' || agent.processStatus === 'starting';
+  const hasActiveTask =
+    Boolean(agent.currentTaskId) ||
+    tasks.some((t) => t.assignedAgentId === agent.id && t.status === 'in_progress');
+  return isRunning || hasActiveTask;
 }
 
 export function AgentManagementView({
@@ -52,12 +64,15 @@ export function AgentManagementView({
   onStartAgent,
   onStopAgent,
   onOpenTerminal,
-  onNavigateHiring
+  onNavigateHiring,
+  initialEditAgentId = null,
+  onClearInitialEditAgent
 }: AgentManagementViewProps): React.ReactElement {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirmingEditStop, setConfirmingEditStop] = useState(false);
 
   const defaultRoot = config?.allowedWorkspaceRoots[0] ?? './workspaces/default';
 
@@ -72,6 +87,7 @@ export function AgentManagementView({
 
   const openCreateModal = () => {
     setFormError(null);
+    setConfirmingEditStop(false);
     setName('');
     setRole('Full-Stack Builder');
     setSpeciesId('species-fox');
@@ -84,15 +100,26 @@ export function AgentManagementView({
 
   const openEditModal = (agent: Agent) => {
     setFormError(null);
+    setConfirmingEditStop(false);
+    const resolved = resolveCreatureAppearance(agent.speciesId, agent.appearanceId);
     setName(agent.name);
     setRole(agent.role);
-    setSpeciesId(agent.speciesId);
-    setAppearanceId(agent.appearanceId);
+    setSpeciesId(resolved.speciesId);
+    setAppearanceId(resolved.appearanceId);
     setDeskId(agent.deskId ?? '');
     setProfileId(agent.profileId);
     setWorkspace(agent.workspace);
     setEditingAgent(agent);
   };
+
+  useEffect(() => {
+    if (!initialEditAgentId) return;
+    const target = agents.find((a) => a.id === initialEditAgentId && !a.archivedAt);
+    if (target) {
+      openEditModal(target);
+      onClearInitialEditAgent?.();
+    }
+  }, [agents, initialEditAgentId, onClearInitialEditAgent]);
 
   const handleSpeciesChange = (nextSpeciesId: string) => {
     setSpeciesId(nextSpeciesId);
@@ -125,10 +152,26 @@ export function AgentManagementView({
     }
   };
 
-  const handleEditSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const executeEditSave = async (confirmStopFlag: boolean) => {
     if (!editingAgent || isSubmitting) return;
-    if (!syncFormRequiredFieldsOnSubmit(e.currentTarget)) return;
+    const nextDeskId = deskId ? deskId : null;
+    const occupying = nextDeskId
+      ? agents.find((a) => a.deskId === nextDeskId && a.id !== editingAgent.id && !a.archivedAt)
+      : undefined;
+
+    const isReassigningDesk = nextDeskId !== (editingAgent.deskId ?? null);
+    const nextWorkspace = workspace.trim() || defaultRoot;
+    const isChangingEnv =
+      nextWorkspace !== editingAgent.workspace || profileId !== editingAgent.profileId;
+
+    const needsActiveStopConfirmation =
+      ((isReassigningDesk || isChangingEnv) && agentHasActiveWork(editingAgent, tasks)) ||
+      (Boolean(occupying) && agentHasActiveWork(occupying, tasks));
+
+    if (needsActiveStopConfirmation && !confirmStopFlag) {
+      setConfirmingEditStop(true);
+      return;
+    }
 
     setIsSubmitting(true);
     setFormError(null);
@@ -138,10 +181,13 @@ export function AgentManagementView({
         role: role.trim() || 'Engineer',
         speciesId,
         appearanceId,
-        deskId: deskId ? deskId : null,
+        deskId: nextDeskId,
         profileId,
-        workspace: workspace.trim() || defaultRoot
+        workspace: nextWorkspace,
+        ...(occupying ? { displaceOccupant: true } : {}),
+        ...(confirmStopFlag ? { confirmStop: true } : {})
       });
+      setConfirmingEditStop(false);
       setEditingAgent(null);
     } catch (err: unknown) {
       setFormError(err instanceof Error ? err.message : 'Failed to update agent');
@@ -150,7 +196,16 @@ export function AgentManagementView({
     }
   };
 
-  const currentSpeciesMeta = getSpeciesMeta(speciesId);
+  const handleEditSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!editingAgent || isSubmitting) return;
+    if (!syncFormRequiredFieldsOnSubmit(e.currentTarget)) return;
+    await executeEditSave(false);
+  };
+
+  const currentAppearanceResolved = resolveCreatureAppearance(speciesId, appearanceId);
+  const currentSpeciesMeta = currentAppearanceResolved.species;
+  const currentAppearanceMeta = currentAppearanceResolved.appearance;
 
   return (
     <section className="dashboard-view" data-testid="agent-management-view">
@@ -461,27 +516,87 @@ export function AgentManagementView({
             </div>
 
             <div className="form-field">
-              <label htmlFor="edit-agent-desk">Desk Assignment</label>
+              <label htmlFor="edit-agent-appearance">Appearance Variant</label>
               <select
-                id="edit-agent-desk"
+                id="edit-agent-appearance"
                 className="game-select"
-                value={deskId}
-                onChange={(e) => setDeskId(e.target.value)}
-                data-testid="edit-agent-desk-select"
+                value={appearanceId}
+                onChange={(e) => setAppearanceId(e.target.value)}
+                data-testid="edit-agent-appearance-select"
               >
-                <option value="">Unassigned (Roaming)</option>
-                {desks.map((d) => {
-                  const occupant = agents.find(
-                    (a) => a.deskId === d.id && a.id !== editingAgent?.id && !a.archivedAt
-                  );
-                  return (
-                    <option key={d.id} value={d.id} disabled={Boolean(occupant)}>
-                      {d.name} {occupant ? `(Occupied by ${occupant.name})` : '(Available)'}
-                    </option>
-                  );
-                })}
+                {currentSpeciesMeta.appearances.map((ap) => (
+                  <option key={ap.id} value={ap.id}>
+                    {ap.label}
+                  </option>
+                ))}
               </select>
             </div>
+          </div>
+
+          <div className="appearance-swatch-row" data-testid="edit-appearance-swatch-row">
+            {currentSpeciesMeta.appearances.map((ap) => (
+              <button
+                key={ap.id}
+                type="button"
+                className={`appearance-chip ${
+                  ap.id === currentAppearanceMeta.id ? 'appearance-chip-selected' : ''
+                }`}
+                onClick={() => setAppearanceId(ap.id)}
+                data-testid={`edit-select-appearance-${ap.id}`}
+              >
+                <span
+                  className="appearance-dot"
+                  style={{ backgroundColor: ap.colorHex }}
+                  aria-hidden="true"
+                />
+                <span>{ap.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="creature-preview-stage" data-testid="edit-agent-preview-card">
+            <div
+              className="creature-preview-badge"
+              style={{
+                backgroundColor: currentSpeciesMeta.surfaceColor,
+                borderColor: currentAppearanceMeta.colorHex
+              }}
+            >
+              <span>{currentSpeciesMeta.emoji}</span>
+            </div>
+            <div>
+              <h4>{name.trim() || editingAgent?.name || `New ${currentSpeciesMeta.name}`}</h4>
+              <p>
+                {role} • {currentAppearanceMeta.label} • Profile: <code>{profileId}</code>
+              </p>
+            </div>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="edit-agent-desk">Desk Assignment</label>
+            <select
+              id="edit-agent-desk"
+              className="game-select"
+              value={deskId}
+              onChange={(e) => {
+                setDeskId(e.target.value);
+                setConfirmingEditStop(false);
+              }}
+              data-testid="edit-agent-desk-select"
+            >
+              <option value="">Unassigned (Roaming)</option>
+              {desks.map((d) => {
+                const occupant = agents.find(
+                  (a) => a.deskId === d.id && a.id !== editingAgent?.id && !a.archivedAt
+                );
+                return (
+                  <option key={d.id} value={d.id}>
+                    {d.name}{' '}
+                    {occupant ? `(Occupied by ${occupant.name} — Reassign)` : '(Available)'}
+                  </option>
+                );
+              })}
+            </select>
           </div>
 
           <div className="form-row-2">
@@ -504,7 +619,10 @@ export function AgentManagementView({
                 id="edit-agent-profile"
                 className="game-select"
                 value={profileId}
-                onChange={(e) => setProfileId(e.target.value as ApprovedProfileId)}
+                onChange={(e) => {
+                  setProfileId(e.target.value as ApprovedProfileId);
+                  setConfirmingEditStop(false);
+                }}
                 data-testid="edit-agent-profile-select"
               >
                 {APPROVED_PROFILE_IDS.map((pid) => (
@@ -524,16 +642,56 @@ export function AgentManagementView({
               className="game-input"
               required
               value={workspace}
-              onChange={(e) => setWorkspace(e.target.value)}
+              onChange={(e) => {
+                setWorkspace(e.target.value);
+                setConfirmingEditStop(false);
+              }}
               data-testid="edit-agent-workspace-input"
             />
           </div>
+
+          {confirmingEditStop && (
+            <div
+              className="real-process-confirm-box"
+              role="alert"
+              data-testid="edit-agent-active-work-confirm"
+            >
+              <div>
+                <strong>⚠️ Active Work in Progress:</strong> Reassigning this desk or changing the
+                workspace/CLI profile while a process or task is running requires stopping active
+                work (task history will be preserved).
+              </div>
+              <div className="real-process-confirm-actions">
+                <button
+                  type="button"
+                  className="game-btn game-btn-xs game-btn-danger"
+                  onClick={() => void executeEditSave(true)}
+                  disabled={isSubmitting}
+                  data-testid="edit-agent-confirm-stop-btn"
+                >
+                  ⏹ Stop Active Work & Save
+                </button>
+                <button
+                  type="button"
+                  className="game-btn game-btn-xs game-btn-secondary"
+                  onClick={() => setConfirmingEditStop(false)}
+                  disabled={isSubmitting}
+                  data-testid="edit-agent-cancel-stop-btn"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="form-actions">
             <button
               type="button"
               className="game-btn game-btn-secondary"
-              onClick={() => setEditingAgent(null)}
+              onClick={() => {
+                setConfirmingEditStop(false);
+                setEditingAgent(null);
+              }}
             >
               Cancel
             </button>
