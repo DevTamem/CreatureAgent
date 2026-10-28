@@ -13,7 +13,13 @@ import {
   type TaskPromptPreviewResponse,
   type ExecuteTaskDto,
   type TaskAttempt,
-  type StopAgentProcessDto
+  type StopAgentProcessDto,
+  type WorkspaceRepository,
+  type CreateGithubRepositoryDto,
+  type PaginatedGithubIssues,
+  type PaginatedGithubPullRequests,
+  type ImportGithubIssueDto,
+  type ImportGithubIssueResponse
 } from '@creature/shared';
 
 export interface HealthResponse {
@@ -316,6 +322,73 @@ export class CreatureApiClient {
 
   public async listTaskAttempts(id: string): Promise<TaskAttempt[]> {
     return this.request<TaskAttempt[]>(`/api/tasks/${encodeURIComponent(id)}/attempts`);
+  }
+
+  // --- Optional GitHub Integration (P15) ---
+  public async listGithubRepositories(): Promise<WorkspaceRepository[]> {
+    return this.request<WorkspaceRepository[]>('/api/github/repositories');
+  }
+
+  public async connectGithubRepository(
+    input: CreateGithubRepositoryDto
+  ): Promise<WorkspaceRepository> {
+    return this.request<WorkspaceRepository>('/api/github/repositories', {
+      method: 'POST',
+      body: JSON.stringify(input)
+    });
+  }
+
+  public async deleteGithubRepository(
+    id: string
+  ): Promise<{ deleted: boolean; id: string }> {
+    return this.request<{ deleted: boolean; id: string }>(
+      `/api/github/repositories/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE'
+      }
+    );
+  }
+
+  public async listGithubIssues(
+    repositoryId: string,
+    options?: { page?: number; perPage?: number; refresh?: boolean }
+  ): Promise<PaginatedGithubIssues> {
+    const params = new URLSearchParams();
+    if (options?.page) params.set('page', String(options.page));
+    if (options?.perPage) params.set('perPage', String(options.perPage));
+    if (options?.refresh) params.set('refresh', 'true');
+    const qs = params.toString();
+    return this.request<PaginatedGithubIssues>(
+      `/api/github/repositories/${encodeURIComponent(repositoryId)}/issues${qs ? `?${qs}` : ''}`
+    );
+  }
+
+  public async listGithubPullRequests(
+    repositoryId: string,
+    options?: { page?: number; perPage?: number; refresh?: boolean }
+  ): Promise<PaginatedGithubPullRequests> {
+    const params = new URLSearchParams();
+    if (options?.page) params.set('page', String(options.page));
+    if (options?.perPage) params.set('perPage', String(options.perPage));
+    if (options?.refresh) params.set('refresh', 'true');
+    const qs = params.toString();
+    return this.request<PaginatedGithubPullRequests>(
+      `/api/github/repositories/${encodeURIComponent(repositoryId)}/pulls${qs ? `?${qs}` : ''}`
+    );
+  }
+
+  public async importGithubIssue(
+    repositoryId: string,
+    issueNumber: number,
+    options: ImportGithubIssueDto = {}
+  ): Promise<ImportGithubIssueResponse> {
+    return this.request<ImportGithubIssueResponse>(
+      `/api/github/repositories/${encodeURIComponent(repositoryId)}/issues/${encodeURIComponent(String(issueNumber))}/import`,
+      {
+        method: 'POST',
+        body: JSON.stringify(options)
+      }
+    );
   }
 }
 

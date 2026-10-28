@@ -891,4 +891,22 @@ dialog.game-modal::backdrop {
 .real-process-confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .hiring-success-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
+/* P15 optional GitHub integration */
+.github-modal-container { display: flex; flex-direction: column; gap: 16px; }
+.github-connect-form { padding-bottom: 12px; border-bottom: 2px dashed var(--border-soft); }
+.github-repo-selector-bar { display: flex; flex-direction: column; gap: 12px; }
+.github-view-panel { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+.github-panel-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--bg-surface-alt); border: 2px solid var(--border-soft); }
+.github-items-list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.github-item-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.github-item-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.github-item-meta { font-size: 0.78rem; opacity: 0.85; overflow-wrap: anywhere; }
+.github-item-labels { display: flex; gap: 6px; flex-wrap: wrap; }
+.github-item-body { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--bg-surface-alt); border: 1.5px solid var(--border-soft); font-size: 0.78rem; white-space: pre-wrap; max-height: 120px; overflow-y: auto; font-family: var(--font-mono); }
+.github-item-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.github-import-review-box { display: flex; flex-direction: column; gap: 10px; border: 2.5px solid #2563eb; background: #eff6ff; color: #1e3a8a; }
+.task-github-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.75rem; margin-bottom: 4px; }
+.task-issue-link { font-size: 0.74rem; text-decoration: underline; overflow-wrap: anywhere; }
+
+
 

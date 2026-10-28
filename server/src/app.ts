@@ -8,15 +8,18 @@ import { createConfigRouter } from './routes/configRoutes.js';
 import { createAgentRouter } from './routes/agentRoutes.js';
 import { createTaskRouter } from './routes/taskRoutes.js';
 import { createDeskRouter } from './routes/deskRoutes.js';
+import { createGithubRouter } from './routes/githubRoutes.js';
 import type { ConfigService } from './services/configService.js';
 import type { AgentService } from './services/agentService.js';
 import type { TaskService } from './services/taskService.js';
+import type { GithubService } from './services/githubService.js';
 import type { IDeskRepository } from './repositories/interfaces.js';
 
 export interface AppServices {
   configService?: ConfigService;
   agentService?: AgentService;
   taskService?: TaskService;
+  githubService?: GithubService;
   deskRepo?: IDeskRepository;
 }
 
@@ -78,6 +81,11 @@ export function createApp(config: ServerConfig, services?: AppServices): Express
   // Desk endpoints
   if (services?.deskRepo) {
     app.use('/api/desks', createDeskRouter(services.deskRepo));
+  }
+
+  // Optional GitHub integration endpoints (P15)
+  if (services?.githubService) {
+    app.use('/api/github', createGithubRouter(services.githubService));
   }
 
   // Developer terminal harness (dev only, P05.5)

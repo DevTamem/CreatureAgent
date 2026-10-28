@@ -17,6 +17,7 @@ import { SqliteWorkspaceRepositoryRepository } from './repositories/sqlite/works
 import { ConfigService } from './services/configService.js';
 import { AgentService } from './services/agentService.js';
 import { TaskService } from './services/taskService.js';
+import { GithubService } from './services/githubService.js';
 import { ProcessManager } from './process/processManager.js';
 import { TerminalSessionManager } from './terminal/index.js';
 import { AgentEventEmitter, type IAgentEventEmitter } from './domain/events.js';
@@ -27,6 +28,7 @@ export interface ServerDependencies {
   configService?: ConfigService;
   agentService?: AgentService;
   taskService?: TaskService;
+  githubService?: GithubService;
   processManager?: ProcessManager;
   sessionManager?: TerminalSessionManager;
   events?: IAgentEventEmitter;
@@ -41,6 +43,7 @@ export interface CreatureServer {
   configService: ConfigService;
   agentService: AgentService;
   taskService: TaskService;
+  githubService: GithubService;
   processManager: ProcessManager;
   sessionManager: TerminalSessionManager;
   events: IAgentEventEmitter;
@@ -116,7 +119,18 @@ export function createServer(
     dependencies.sessionManager ??
     new TerminalSessionManager(processManager, events);
 
-  const app = createApp(config, { configService, agentService, taskService, deskRepo });
+  // Initialize Optional GitHub Service (P15)
+  const githubService =
+    dependencies.githubService ??
+    new GithubService(workspaceRepo, configService, taskService, agentRepo);
+
+  const app = createApp(config, {
+    configService,
+    agentService,
+    taskService,
+    githubService,
+    deskRepo
+  });
   const httpServer = http.createServer(app);
   const io = setupSocketServer(httpServer, config, {
     agentService,
@@ -183,6 +197,7 @@ export function createServer(
     configService,
     agentService,
     taskService,
+    githubService,
     processManager,
     sessionManager,
     events,

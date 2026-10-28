@@ -20,6 +20,9 @@ export const TaskSchema = z.object({
   status: TaskStatusSchema.default('pending'),
   assignedAgentId: AgentIdSchema.nullable().optional(),
   repositoryId: IdSchema.nullable().optional(),
+  externalIssueId: z.string().trim().min(1).nullable().optional(),
+  issueNumber: z.number().int().positive().nullable().optional(),
+  issueUrl: z.string().url().nullable().optional(),
   promptSnapshot: z.string().nullable().optional(),
   previewConfirmedAt: IsoDateTimeSchema.nullable().optional(),
   startedAt: IsoDateTimeSchema.nullable().optional(),
@@ -51,7 +54,10 @@ export const CreateTaskSchema = z.object({
   title: z.string().trim().min(1, 'Task title cannot be empty').max(200, 'Task title cannot exceed 200 characters'),
   description: z.string().optional().default(''),
   assignedAgentId: AgentIdSchema.nullable().optional(),
-  repositoryId: IdSchema.nullable().optional()
+  repositoryId: IdSchema.nullable().optional(),
+  externalIssueId: z.string().trim().min(1).nullable().optional(),
+  issueNumber: z.number().int().positive().nullable().optional(),
+  issueUrl: z.string().url().nullable().optional()
 });
 
 export type CreateTaskDto = z.input<typeof CreateTaskSchema>;
@@ -64,6 +70,9 @@ export const UpdateTaskSchema = z
     status: TaskStatusSchema.optional(),
     assignedAgentId: AgentIdSchema.nullable().optional(),
     repositoryId: IdSchema.nullable().optional(),
+    externalIssueId: z.string().trim().min(1).nullable().optional(),
+    issueNumber: z.number().int().positive().nullable().optional(),
+    issueUrl: z.string().url().nullable().optional(),
     promptSnapshot: z.string().nullable().optional(),
     previewConfirmedAt: IsoDateTimeSchema.nullable().optional(),
     startedAt: IsoDateTimeSchema.nullable().optional(),
