@@ -182,6 +182,13 @@ export const PLANTERS: readonly PlanterDef[] = [
 ];
 
 /** Window openings on the north wall: centers along X. */
+/** East-wall bookshelf (solid box collider); size is full extents (x depth, y height, z width). */
+export const BOOKSHELF = {
+  id: 'bookshelf-east',
+  position: [6.55, 1.0, -1] as Vec3,
+  size: [0.4, 2.0, 2.0] as Vec3
+} as const;
+
 export const WINDOWS = {
   centersX: [-4, 0, 4],
   width: 2,
@@ -305,6 +312,12 @@ export function pointInsideFurniture(
   }
   for (const p of PLANTERS) {
     if (Math.hypot(x - p.position[0], z - p.position[2]) <= p.radius + margin) return true;
+  }
+  if (
+    Math.abs(x - BOOKSHELF.position[0]) <= BOOKSHELF.size[0] / 2 + margin &&
+    Math.abs(z - BOOKSHELF.position[2]) <= BOOKSHELF.size[2] / 2 + margin
+  ) {
+    return true;
   }
   return false;
 }

@@ -1000,6 +1000,11 @@ export function App({
                     agents={agents}
                     tasks={tasks}
                     onInteract={handleWorldInteract}
+                    audio={{
+                      soundEnabled: uiPreferences.soundEnabled,
+                      soundVolume: uiPreferences.soundVolume
+                    }}
+                    onAudioChange={(a) => handleUpdateUiPreferences({ ...uiPreferences, ...a })}
                   />
                 </React.Suspense>
               )}

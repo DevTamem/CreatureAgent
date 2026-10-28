@@ -15,6 +15,11 @@ import {
 import type { Interactable, InteractionRequest } from './interaction.js';
 import { bindWorkstationsToBackend } from './workstationBinding.js';
 import { PALETTE, PLAYER, resolveWorkstations } from './worldConfig.js';
+import { WorldAudio } from './WorldAudio.js';
+import { buildStatusMap, detectStatusChimes } from './feedback.js';
+import type { StatusMap } from './feedback.js';
+import { clampVolume, DEFAULT_SOUND_VOLUME, soundEngine } from '../audio/soundEngine.js';
+import type { AudioPreferences } from '../audio/soundEngine.js';
 
 export function isWebGLAvailable(): boolean {
   try {
@@ -99,8 +104,13 @@ export interface OfficeWorldProps {
   tasks?: readonly Task[];
   /** Called once per activation; the host opens the matching shared panel. */
   onInteract?: (request: InteractionRequest) => void;
+  /** Persisted sound preferences (mute + volume). */
+  audio?: AudioPreferences;
+  /** Called when the HUD mute/volume controls change the preferences. */
+  onAudioChange?: (audio: AudioPreferences) => void;
 }
 
+const DEFAULT_AUDIO: AudioPreferences = { soundEnabled: true, soundVolume: DEFAULT_SOUND_VOLUME };
 const EMPTY_DESKS: readonly Desk[] = [];
 const EMPTY_AGENTS: readonly Agent[] = [];
 const EMPTY_TASKS: readonly Task[] = [];
@@ -121,7 +131,9 @@ export function OfficeWorld({
   desks = EMPTY_DESKS,
   agents = EMPTY_AGENTS,
   tasks = EMPTY_TASKS,
-  onInteract
+  onInteract,
+  audio = DEFAULT_AUDIO,
+  onAudioChange
 }: OfficeWorldProps): React.JSX.Element {
   const [webgl] = useState(() => isWebGLAvailable());
   const [error, setError] = useState<string | null>(null);
@@ -165,7 +177,32 @@ export function OfficeWorld({
     const now = performance.now();
     if (now - lastActivation.current < ACTIVATION_COOLDOWN_MS) return;
     lastActivation.current = now;
+    soundEngine.play('activate');
     onInteractRef.current?.(resolveInteraction(current));
+  }, []);
+
+  // Subtle hover pop when the crosshair lands on a new interactable.
+  useEffect(() => {
+    if (target) soundEngine.play('hover');
+  }, [target?.id]);
+
+  // Chimes only on backend-confirmed status transitions (never on first snapshot / reconnect).
+  const prevStatuses = useRef<StatusMap | null>(null);
+  useEffect(() => {
+    soundEngine.setPreferences(audio);
+    const next = buildStatusMap(agents, tasks);
+    for (const kind of detectStatusChimes(prevStatuses.current, next)) soundEngine.play(kind);
+    prevStatuses.current = next;
+  }, [agents, tasks]);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const resumeLook = useCallback(() => {
+    try {
+      const result = rootRef.current?.querySelector('canvas')?.requestPointerLock() as unknown;
+      if (result instanceof Promise) result.catch(() => undefined);
+    } catch {
+      /* refused; the player can press the button again */
+    }
   }, []);
 
   useEffect(() => {
@@ -210,6 +247,7 @@ export function OfficeWorld({
 
   return (
     <div
+      ref={rootRef}
       className="world-root"
       data-testid="office-world"
       onClick={() => {
@@ -231,6 +269,7 @@ export function OfficeWorld({
         >
           <color attach="background" args={[PALETTE.sky]} />
           <Suspense fallback={null}>
+            <WorldAudio boundWorkstations={boundWorkstations} audio={audio} enabled={interactActive} />
             <Physics gravity={[0, -12, 0]} debug={debug} timeStep="vary">
               <Room boundWorkstations={boundWorkstations} />
               <Player sensitivity={sensitivity} overlayOpen={overlayOpen} onLockChange={handleLock} />
@@ -260,9 +299,17 @@ export function OfficeWorld({
           </div>
         )}
         {!locked && !overlayOpen && (
-          <div className="world-click-prompt" data-testid="world-click-prompt">
+          <button
+            type="button"
+            className="world-click-prompt"
+            data-testid="world-click-prompt"
+            onClick={(e) => {
+              e.stopPropagation();
+              resumeLook();
+            }}
+          >
             Click to look around · WASD to walk · Esc to release the mouse
-          </div>
+          </button>
         )}
         <div className="world-hud-controls">
           <label>
@@ -275,6 +322,31 @@ export function OfficeWorld({
               value={sensitivity}
               onChange={(e) => setSensitivity(Number(e.target.value))}
               aria-label="Mouse sensitivity"
+            />
+          </label>
+          <button
+            type="button"
+            className="game-btn game-btn-xs game-btn-secondary"
+            aria-pressed={!audio.soundEnabled}
+            onClick={() => onAudioChange?.({ ...audio, soundEnabled: !audio.soundEnabled })}
+            data-testid="world-mute-toggle"
+          >
+            {audio.soundEnabled ? '🔊 Mute' : '🔇 Unmute'}
+          </button>
+          <label>
+            Volume
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(audio.soundVolume * 100)}
+              disabled={!audio.soundEnabled}
+              onChange={(e) =>
+                onAudioChange?.({ ...audio, soundVolume: clampVolume(Number(e.target.value) / 100) })
+              }
+              aria-label="Sound volume"
+              data-testid="world-volume-slider"
             />
           </label>
           <button

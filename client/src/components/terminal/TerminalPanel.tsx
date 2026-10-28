@@ -186,6 +186,7 @@ export function TerminalPanel({
       try {
         term = new Terminal({
           cursorBlink: true,
+          scrollback: 2000,
           convertEol: true,
           fontFamily: '"JetBrains Mono", "Cascadia Code", "Fira Code", monospace',
           fontSize: 13,

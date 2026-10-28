@@ -229,3 +229,18 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
   });
 });
 
+
+describe('P16 bookshelf', () => {
+  it('is solid furniture that clears spawn, task board, door and planters', async () => {
+    const { BOOKSHELF, DOOR } = await import('./worldConfig.js');
+    expect(pointInsideFurniture(BOOKSHELF.position[0], BOOKSHELF.position[2])).toBe(true);
+    expect(pointInsideFurniture(PLAYER.spawn[0], PLAYER.spawn[2], PLAYER.radius)).toBe(false);
+    expect(pointInsideFurniture(DOOR.centerX, ROOM.depth / 2 - 1, PLAYER.radius)).toBe(false);
+    const z = BOOKSHELF.position[2];
+    for (const p of PLANTERS) {
+      expect(Math.abs(p.position[2] - z)).toBeGreaterThan(BOOKSHELF.size[2] / 2 + p.radius);
+    }
+    // Must stay inside the room with the wall behind it.
+    expect(BOOKSHELF.position[0] + BOOKSHELF.size[0] / 2).toBeLessThanOrEqual(ROOM.width / 2);
+  });
+});

@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P16 — not started (`phases/P16-polish-accessibility.md`)
-- **Last completed phase:** P15 — Optional GitHub Integration (2026-10-28)
-- **Overall status:** In progress (16/18 phases complete)
-- **Last verified commit:** `d646ecd` (Updated the IMPLEMENTATION_STATUS file); P15 verified in automated unit, UI, and integration tests on 2026-10-28
+- **Current phase:** P17 — Delivery (`phases/P17-delivery.md`)
+- **Last completed phase:** P16 — Cartoon Polish, Sound, Performance & Accessibility (2026-10-28)
+- **Overall status:** In progress (17/18 phases complete)
+- **Last verified commit:** Working tree dirty with P16 changes; automated tests, build, and user manual browser verification passed on 2026-10-28
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -124,6 +124,13 @@
   - Built open issue fetching (`GithubService.listIssues`, `normalizeGithubIssue`, `GET /api/github/repositories/:id/issues`) with pagination (`page`, `perPage`, `hasNextPage`), automatic exclusion of pull requests (`pull_request` items filtered out), strict normalization (`id`, `number`, `title`, `body`, `labels`, `author`, `url`, `state`, `createdAt`, `updatedAt`) stripping raw provider objects, TTL caching, explicit refresh (`?refresh=true`), and typed rate-limit (`GithubRateLimitError`), auth (`GithubAuthError`), and network error (`GithubNetworkError`) handling (P15.2).
   - Built independent pull request fetching (`GithubService.listPullRequests`, `normalizeGithubPullRequest`, `GET /api/github/repositories/:id/pulls`) with its own pagination, cache, refresh controls, strict metadata normalization (`headRef`, `baseRef`, `draft`, `state`, `labels`, `author`, `url`), and an independent PR tab in `TaskBoardView` (P15.3).
   - Implemented reviewed issue-to-task import (`GithubService.importIssueAsTask`, `POST /api/github/repositories/:id/issues/:issueNumber/import`, and `TaskBoardView` review/import flow) treating all issue text as untrusted plain-text data, retaining `externalIssueId`, `issueNumber`, and `issueUrl` on the task and Task Board card, embedding an explicit untrusted-issue safety rule in `generateTaskPrompt`, presenting target agent/workspace and prompt previews, and requiring explicit confirmation before execution while keeping GitHub optional and manual/mock workflows working offline (P15.4).
+- **P16 — Cartoon polish, sound, performance & accessibility:**
+  - Refined cartoon character & environment assets: added east-wall `Bookshelf` with solid Rapier `CuboidCollider` (`BOOKSHELF` in `worldConfig.ts`, registered in `pointInsideFurniture`), real-time animated `WallClock`, and shared-geometry blob contact shadows under desks, plants, and bookshelf without adding unvetted external dependencies or licensing overhead (P16.1).
+  - Built expressive creature animations & visual feedback: periodic blinking across all states, idle look-around head tilts, working eye squint and active typing, pulsing question-mark speech bubble when waiting, and cheerful celebration bounce/star effects when completed, driven purely and truthlessly by backend agent status (`client/src/world/feedback.ts`) with `prefers-reduced-motion` compliance (P16.2).
+  - Designed procedural Web Audio engine (`soundEngine.ts`) with zero external sound files: soft walking footsteps, UI interaction pops/clicks on hover and E activation, subtle ambient typing taps near working workstations (`WorldAudio.tsx`), and cheerful status-transition chimes for completion, waiting, and error alerts. Added volume slider and one-click mute controls in both Settings and the 3D HUD, persisted across sessions in `localStorage` (P16.3).
+  - Tuned warm directional sunlight, ambient bounce, and soft shadows while preserving lightweight geometry, zero `useFrame` allocations, and bounded terminal memory (`scrollback: 2000`) for steady 60 FPS performance (P16.4).
+  - Guaranteed usability, accessibility, and 2D fallback: focusable "Click to look around" prompt button for reliable pointer-lock recovery on Escape or focus loss, high-contrast visual indicators accompanying all color-coded status badges, `:focus-visible` styling, and full 2D dashboard fallback (`WorldFallback`) with complete feature parity (P16.5).
+  - Verified by automated unit and component test suites (`soundEngine.test.tsx`, `feedback.test.ts`, `worldConfig.test.ts`, `sceneRender.test.tsx`, etc.) and verified by user manual testing in a real browser (60 FPS traversal, visual look, audio feel/mute persistence, Esc recovery, and 2D fallback) on 2026-10-28.
 
 ## P15 Implementation Session (2026-10-28)
 - **Phase attempted:** P15 — Optional GitHub Integration
@@ -137,12 +144,29 @@
   - `npx vitest run shared server/src/db server/src/repositories server/src/services client/src/components/tasks/githubIntegration.test.tsx`: passed (19 test files, 132 tests passed, including `githubService.test.ts`).
   - `npm run build -w @creature/client`: passed (`tsc -b && vite build`, production bundle built cleanly).
 
+## P16 Implementation Session (2026-10-28) — Complete
+- **Implemented:**
+  - P16.1: east-wall `Bookshelf` (solid `CuboidCollider`, `BOOKSHELF` in `worldConfig.ts`, included in `pointInsideFurniture`), real-time `WallClock`, shared-geometry blob contact shadows under desks/plants/bookshelf. No external assets were added (licensing N/A). Existing creature species models unchanged apart from animation.
+  - P16.2: creature blinking (all states), idle look-around, working eye squint, pulsing question-mark / celebration-star indicators, pulsing waiting bubble (CSS, disabled under `prefers-reduced-motion`). Existing state-driven postures/typing/bounce/wobble retained. Curves are pure functions in `client/src/world/feedback.ts`, driven only by backend-derived status.
+  - P16.3: procedural Web Audio engine (`client/src/audio/soundEngine.ts`, no audio files): footsteps, hover/activate pops, typing ambience near working creatures (`WorldAudio.tsx`), complete/waiting/error chimes only on status *transitions* (silent on first snapshot/reconnect). Mute + volume slider in Settings and in the 3D HUD; both persist in `localStorage` (`soundVolume` added to `LocalUiPreferences`, old stored prefs migrate to default).
+  - P16.4: warmer sun/ambient/hemisphere lighting, shadow softness; explicit xterm `scrollback: 2000` to bound terminal memory. `useFrame` code added is allocation-free.
+  - P16.5: "Click to look around" prompt is now a focusable `<button>` that re-requests pointer lock (keyboard/click recovery after Esc or focus loss); global `:focus-visible` outline, `prefers-contrast` styles; status badges already pair color with icon + text label. `WorldFallback` (no WebGL) offers dashboard + per-desk terminal access.
+- **Files changed:** New: `client/src/audio/soundEngine.ts`, `client/src/audio/soundEngine.test.tsx`, `client/src/world/feedback.ts`, `client/src/world/feedback.test.ts`, `client/src/world/WorldAudio.tsx`. Edited: `client/src/App.tsx`, `client/src/components/settings/SettingsView.tsx`, `client/src/components/terminal/TerminalPanel.tsx`, `client/src/styles/cartoonGame.css`, `client/src/world/{CreatureModel,OfficeWorld,Room}.tsx`, `client/src/world/worldConfig.ts`, `client/src/world/worldConfig.test.ts`.
+- **Commands/tests run:**
+  - `npm run typecheck`: passed. `npm run lint`: passed.
+  - `npx vitest run client shared`: passed (23 files, 167 tests; includes new audio/feedback/preferences/fallback tests and existing R3F+Rapier `sceneRender.test.tsx` mounting the new bookshelf/clock).
+  - `npx vitest run server`: passed when run standalone (exit 0). Full-suite sandboxed runs fail only on network port binding due to sandbox restrictions.
+  - `npm run build -w @creature/client`: passed (`tsc -b && vite build`).
+- **Manual verification (passed by user 2026-10-28):**
+  - Stable 60 FPS walking in first person and while terminal stream is running.
+  - Expressive character animations (blinking, typing, celebration, waiting bubble).
+  - Procedural sound effects (footsteps, hover/click pops, typing ambience, chimes) audible with working mute & volume slider persisting in `localStorage`.
+  - Esc to exit terminal / blur and pointer-lock recovery button working properly.
+  - Full feature parity and accessibility in 2D fallback mode.
+
 ## Blockers / known issues
-- None blocking progression to Phase 16.
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides an intuitive "Click to look around" prompt.
 - 3D bundle: `client/vite.config.ts` splits `vendor-three`, `vendor-xterm`, `vendor-rapier` and lazy `OfficeWorld` chunk (`33.14 kB`).
 
 ## Exact next action
-1. Start the next session with the standard prompt for **P16** (`phases/P16-polish-accessibility.md`).
-2. Read only `phases/P16-polish-accessibility.md` and inspect existing code before making changes.
-3. Implement only Phase 16, run relevant tests, typecheck, lint, update `IMPLEMENTATION_STATUS.md`, and stop.
+1. Start **P17 — Delivery** (`phases/P17-delivery.md`): clean checkout verification, end-to-end acceptance run (`docs/acceptance-test.md`), failure cases verification, and final documentation/demo script.
