@@ -3,13 +3,17 @@ import type {
   Agent,
   AgentRuntimeState,
   CreateAgentDto,
+  CreateGithubRepositoryDto,
   CreateTaskDto,
   Desk,
   ExecuteTaskDto,
+  ImportGithubIssueDto,
+  ImportGithubIssueResponse,
   PublicAppConfig,
   Task,
   UpdateAgentDto,
-  UpdateAppConfig
+  UpdateAppConfig,
+  WorkspaceRepository
 } from '@creature/shared';
 import {
   CreatureApiClient,
@@ -86,6 +90,7 @@ export function App({
   const [agents, setAgents] = useState<Agent[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [desks, setDesks] = useState<Desk[]>([]);
+  const [repositories, setRepositories] = useState<WorkspaceRepository[]>([]);
   const [config, setConfig] = useState<PublicAppConfig | null>(null);
   const [includeArchived, setIncludeArchived] = useState<boolean>(false);
 
@@ -518,6 +523,55 @@ export function App({
     return retried;
   };
 
+  const handleListGithubRepositories = useCallback(async (): Promise<WorkspaceRepository[]> => {
+    const list = await api.listGithubRepositories().catch(() => [] as WorkspaceRepository[]);
+    setRepositories(list);
+    return list;
+  }, [api]);
+
+  const handleConnectGithubRepository = async (
+    input: CreateGithubRepositoryDto
+  ): Promise<WorkspaceRepository> => {
+    const created = await api.connectGithubRepository(input);
+    setRepositories((prev) =>
+      prev.some((r) => r.id === created.id)
+        ? prev.map((r) => (r.id === created.id ? created : r))
+        : [...prev, created]
+    );
+    pushNotification({
+      dedupeKey: `github-repo-connected:${created.id}`,
+      type: 'success',
+      title: 'GitHub Repository Connected',
+      message: `Connected ${created.fullName ?? created.name} (${created.providerMode ?? 'mock'}).`
+    });
+    return created;
+  };
+
+  const handleDeleteGithubRepository = async (id: string): Promise<void> => {
+    await api.deleteGithubRepository(id);
+    setRepositories((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handleImportGithubIssue = async (
+    repositoryId: string,
+    issueNumber: number,
+    options?: ImportGithubIssueDto
+  ): Promise<ImportGithubIssueResponse> => {
+    const imported = await api.importGithubIssue(repositoryId, issueNumber, options);
+    setTasks((prev) =>
+      prev.some((t) => t.id === imported.task.id)
+        ? prev.map((t) => (t.id === imported.task.id ? imported.task : t))
+        : [imported.task, ...prev]
+    );
+    pushNotification({
+      dedupeKey: `github-issue-imported:${imported.task.id}`,
+      type: 'info',
+      title: 'Issue Imported for Review',
+      message: `Issue #${issueNumber} imported as pending task "${imported.task.title}". Confirm prompt to execute.`
+    });
+    return imported;
+  };
+
   const handleUpdateConfig = async (updates: UpdateAppConfig): Promise<PublicAppConfig> => {
     const updated = await api.updateConfig(updates);
     setConfig(updated);
@@ -880,6 +934,7 @@ export function App({
                 <TaskBoardView
                   tasks={tasks}
                   agents={agents}
+                  repositories={repositories}
                   onCreateTask={handleCreateTask}
                   onAssignTask={handleAssignTask}
                   onPreviewPrompt={handlePreviewPrompt}
@@ -889,6 +944,12 @@ export function App({
                   onRetryTask={handleRetryTask}
                   onListAttempts={(taskId) => api.listTaskAttempts(taskId)}
                   onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
+                  onListRepositories={handleListGithubRepositories}
+                  onConnectRepository={handleConnectGithubRepository}
+                  onDeleteRepository={handleDeleteGithubRepository}
+                  onListIssues={(repoId, opts) => api.listGithubIssues(repoId, opts)}
+                  onListPullRequests={(repoId, opts) => api.listGithubPullRequests(repoId, opts)}
+                  onImportIssue={handleImportGithubIssue}
                 />
               )}
 
@@ -1029,6 +1090,7 @@ export function App({
         <TaskBoardView
           tasks={tasks}
           agents={agents}
+          repositories={repositories}
           onCreateTask={handleCreateTask}
           onAssignTask={handleAssignTask}
           onPreviewPrompt={handlePreviewPrompt}
@@ -1041,6 +1103,12 @@ export function App({
             setWorldPanel(null);
             setTerminalAgentId(agent.id);
           }}
+          onListRepositories={handleListGithubRepositories}
+          onConnectRepository={handleConnectGithubRepository}
+          onDeleteRepository={handleDeleteGithubRepository}
+          onListIssues={(repoId, opts) => api.listGithubIssues(repoId, opts)}
+          onListPullRequests={(repoId, opts) => api.listGithubPullRequests(repoId, opts)}
+          onImportIssue={handleImportGithubIssue}
         />
       </SlideOverPanel>
 

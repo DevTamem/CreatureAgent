@@ -65,6 +65,9 @@ export interface CreateTaskInput {
   status?: TaskStatus;
   assignedAgentId?: string | null;
   repositoryId?: string | null;
+  externalIssueId?: string | null;
+  issueNumber?: number | null;
+  issueUrl?: string | null;
   promptSnapshot?: string | null;
   previewConfirmedAt?: string | null;
   startedAt?: string | null;
@@ -80,6 +83,9 @@ export interface UpdateTaskInput {
   status?: TaskStatus;
   assignedAgentId?: string | null;
   repositoryId?: string | null;
+  externalIssueId?: string | null;
+  issueNumber?: number | null;
+  issueUrl?: string | null;
   promptSnapshot?: string | null;
   previewConfirmedAt?: string | null;
   startedAt?: string | null;
@@ -98,6 +104,15 @@ export interface CreateWorkspaceRepositoryInput {
   id: string;
   name: string;
   path: string;
+  owner?: string | null;
+  repoName?: string | null;
+  fullName?: string | null;
+  htmlUrl?: string | null;
+  description?: string | null;
+  defaultBranch?: string | null;
+  isPrivate?: boolean;
+  providerMode?: 'mock' | 'github';
+  verifiedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -161,6 +176,7 @@ export interface ITaskRepository {
 
 export interface IWorkspaceRepositoryRepository {
   findById(id: string): Promise<WorkspaceRepository | null>;
+  findByFullName?(fullName: string): Promise<WorkspaceRepository | null>;
   findAll(): Promise<WorkspaceRepository[]>;
   create(input: CreateWorkspaceRepositoryInput): Promise<WorkspaceRepository>;
   delete(id: string): Promise<boolean>;

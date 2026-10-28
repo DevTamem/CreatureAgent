@@ -15,6 +15,9 @@ interface TaskRow {
   status: Task['status'];
   assigned_agent_id: string | null;
   repository_id: string | null;
+  external_issue_id?: string | null;
+  issue_number?: number | null;
+  issue_url?: string | null;
   prompt_snapshot: string | null;
   preview_confirmed_at: string | null;
   started_at: string | null;
@@ -41,6 +44,9 @@ function rowToTask(row: TaskRow): Task {
     status: row.status,
     assignedAgentId: row.assigned_agent_id ?? null,
     repositoryId: row.repository_id ?? null,
+    externalIssueId: row.external_issue_id ?? null,
+    issueNumber: row.issue_number ?? null,
+    issueUrl: row.issue_url ?? null,
     promptSnapshot: row.prompt_snapshot ?? null,
     previewConfirmedAt: row.preview_confirmed_at ?? null,
     startedAt: row.started_at ?? null,
@@ -108,6 +114,9 @@ export class SqliteTaskRepository implements ITaskRepository {
       const description = input.description ?? '';
       const assignedAgentId = input.assignedAgentId ?? null;
       const repositoryId = input.repositoryId ?? null;
+      const externalIssueId = input.externalIssueId ?? null;
+      const issueNumber = input.issueNumber ?? null;
+      const issueUrl = input.issueUrl ?? null;
       const promptSnapshot = input.promptSnapshot ?? null;
       const previewConfirmedAt = input.previewConfirmedAt ?? null;
       const startedAt = input.startedAt ?? null;
@@ -117,9 +126,10 @@ export class SqliteTaskRepository implements ITaskRepository {
       const stmt = this.db.prepare(`
         INSERT INTO tasks (
           id, title, description, status, assigned_agent_id, repository_id,
+          external_issue_id, issue_number, issue_url,
           prompt_snapshot, preview_confirmed_at, started_at, completed_at, result_metadata,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       stmt.run(
@@ -129,6 +139,9 @@ export class SqliteTaskRepository implements ITaskRepository {
         status,
         assignedAgentId,
         repositoryId,
+        externalIssueId,
+        issueNumber,
+        issueUrl,
         promptSnapshot,
         previewConfirmedAt,
         startedAt,
@@ -145,6 +158,9 @@ export class SqliteTaskRepository implements ITaskRepository {
         status,
         assignedAgentId,
         repositoryId,
+        externalIssueId,
+        issueNumber,
+        issueUrl,
         promptSnapshot,
         previewConfirmedAt,
         startedAt,
@@ -190,6 +206,18 @@ export class SqliteTaskRepository implements ITaskRepository {
       if (updates.repositoryId !== undefined) {
         sets.push('repository_id = ?');
         values.push(updates.repositoryId);
+      }
+      if (updates.externalIssueId !== undefined) {
+        sets.push('external_issue_id = ?');
+        values.push(updates.externalIssueId);
+      }
+      if (updates.issueNumber !== undefined) {
+        sets.push('issue_number = ?');
+        values.push(updates.issueNumber);
+      }
+      if (updates.issueUrl !== undefined) {
+        sets.push('issue_url = ?');
+        values.push(updates.issueUrl);
       }
       if (updates.promptSnapshot !== undefined) {
         sets.push('prompt_snapshot = ?');

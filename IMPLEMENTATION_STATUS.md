@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P15 — not started (optional; may proceed to P15 or skip to P16 per PLAN.md)
-- **Last completed phase:** P14 — Hiring, Customization & Workspace Assignment (2026-10-27)
-- **Overall status:** In progress (15/18 phases complete)
-- **Last verified commit:** `d646ecd` (Updated the IMPLEMENTATION_STATUS file); P14 verified in automated unit, UI, and integration tests on 2026-10-27
+- **Current phase:** P16 — not started (`phases/P16-polish-accessibility.md`)
+- **Last completed phase:** P15 — Optional GitHub Integration (2026-10-28)
+- **Overall status:** In progress (16/18 phases complete)
+- **Last verified commit:** `d646ecd` (Updated the IMPLEMENTATION_STATUS file); P15 verified in automated unit, UI, and integration tests on 2026-10-28
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -119,25 +119,30 @@
   - Implemented end-to-end hiring at empty desks (`HiringView` in both 2D tab and 3D `world-hiring-modal`) with server-side validation of `workspace` against `allowedWorkspaceRoots` (`assertWorkspaceAllowed` in `createAgent` and `updateAgent`) and approved CLI profile (`ApprovedProfileIdSchema`), transactional desk assignment in SQLite, appearance after server confirmation, and explicit confirmation gates (`hiring-confirm-real-process`, `agent-confirm-real-start-*`, `terminal-confirm-real-start`) before launching any real CLI process (`profileId !== 'mock'`) (P14.1).
   - Centralized the finite creature species and appearance catalog (`CREATURE_SPECIES_CATALOG`, `isSafeCatalogId`, `resolveCreatureAppearance`, and `SafeAgentMetadataSchema`) in `@creature/shared`, rejecting arbitrary model/mesh paths (`modelPath`, `modelUrl`, `meshPath`, `meshUrl`, `gltfPath`, `glbPath`, or path-like IDs), rendering identical species and coat colors across 2D (`HiringView`, `AgentCard`, `AgentManagementView` edit modal with live preview and appearance swatches) and 3D (`getCreatureSpeciesVisualSpec`, `bindWorkstationsToBackend`, `CreatureModel`), and falling back safely to `'default'` when unknown or corrupted DB values are encountered (P14.2).
   - Implemented safe archive and desk/workspace/profile reassignment protection (`hasActiveWork`, `stopActiveWorkForAgent`, `confirmStop`, `displaceOccupant`) across `AgentService`, `SqliteAgentRepository`, `TaskService`, `AgentCard`, `AgentManagementView`, and `App` (`world-desk-panel`), requiring explicit confirmation when an agent (or displaced desk occupant) has a running process or `in_progress` task, stopping active processes cleanly without leaving orphans, reconciling interrupted tasks to `failed` while preserving full task and attempt history, and updating `agents.desk_id` and `desks.assigned_agent_id` atomically inside SQLite transactions (P14.3).
+- **P15 — Optional GitHub integration:**
+  - Implemented GitHub repository validation and configuration (`parseGithubRepoInput`, `CreateGithubRepositorySchema`, `GithubService.connectRepository`) accepting `owner/name` or `https://github.com/owner/name` URLs, rejecting non-GitHub hosts, credentials in URLs, traversal, and disallowed workspace paths, verifying access via offline mock fixtures or live GitHub REST API while keeping `githubToken` strictly server-side, and persisting safe repository metadata in SQLite via migration `004_github_integration.ts` (P15.1).
+  - Built open issue fetching (`GithubService.listIssues`, `normalizeGithubIssue`, `GET /api/github/repositories/:id/issues`) with pagination (`page`, `perPage`, `hasNextPage`), automatic exclusion of pull requests (`pull_request` items filtered out), strict normalization (`id`, `number`, `title`, `body`, `labels`, `author`, `url`, `state`, `createdAt`, `updatedAt`) stripping raw provider objects, TTL caching, explicit refresh (`?refresh=true`), and typed rate-limit (`GithubRateLimitError`), auth (`GithubAuthError`), and network error (`GithubNetworkError`) handling (P15.2).
+  - Built independent pull request fetching (`GithubService.listPullRequests`, `normalizeGithubPullRequest`, `GET /api/github/repositories/:id/pulls`) with its own pagination, cache, refresh controls, strict metadata normalization (`headRef`, `baseRef`, `draft`, `state`, `labels`, `author`, `url`), and an independent PR tab in `TaskBoardView` (P15.3).
+  - Implemented reviewed issue-to-task import (`GithubService.importIssueAsTask`, `POST /api/github/repositories/:id/issues/:issueNumber/import`, and `TaskBoardView` review/import flow) treating all issue text as untrusted plain-text data, retaining `externalIssueId`, `issueNumber`, and `issueUrl` on the task and Task Board card, embedding an explicit untrusted-issue safety rule in `generateTaskPrompt`, presenting target agent/workspace and prompt previews, and requiring explicit confirmation before execution while keeping GitHub optional and manual/mock workflows working offline (P15.4).
 
-## P14 Implementation Session (2026-10-27)
-- **Phase attempted:** P14 — Hiring, Customization & Workspace Assignment
+## P15 Implementation Session (2026-10-28)
+- **Phase attempted:** P15 — Optional GitHub Integration
 - **Files changed:**
-  - New: `client/src/world/hiringCustomization.test.tsx` (3 comprehensive end-to-end UI/world tests covering P14.1–P14.3)
-  - Edited: `shared/src/schemas/agent.ts` (shared `CREATURE_SPECIES_CATALOG`, `resolveCreatureAppearance`, `isSafeCatalogId`, `SafeAgentMetadataSchema`, `confirmStop`, `displaceOccupant`, `ArchiveAgentSchema`), `server/src/repositories/interfaces.ts` (`displaceOccupant` on `UpdateAgentInput`), `server/src/repositories/sqlite/agentRepository.ts` (transactional `create`, `update`, `archive`, `delete` syncing `desks.assigned_agent_id` and sanitizing `species_id`/`appearance_id` on read), `server/src/services/agentService.ts` (`setTaskRepository`, `hasActiveWork`, `stopActiveWorkForAgent`, workspace validation on create/update, active-work conflict protection on archive/reassignment), `server/src/services/taskService.ts` (link `taskRepo` to `agentService`; mark signal-terminated process exits as `failed`), `server/src/routes/agentRoutes.ts` (`ArchiveAgentSchema` parsing on archive/delete), `server/src/services/agentService.test.ts` (P14.1–P14.3 backend unit tests), `client/src/api/apiClient.ts` (`archiveAgent` options), `client/src/domain/creatures.ts` & `client/src/world/workstationBinding.ts` (shared catalog & `resolveCreatureAppearance` integration), `client/src/components/hiring/HiringView.tsx` (real CLI notice and post-hire start confirmation gate), `client/src/components/agents/AgentCard.tsx` (real CLI start confirmation and active-work archive confirmation), `client/src/components/agents/AgentManagementView.tsx` (edit modal appearance swatches, live preview card, and active-work reassignment confirmation), `client/src/components/terminal/TerminalPanel.tsx` (real CLI start confirmation), `client/src/App.tsx` (in-world edit wiring, `world-desk-panel` active-work reassignment confirmation, and multi-agent desk state refresh), `client/src/styles/cartoonGame.css` (P14 confirmation and notice styles)
+  - New: `shared/src/schemas/github.ts`, `shared/src/schemas/github.test.ts`, `server/src/db/migrations/004_github_integration.ts`, `server/src/services/githubService.ts`, `server/src/services/githubService.test.ts`, `server/src/routes/githubRoutes.ts`, `client/src/components/tasks/githubIntegration.test.tsx`
+  - Edited: `shared/src/index.ts`, `shared/src/schemas/entities.ts`, `shared/src/schemas/task.ts`, `server/src/db/migrations/index.ts`, `server/src/db/migrations.test.ts`, `server/src/domain/errors.ts`, `server/src/repositories/interfaces.ts`, `server/src/repositories/sqlite/workspaceRepository.ts`, `server/src/repositories/sqlite/taskRepository.ts`, `server/src/services/promptGenerator.ts`, `server/src/services/taskService.ts`, `server/src/app.ts`, `server/src/server.ts`, `client/src/api/apiClient.ts`, `client/src/components/tasks/TaskBoardView.tsx`, `client/src/App.tsx`, `client/src/styles/cartoonGame.css`
 - **Commands/tests run:**
   - `npm run typecheck`: passed (`tsc -b`, 0 errors).
   - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npx vitest run client shared`: passed (19 test files, 148 tests passed, including `hiringCustomization.test.tsx`).
-  - `npx vitest run server/src/services server/src/repositories server/src/terminal server/src/utils`: passed (7 test files, 57 server unit tests passed, including P14.1–P14.3 in `agentService.test.ts`).
+  - `npx vitest run client shared`: passed (21 test files, 153 tests passed, including `github.test.ts` and `githubIntegration.test.tsx`).
+  - `npx vitest run shared server/src/db server/src/repositories server/src/services client/src/components/tasks/githubIntegration.test.tsx`: passed (19 test files, 132 tests passed, including `githubService.test.ts`).
   - `npm run build -w @creature/client`: passed (`tsc -b && vite build`, production bundle built cleanly).
 
 ## Blockers / known issues
-- None blocking progression to Phase 15 (optional) or Phase 16.
+- None blocking progression to Phase 16.
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides an intuitive "Click to look around" prompt.
 - 3D bundle: `client/vite.config.ts` splits `vendor-three`, `vendor-xterm`, `vendor-rapier` and lazy `OfficeWorld` chunk (`33.14 kB`).
 
 ## Exact next action
-1. Start the next session with the standard prompt for **P15** (`phases/P15-optional-github.md`) or, if skipping optional GitHub integration, **P16** (`phases/P16-polish-acceptance.md`).
-2. Read only the target phase file inside `phases/` and inspect existing code before making changes.
-3. Implement only that phase, run relevant tests, typecheck, lint, update `IMPLEMENTATION_STATUS.md`, and stop.
+1. Start the next session with the standard prompt for **P16** (`phases/P16-polish-accessibility.md`).
+2. Read only `phases/P16-polish-accessibility.md` and inspect existing code before making changes.
+3. Implement only Phase 16, run relevant tests, typecheck, lint, update `IMPLEMENTATION_STATUS.md`, and stop.

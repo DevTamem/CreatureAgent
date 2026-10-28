@@ -179,7 +179,10 @@ export class TaskService {
       description: validated.description ?? '',
       status: 'pending',
       assignedAgentId: validated.assignedAgentId ?? null,
-      repositoryId: validated.repositoryId ?? null
+      repositoryId: validated.repositoryId ?? null,
+      externalIssueId: validated.externalIssueId ?? null,
+      issueNumber: validated.issueNumber ?? null,
+      issueUrl: validated.issueUrl ?? null
     });
 
     this.events.emit({
@@ -333,18 +336,28 @@ export class TaskService {
     if (task.repositoryId) {
       const repo = await this.workspaceRepo.findById(task.repositoryId);
       if (repo) {
-        repositoryName = repo.name;
+        repositoryName = repo.fullName ?? repo.name;
         if (!task.assignedAgentId) {
           workspacePath = repo.path;
         }
       }
     }
 
+    const externalIssue =
+      task.externalIssueId && task.issueNumber && task.issueUrl
+        ? {
+            id: task.externalIssueId,
+            number: task.issueNumber,
+            url: task.issueUrl
+          }
+        : null;
+
     const prompt = generateTaskPrompt({
       title: task.title,
       description: task.description,
       workspacePath,
-      repositoryName
+      repositoryName,
+      externalIssue
     });
 
     return {
