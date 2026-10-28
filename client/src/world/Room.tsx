@@ -2,8 +2,9 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, CylinderCollider, RigidBody, interactionGroups } from '@react-three/rapier';
 import { Html } from '@react-three/drei';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import {
+  BOOKSHELF,
   DESK_DIMENSIONS,
   DOOR,
   LAYER,
@@ -437,6 +438,105 @@ export function TaskBoardModel(): React.JSX.Element {
   );
 }
 
+/** Shared cartoon blob-shadow resources: one geometry + material reused by every instance. */
+const BLOB_GEOMETRY = new THREE.CircleGeometry(1, 20);
+const BLOB_MATERIAL = new THREE.MeshBasicMaterial({
+  color: '#3a2f4a',
+  transparent: true,
+  opacity: 0.22,
+  depthWrite: false
+});
+
+/** Cheap contact shadow under furniture (no extra shadow-map cost). */
+function BlobShadow({
+  position,
+  scale
+}: {
+  position: readonly [number, number, number];
+  scale: readonly [number, number];
+}): React.JSX.Element {
+  return (
+    <mesh
+      geometry={BLOB_GEOMETRY}
+      material={BLOB_MATERIAL}
+      position={[position[0], 0.012, position[2]]}
+      rotation={[-Math.PI / 2, 0, 0]}
+      scale={[scale[0], scale[1], 1]}
+      renderOrder={1}
+    />
+  );
+}
+
+const CLOCK_FACE = new THREE.CylinderGeometry(0.28, 0.28, 0.05, 20);
+const BOOK_COLORS = ['#e76f51', '#2a9d8f', '#e9c46a', '#8ab17d', '#9d4edd', '#4cc9f0'];
+
+/** Wall clock whose hands show the real local time (updated at most once per second). */
+export function WallClock({ position }: { position: [number, number, number] }): React.JSX.Element {
+  const hourRef = useRef<THREE.Group>(null);
+  const minuteRef = useRef<THREE.Group>(null);
+  const lastSecond = useRef(-1);
+  useFrame(() => {
+    const now = new Date();
+    const sec = now.getSeconds();
+    if (sec === lastSecond.current) return;
+    lastSecond.current = sec;
+    const minutes = now.getMinutes() + sec / 60;
+    const hours = (now.getHours() % 12) + minutes / 60;
+    if (minuteRef.current) minuteRef.current.rotation.z = -(minutes / 60) * Math.PI * 2;
+    if (hourRef.current) hourRef.current.rotation.z = -(hours / 12) * Math.PI * 2;
+  });
+  return (
+    <group position={position} name="world-wall-clock">
+      <mesh geometry={CLOCK_FACE} rotation={[Math.PI / 2, 0, 0]}>
+        <meshStandardMaterial color="#fffaf0" flatShading />
+      </mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.01]}>
+        <torusGeometry args={[0.29, 0.03, 6, 20]} />
+        <meshStandardMaterial color={PALETTE.desk} flatShading />
+      </mesh>
+      <group ref={hourRef} position={[0, 0, 0.035]}>
+        <mesh position={[0, 0.07, 0]}>
+          <boxGeometry args={[0.03, 0.14, 0.01]} />
+          <meshBasicMaterial color="#2b2d42" />
+        </mesh>
+      </group>
+      <group ref={minuteRef} position={[0, 0, 0.045]}>
+        <mesh position={[0, 0.1, 0]}>
+          <boxGeometry args={[0.02, 0.2, 0.01]} />
+          <meshBasicMaterial color="#ef476f" />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** Cozy bookshelf along the east wall; solid box collider keeps collision fidelity simple. */
+export function Bookshelf(): React.JSX.Element {
+  const [dx, dy, dz] = BOOKSHELF.size;
+  const shelves = [0.25, 0.75, 1.25, 1.75];
+  return (
+    <RigidBody type="fixed" position={BOOKSHELF.position} colliders={false} name={BOOKSHELF.id}>
+      <CuboidCollider args={[dx / 2, dy / 2, dz / 2]} collisionGroups={WORLD_GROUPS} />
+      <Box size={[dx, dy, 0.05]} position={[0, 0, -dz / 2 + 0.025]} color={PALETTE.desk} />
+      <Box size={[dx, dy, 0.05]} position={[0, 0, dz / 2 - 0.025]} color={PALETTE.desk} />
+      <Box size={[dx * 0.2, dy, dz]} position={[dx * 0.4, 0, 0]} color={PALETTE.desk} />
+      {shelves.map((y, row) => (
+        <React.Fragment key={y}>
+          <Box size={[dx, 0.04, dz]} position={[0, y - dy / 2, 0]} color={PALETTE.deskTop} />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Box
+              key={i}
+              size={[0.22, 0.34, 0.1]}
+              position={[-0.04, y - dy / 2 + 0.2, -dz / 2 + 0.25 + i * 0.36]}
+              color={BOOK_COLORS[(i + row * 2) % BOOK_COLORS.length]!}
+              shadow={false}
+            />
+          ))}
+        </React.Fragment>
+      ))}
+    </RigidBody>
+  );
+}
 export function Room({
   boundWorkstations
 }: {
@@ -505,22 +605,32 @@ export function Room({
 
       <Sky />
       <TaskBoardModel />
+      <Bookshelf />
+      <WallClock position={[-2, 2.45, -D / 2 + 0.04]} />
+      <BlobShadow position={[BOOKSHELF.position[0], 0, BOOKSHELF.position[2]]} scale={[0.6, 1.2]} />
 
       {effectiveBounds.map((bound) => (
-        <WorkstationModel key={bound.ws.deskId} ws={bound.ws} bound={bound} />
+        <React.Fragment key={bound.ws.deskId}>
+          <BlobShadow position={bound.ws.position} scale={[1.1, 0.8]} />
+          <WorkstationModel ws={bound.ws} bound={bound} />
+        </React.Fragment>
       ))}
       {PLANTERS.map((p) => (
-        <Plant key={p.id} def={p} />
+        <React.Fragment key={p.id}>
+          <BlobShadow position={p.position} scale={[p.radius * 1.5, p.radius * 1.5]} />
+          <Plant def={p} />
+        </React.Fragment>
       ))}
 
       {/* Lighting: warm ambient + directional sunlight with soft shadows */}
-      <ambientLight intensity={0.9} color={PALETTE.light} />
-      <hemisphereLight args={['#bde0fe', '#ffe5d9', 0.5]} />
+      <ambientLight intensity={0.75} color={PALETTE.light} />
+      <hemisphereLight args={['#bde0fe', '#ffd9b8', 0.65]} />
       <directionalLight
         castShadow
         position={[-6, 9, 8]}
-        intensity={1.6}
-        color="#fff1d6"
+        intensity={1.9}
+        color="#ffe2b0"
+        shadow-radius={4}
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-10}
         shadow-camera-right={10}

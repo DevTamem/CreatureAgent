@@ -4,6 +4,7 @@ import {
   type PublicAppConfig,
   type UpdateAppConfig
 } from '@creature/shared';
+import { clampVolume, DEFAULT_SOUND_VOLUME, soundEngine } from '../../audio/soundEngine.js';
 import {
   handleFormBlurCapture,
   handleFormInput,
@@ -15,6 +16,8 @@ export type GameThemeMode = 'daylight-arcade' | 'cozy-night';
 export interface LocalUiPreferences {
   themeMode: GameThemeMode;
   soundEnabled: boolean;
+  /** 0..1 master volume for procedural game sound effects. */
+  soundVolume: number;
 }
 
 export const UI_PREFS_STORAGE_KEY = 'creature_office_ui_prefs_v1';
@@ -23,15 +26,16 @@ export function loadLocalUiPreferences(): LocalUiPreferences {
   try {
     const raw = globalThis.localStorage?.getItem(UI_PREFS_STORAGE_KEY);
     if (!raw) {
-      return { themeMode: 'daylight-arcade', soundEnabled: true };
+      return { themeMode: 'daylight-arcade', soundEnabled: true, soundVolume: DEFAULT_SOUND_VOLUME };
     }
     const parsed = JSON.parse(raw) as Partial<LocalUiPreferences>;
     return {
       themeMode: parsed.themeMode === 'cozy-night' ? 'cozy-night' : 'daylight-arcade',
-      soundEnabled: parsed.soundEnabled !== false
+      soundEnabled: parsed.soundEnabled !== false,
+      soundVolume: clampVolume(parsed.soundVolume)
     };
   } catch {
-    return { themeMode: 'daylight-arcade', soundEnabled: true };
+    return { themeMode: 'daylight-arcade', soundEnabled: true, soundVolume: DEFAULT_SOUND_VOLUME };
   }
 }
 
@@ -394,6 +398,41 @@ export function SettingsView({
               >
                 {uiPreferences.soundEnabled ? '🔊 Sound FX: ON' : '🔇 Sound FX: OFF'}
               </button>
+            </div>
+
+            <div className="preference-row">
+              <div>
+                <strong>Sound Volume</strong>
+                <p className="muted-text">
+                  Footsteps, interaction pops, typing ambience and status chimes. Saved on this device.
+                </p>
+              </div>
+              <label className="volume-control">
+                <span className="sr-only">Sound volume</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round(uiPreferences.soundVolume * 100)}
+                  disabled={!uiPreferences.soundEnabled}
+                  onChange={(e) =>
+                    onUpdateUiPreferences({
+                      ...uiPreferences,
+                      soundVolume: clampVolume(Number(e.target.value) / 100)
+                    })
+                  }
+                  onPointerUp={() => {
+                    soundEngine.setPreferences(uiPreferences);
+                    soundEngine.play('activate');
+                  }}
+                  aria-label="Sound volume"
+                  data-testid="sound-volume-slider"
+                />
+                <output data-testid="sound-volume-value">
+                  {Math.round(uiPreferences.soundVolume * 100)}%
+                </output>
+              </label>
             </div>
           </div>
         </div>

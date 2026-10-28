@@ -6,6 +6,7 @@ import type {
   CreatureSpeciesVisualSpec
 } from './workstationBinding.js';
 import type { Vec3 } from './worldConfig.js';
+import { blinkOpenness, lookAroundYaw, questionPulse, seedFromId } from './feedback.js';
 
 export interface CreatureModelProps {
   agentId: string;
@@ -32,6 +33,9 @@ export function CreatureModel({
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
   const indicatorRef = useRef<THREE.Group>(null);
+  const leftEyeRef = useRef<THREE.Mesh>(null);
+  const rightEyeRef = useRef<THREE.Mesh>(null);
+  const seed = seedFromId(agentId);
 
   const { primaryColor, surfaceColor, earStyle, tailStyle, hasWings, hasBeak, hasHeadProp } =
     speciesVisuals;
@@ -43,6 +47,15 @@ export function CreatureModel({
     const leftArm = leftArmRef.current;
     const rightArm = rightArmRef.current;
     const ind = indicatorRef.current;
+    const leftEye = leftEyeRef.current;
+    const rightEye = rightEyeRef.current;
+
+    // Blinking runs in every state (alive, not state-specific); eyes squint slightly when working.
+    if (leftEye && rightEye) {
+      const open = blinkOpenness(t, seed) * (posture.status === 'working' ? 0.85 : 1);
+      leftEye.scale.y = open;
+      rightEye.scale.y = open;
+    }
 
     if (torso) {
       let bobY = 0;
@@ -62,7 +75,9 @@ export function CreatureModel({
     if (head) {
       let extraYaw = 0;
       let extraTiltZ = 0;
-      if (posture.status === 'working') {
+      if (posture.status === 'idle') {
+        extraYaw = lookAroundYaw(t, seed);
+      } else if (posture.status === 'working') {
         extraYaw = Math.sin(t * 3.2) * 0.06;
       } else if (posture.status === 'waiting') {
         extraTiltZ = Math.sin(t * 2.2) * 0.04;
@@ -93,6 +108,8 @@ export function CreatureModel({
     if (ind) {
       ind.rotation.y = t * 1.8;
       ind.position.y = 1.56 + Math.sin(t * 3) * 0.03;
+      const pulse = posture.indicator === 'question_mark' ? questionPulse(t) : posture.indicator === 'celebration_star' ? 1 + Math.abs(Math.sin(t * 4)) * 0.2 : 1;
+      ind.scale.setScalar(pulse);
     }
   });
 
@@ -240,11 +257,11 @@ export function CreatureModel({
           </mesh>
 
           {/* Eyes */}
-          <mesh position={[-0.08, 0.04, 0.19]}>
+          <mesh ref={leftEyeRef} position={[-0.08, 0.04, 0.19]}>
             <sphereGeometry args={[0.036, 8, 6]} />
             <meshBasicMaterial color="#1e1b4b" />
           </mesh>
-          <mesh position={[0.08, 0.04, 0.19]}>
+          <mesh ref={rightEyeRef} position={[0.08, 0.04, 0.19]}>
             <sphereGeometry args={[0.036, 8, 6]} />
             <meshBasicMaterial color="#1e1b4b" />
           </mesh>

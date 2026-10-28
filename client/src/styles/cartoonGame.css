@@ -910,3 +910,20 @@ dialog.game-modal::backdrop {
 
 
 
+
+/* P16: accessibility + audio controls */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.volume-control { display: inline-flex; align-items: center; gap: 8px; }
+button.world-click-prompt { cursor: pointer; pointer-events: auto; font: inherit; font-weight: 700; color: #2b2d42; }
+button.world-click-prompt:hover { background: #ffe8b8; }
+.world-hud-controls button[aria-pressed='true'] { outline: 2px dashed #2b2d42; outline-offset: 1px; }
+.world-status-badge { border-width: 3px; color: #1b1d2e; }
+.world-bubble-waiting { animation: bubble-question-pulse 1.4s ease-in-out infinite; }
+@keyframes bubble-question-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .world-bubble-waiting { animation: none; }
+}
+@media (prefers-contrast: more) {
+  .world-status-badge, .world-speech-bubble { border-color: #000; background: #fff; color: #000; }
+}
