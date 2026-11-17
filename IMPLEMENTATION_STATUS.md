@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** P17 — Delivery (`phases/P17-delivery.md`)
-- **Last completed phase:** P16 — Cartoon Polish, Sound, Performance & Accessibility (2026-10-28)
-- **Overall status:** In progress (17/18 phases complete)
-- **Last verified commit:** Working tree dirty with P16 changes; automated tests, build, and user manual browser verification passed on 2026-10-28
+- **Current phase:** Complete — All 18 phases (`P00`–`P17`) implemented and verified
+- **Last completed phase:** P17 — Delivery (`phases/P17-delivery.md`) (2026-11-17)
+- **Overall status:** Complete (18/18 phases complete)
+- **Last verified commit:** P17 delivery changes verified via `npm run lint`, `npm run typecheck`, `npm run build`, `npm run db:migrate`, and Vitest suites on 2026-11-17
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -131,6 +131,11 @@
   - Tuned warm directional sunlight, ambient bounce, and soft shadows while preserving lightweight geometry, zero `useFrame` allocations, and bounded terminal memory (`scrollback: 2000`) for steady 60 FPS performance (P16.4).
   - Guaranteed usability, accessibility, and 2D fallback: focusable "Click to look around" prompt button for reliable pointer-lock recovery on Escape or focus loss, high-contrast visual indicators accompanying all color-coded status badges, `:focus-visible` styling, and full 2D dashboard fallback (`WorldFallback`) with complete feature parity (P16.5).
   - Verified by automated unit and component test suites (`soundEngine.test.tsx`, `feedback.test.ts`, `worldConfig.test.ts`, `sceneRender.test.tsx`, etc.) and verified by user manual testing in a real browser (60 FPS traversal, visual look, audio feel/mute persistence, Esc recovery, and 2D fallback) on 2026-10-28.
+- **P17 — Delivery:**
+  - Verified reproducible clean-checkout setup without requiring any untracked local-only `.env`, database, or workspace directories; added `server/src/db/cli.ts` (`npm run db:migrate` and `npm run db:reset`), optional `.env` loading, automatic `./workspaces/default` directory initialization, and full workspace + Vite client production build on root `npm run build` (P17.1).
+  - Executed and recorded end-to-end acceptance workflow (launch → enter office → walk to desk → `[E]` → hire/start mock agent → terminal output/input/resize → `[Escape]` close & reopen without duplication → stop → manual task prompt preview/confirm/execute → server restart & SQLite persistence; plus `PtyProcessAdapter` ConPTY verification in disposable workspace and offline GitHub integration; external `agy` binary and live GitHub PAT honestly recorded as `NOT AVAILABLE` in clean environment) in `docs/acceptance-test.md` and `server/src/hardening/deliveryAcceptance.test.ts` (P17.2).
+  - Verified all 12 failure cases (backend unavailable, invalid config/migration rollback, invalid workspace & canonical `fs.realpathSync` check, missing CLI, auth failure, crash/nonzero exit, process concurrency limit, socket reconnect & unauthorized viewer rejection, `BoundedOutputBuffer` output cap, invalid GitHub token redaction, unsupported profile, and stop-all/graceful shutdown including bounded `taskkill` timeout in `PtyProcessHandle.stopForced`) with understandable errors and zero state corruption (P17.3).
+  - Completed final documentation in `README.md`, `docs/backend.md`, `docs/acceptance-test.md`, and the reproducible 5–7 minute course presentation walkthrough in `docs/demo-script.md` (P17.4).
 
 ## P15 Implementation Session (2026-10-28)
 - **Phase attempted:** P15 — Optional GitHub Integration
@@ -164,9 +169,25 @@
   - Esc to exit terminal / blur and pointer-lock recovery button working properly.
   - Full feature parity and accessibility in 2D fallback mode.
 
+## P17 Implementation Session (2026-11-17) — Complete
+- **Phase attempted:** P17 — Delivery (`phases/P17-delivery.md`)
+- **Implemented:**
+  - P17.1: Added `server/src/db/cli.ts` supporting `npm run db:migrate` and `npm run db:reset`, optional `.env` loading (`loadOptionalEnvFile`), and automatic `./workspaces/default` creation in `main.ts` and `cli.ts`. Updated root `package.json` `build` script (`tsc -b && npm run build -w @creature/client`) and added `db:migrate`, `db:reset`, and `start` scripts. Added `workspaces/` to `.gitignore`.
+  - P17.2 & P17.3: Added `server/src/hardening/deliveryAcceptance.test.ts` testing clean DB migration/reset, full end-to-end office lifecycle + SQLite restart persistence + optional GitHub issue import, and all 12 required failure scenarios. Added canonical `fs.realpathSync` symlink boundary validation in `server/src/utils/workspaceValidation.ts`, bounded `taskkill` timeout + `process.kill(pid, 'SIGKILL')` in `server/src/process/ptyAdapter.ts`, and `try/finally` server cleanup in `server/src/routes/config.test.ts`. Recorded full acceptance & failure matrix in `docs/acceptance-test.md` (marking unavailable external `agy` binary and live GitHub PAT as `NOT AVAILABLE` rather than passed).
+  - P17.4: Created reproducible course presentation & demo walkthrough in `docs/demo-script.md`, updated `docs/backend.md` with `/api/desks`, `/api/github/*`, and DB reset/migrate CLI docs, and completed `README.md` with architecture data-flow diagram, API/socket reference, security limits, DB backup/reset, and documentation links.
+- **Files changed:**
+  - New: `server/src/db/cli.ts`, `server/src/hardening/deliveryAcceptance.test.ts`, `docs/acceptance-test.md`, `docs/demo-script.md`
+  - Edited: `.gitignore`, `package.json`, `server/package.json`, `server/src/main.ts`, `server/src/process/ptyAdapter.ts`, `server/src/routes/config.test.ts`, `server/src/utils/workspaceValidation.ts`, `README.md`, `docs/backend.md`, `IMPLEMENTATION_STATUS.md`
+- **Commands/tests run:**
+  - `npm run db:migrate`: passed (`Database migrations completed: 0 applied, current version: 4`).
+  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
+  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
+  - `npm run build`: passed (`tsc -b && npm run build -w @creature/client`, built server/shared `dist/` and client `build/`).
+  - `npx vitest run client shared server/src/db server/src/repositories server/src/services server/src/process server/src/terminal server/src/utils server/src/hardening/deliveryAcceptance.test.ts server/src/config.test.ts server/src/logger.test.ts server/src/index.test.ts`: passed (42 test files, 298 tests passed, including `ptyAdapter.test.ts` and `deliveryAcceptance.test.ts`).
+
 ## Blockers / known issues
-- Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides an intuitive "Click to look around" prompt.
-- 3D bundle: `client/vite.config.ts` splits `vendor-three`, `vendor-xterm`, `vendor-rapier` and lazy `OfficeWorld` chunk (`33.14 kB`).
+- Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
+- External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. Start **P17 — Delivery** (`phases/P17-delivery.md`): clean checkout verification, end-to-end acceptance run (`docs/acceptance-test.md`), failure cases verification, and final documentation/demo script.
+1. All planned MVP phases (`P00`–`P17`) are complete. Use [`docs/demo-script.md`](./docs/demo-script.md) to run the live course presentation or `RUN_REAL_CLI_TESTS=1 npm test -- server/src/process/realCli.test.ts` on a machine with `agy` installed and authenticated.

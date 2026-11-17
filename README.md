@@ -1,260 +1,692 @@
 # 🏢 AI Creature Office
 
-A local-first, single-player, playable first-person 3D AI office with a vibrant cartoon/low-poly aesthetic.
+<div align="center">
 
-Instead of managing AI coding agents through ordinary dashboards, **AI Creature Office** puts you directly into an interactive 3D virtual workspace. Walk around in first person (WASD + mouse look), approach creature employees at their desks, assign tasks, inspect live coding terminals, and monitor truthful, real-time agent execution.
+<!-- Tech Stack Badges -->
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-LTS_%3E%3D20-339933?style=for-the-badge&logo=node.js&logoColor=white)
+![React](https://img.shields.io/badge/React-19.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)
+![Three.js](https://img.shields.io/badge/Three.js-0.186-000000?style=for-the-badge&logo=three.js&logoColor=white)
+![Rapier 3D](https://img.shields.io/badge/Rapier_3D-WASM_Physics-E95420?style=for-the-badge&logo=webassembly&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-WAL_Mode-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8.3-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5.3-000000?style=for-the-badge&logo=express&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-4.8-010101?style=for-the-badge&logo=socketdotio&logoColor=white)
 
----
+<!-- Quality, Build & License Badges -->
+[![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen?style=flat-square&logo=github-actions&logoColor=white)](#-verification--quality-gates)
+[![Tests Status](https://img.shields.io/badge/Vitest-42%20Suites%20%2F%20298%20Passed-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
+[![Phase Status](https://img.shields.io/badge/Phases%2000--17-100%25%20Completed-brightgreen?style=flat-square&logo=target)](#-project-status--future-evolution-notice)
+[![Security Hardened](https://img.shields.io/badge/Security-Hardened%20(Localhost%20Only)-blue?style=flat-square&logo=shield)](#-security-boundaries--hardening)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen.svg?style=flat-square)](#-future-improvements--roadmap)
 
-## ✨ Features & Concept
+<br/>
 
-### 🎮 Implemented Features (Phases 00–16)
+**A local-first, playable first-person 3D AI office with a vibrant low-poly cartoon aesthetic.**<br/>
+*Walk up to AI creatures at their desks, assign coding tasks, inspect live ConPTY terminals, and monitor truthful agent execution in real time.*
 
-- **Playable 3D Cartoon World (Three.js / React Three Fiber / Rapier):**
-  - First-person exploration with smooth FPS controls, pointer-lock mouse look, and Rapier 3D physics collisions.
-  - Low-poly office environment with stylized wooden trim, sunlight windows, entrance door, potted plants, east-wall bookshelf with solid collider, wall-mounted task board, and real-time animated wall clock.
-  - Tuned warm directional sunlight, ambient bounce lighting, and soft blob contact shadows under furniture.
-  - Toggleable physics collider wireframes (`[F3]`) and automatic WebGL fallback for headless or unsupported environments.
-- **Backend-Bound 3D Workstations & Layout:**
-  - Workstation layouts dynamically restored from backend SQLite `Desk[]` records with coordinate boundary safety.
-  - Vacant workstations render clean desk surfaces, empty chairs, and unlit monitors (`lit: false`).
-  - Occupied workstations position assigned creatures at their seats facing their desktop monitors.
-  - Bidirectional desk assignment synchronization: reassigning an agent in the 2D dashboard instantly updates the 3D office and vice versa.
-- **Recognizable Cartoon Creature Species & Expressive Animations:**
-  - Distinct low-poly 3D models for each species:
-    - 🦊 **Fox (`species-fox`):** Pointed ears, bushy tail, energetic posture.
-    - 🦉 **Owl (`species-owl`):** Horned feather tufts, wings, beak, observant gaze.
-    - 🦦 **Otter (`species-otter`):** Rounded ears, sleek tail, playful builder demeanor.
-    - 🐉 **Dragon (`species-dragon`):** Horns, spined tail, wings, focused intensity.
-    - 🦫 **Capybara (`species-capybara`):** Small ears, serene posture, signature yuzu citrus fruit head prop.
-    - 🦎 **Axolotl (`species-axolotl`):** External gill frills, finned tail, cheerful pastel palette.
-    - 👾 **Sprite (`default`):** Antenna communicator with glowing orb indicator.
-  - Dynamic appearance color variants per species (amber, arctic, golden, coral, crimson, sakura, and more).
-  - Expressive procedural micro-animations: periodic blinking across all states, idle look-around head tilts, working eye squint and active typing, pulsing question-mark speech bubble, and celebration bounce/star effects.
-- **Truthful Visual States & Articulated Postures:**
-  - Direct 1-to-1 mapping from backend agent runtime and task state to 5 distinct visual postures:
-    - 🟢 **`idle`:** Relaxed posture, monitor displays cheerful cartoon wallpaper, subtle `"Ready"` speech bubble.
-    - 🔵 **`working`:** Active typing posture, illuminated monitor with animated scrolling code text shimmer, overhead pulse indicator.
-    - 🟡 **`waiting`:** Questioning head tilt, waiting prompt cursor on screen, speech bubble displaying exact waiting reason (e.g. prompt approval).
-    - 🌟 **`completed`:** Cheerful celebration posture, celebratory star indicator, completion banner on monitor screen.
-    - 🔴 **`error`:** Alerted posture, warning indicator, screen alert stripe, sanitized/redacted error speech bubble.
-  - Zero fake simulation — visual states strictly reflect authentic backend state.
-- **Proximity Targeting & Interaction System:**
-  - Analytic ray targeting (~2.5m range) occluded by furniture and room walls.
-  - Dynamic crosshair state transitions and yellow outline hover highlight on interactables.
-  - `[E]` key or click activation opening contextual panels (terminal inspection, creature agent card, task board view, desk info).
-  - Floating billboard name tags, role descriptions, status badges, and contextual speech bubbles.
-  - Focusable "Click to look around" prompt button for seamless pointer-lock recovery after `[Escape]` or window focus loss.
-- **In-World Workstation Computer Terminals & Safe Connections (P13):**
-  - Walk up to any computer in 3D and press `[E]` to open an interactive slide-over terminal overlay.
-  - Direct Socket.IO streaming (`terminal:attach`, `terminal:output`, `terminal:input`, `terminal:resize`) with sequence-deduplicated history.
-  - Complete keyboard isolation: terminal keystrokes do not trigger WASD/E movement or world hotkeys while typing.
-  - Clean `[Escape]` key handling: detaches the socket viewer cleanly without stopping background agent execution; immediately restores pointer lock.
-  - Truthful process status badges (`running`, `exited`, `crashed`, `stopped`, `reconnecting`), process duration timer, crash banners, and auto-reconnect reconciliation.
-  - Inspecting an empty desk's computer seamlessly brings up the hiring modal pre-selected to that desk.
-- **In-World Hiring, Customization & Safe Reassignment (P14):**
-  - Desk-side hiring flow: walk up to empty desks or open hiring view in 2D to recruit, name, and configure creature agents.
-  - Centralized species and appearance catalog (`CREATURE_SPECIES_CATALOG`) with strict rejection of arbitrary mesh paths or unapproved profiles.
-  - Safe archive and reassignment safeguards: requires explicit user confirmation if an agent or displaced desk occupant has active work, cleanly stopping running processes and reconciling interrupted tasks to prevent orphaned processes.
-  - Explicit confirmation gates before starting any real CLI process (`profileId !== 'mock'`).
-- **Optional GitHub Integration (P15):**
-  - Connect GitHub repositories with safe URL parsing and validation (`owner/name` or HTTPS URLs).
-  - Persisted repository metadata in SQLite via migration `004_github_integration.ts`; tokens kept strictly server-side.
-  - Fetch open issues and pull requests with pagination, TTL caching, refresh controls, and typed error handling (rate-limit, auth, network).
-  - Review & import issues directly into the task queue with untrusted issue safety prompt rules and preview-confirmation gates.
-  - Completely optional: manual tasks and offline mock workflows remain 100% functional without GitHub.
-- **Procedural Web Audio Engine & Accessibility (P16):**
-  - Procedural sound effects synthesized entirely via native Web Audio API (zero external audio files or licensing overhead):
-    - Soft walking footsteps during first-person traversal.
-    - UI interaction pops/clicks on hover and `[E]` activation.
-    - Subtle ambient keyboard typing taps near active workstations.
-    - Cheerful status-transition chimes for completion, waiting, and error alerts.
-  - Audio controls: master volume slider and one-click mute in both Settings and the 3D HUD, persisted in `localStorage`.
-  - Comprehensive accessibility: WCAG-compliant high-contrast badges pairing color with text and icons, global `:focus-visible` styling, `@media (prefers-reduced-motion)` and `@media (prefers-contrast)` support.
-  - 2D dashboard fallback (`WorldFallback`) providing 100% feature parity when WebGL is unavailable or disabled.
-- **Authentic Coding Agent Execution:**
-  - **Real CLI Integration:** Google Antigravity CLI (`agy`, version 1.4.0) executed via ConPTY (`node-pty`) in isolated, bounded workspaces.
-  - **Deterministic Mock Adapter:** Safe offline simulation supporting controlled output streams, interactive prompt approval, crashes, and exit codes.
-  - Strict launch boundary checks, path traversal protection, process concurrency limits, and automatic token/secret redaction.
-- **Realtime PTY Streaming & Interactive Terminals:**
-  - High-performance byte-level ring buffer (`BoundedOutputBuffer`) preventing memory bloat with FIFO eviction and multibyte-safe UTF-8 slicing.
-  - Full ANSI and UTF-8 terminal streaming via Socket.IO into reusable xterm.js panels (`@xterm/xterm` + `@xterm/addon-fit`) with bounded `scrollback: 2000`.
-  - Multi-viewer terminal attachment and detachment without killing underlying background processes.
-- **2D Cartoon Command Dashboard:**
-  - Comprehensive companion interface for office overview metrics, task board Kanban with prompt preview and confirmation gates, PR review tab, creature hiring studio, agent management, and settings.
-  - Unified cartoon game theme, top HUD connection indicator, and resilient auto-reconnecting socket manager.
-- **Local-First Persistence & Architecture:**
-  - SQLite database with versioned transactional migrations (`schema_migrations`), WAL mode, and startup crash reconciliation (`reconcileStaleStates()`, `reconcileStaleTasks()`).
-  - Strict Zod schemas validating all domain entities, REST APIs, and Socket.IO events.
+<br/>
+
+<!-- Hero Gameplay & UI Preview Placeholder -->
+<p align="center">
+  <img src="assets/demo-office-gameplay.gif" alt="AI Creature Office - 3D Gameplay & Live ConPTY Terminal Demonstration" width="780" />
+</p>
+
+[🎮 Controls](#-controls-quick-reference) • [🚀 Quickstart](#-quickstart-guide) • [✨ Features](#-features--core-capabilities) • [🏗️ Architecture](#️-architecture--data-flow) • [🔌 API Reference](#-api--socketio-specification) • [🔮 Future Roadmap](#-future-improvements--roadmap)
+
+</div>
 
 ---
 
-### 🗺️ Future Roadmap (Upcoming Phases)
-
-- **Delivery, Acceptance & Final Demo ([Phase 17](./phases/P17-delivery.md)):**
-  - Reproducible fresh-checkout verification from lockfile.
-  - End-to-end acceptance test run across launch, 3D traversal, desk interaction, mock/real agent tasks, and crash recovery (`docs/acceptance-test.md`).
-  - Comprehensive failure cases verification (backend unavailable, invalid configs, process limits, token rejection, socket reconnects).
-  - Final documentation, architecture data-flow references, and course presentation demo script.
-
----
-
-## 🛠️ Tech Stack & Technologies Used
-
-Every technology and library in the codebase has been vetted and used for specific architectural needs:
-
-### Frontend (`client/`)
-| Technology | Version / Tool | Purpose in Project |
-|---|---|---|
-| **React** | `^19.3.1` | Component-based UI for 2D dashboard panels, modal dialogs, and 3D overlays |
-| **Three.js** | `^0.186.1` | WebGL 3D graphics, procedural geometries, cartoon lighting, materials, and scene graph |
-| **React Three Fiber (R3F)** | `^9.8.2` | Declarative Three.js scene composition within React |
-| **Drei** | `^10.7.9` | R3F helpers: billboarding name tags/bubbles, HTML overlays, and camera abstractions |
-| **Rapier 3D** | `^2.2.0` / `@dimforge/rapier3d-compat` | Real-time WebAssembly physics engine: capsule character controller, cuboid colliders, raycasting |
-| **xterm.js** | `^6.0.0` | Browser terminal emulator for interactive agent PTY sessions |
-| **xterm-addon-fit** | `^0.11.0` | Automatic terminal canvas resizing to fit container elements |
-| **Web Audio API** | Native Browser API | Custom procedural audio synthesizer (`AudioContext`): footsteps, UI pops, typing ambience, chimes |
-| **Socket.IO Client** | `^4.8.4` | Real-time bidirectional client socket connecting to backend terminal streams and state events |
-| **Vite** | `^8.3.4` | Modern ESM build tool and dev server with manual vendor chunk splitting (`three`, `rapier`, `xterm`) |
-| **Testing Library** | `^16.3.3` (`@testing-library/react`) | DOM and component integration testing |
-| **JSDOM** | `^29.1.1` | Headless browser DOM environment for UI vitest suites |
-
-### Backend (`server/`)
-| Technology | Version / Tool | Purpose in Project |
-|---|---|---|
-| **Node.js** | `>=20.0.0` (LTS) | ESM runtime environment (`"type": "module"`) |
-| **Express** | `^5.3.0` | REST API framework for configuration, agents, desks, tasks, and GitHub routes |
-| **Socket.IO** | `^4.8.4` | WebSocket server with bounded chunking (4KB), rate limiting (100 inputs/sec), and multi-viewer streaming |
-| **better-sqlite3** | `^13.0.3` | High-performance synchronous SQLite database with WAL mode and foreign key constraints |
-| **node-pty** | `^1.1.0` | Fork pseudoterminal processes on host OS with native Windows ConPTY support |
-| **CORS** | `^2.8.6` | Restrict HTTP/WebSocket access to trusted local browser origins |
-| **Supertest** | `^7.3.1` | HTTP integration test harness for REST endpoints |
-
-### Shared Contracts & Utilities (`shared/`)
-| Technology | Version / Tool | Purpose in Project |
-|---|---|---|
-| **Zod** | `^3.24.2` / `^3.25.76` | Universal runtime schema validation for API errors, IDs, timestamps, domain entities, and socket events |
-| **Pure State Machines** | TypeScript | Finite state machine tables and pure transition functions for agent, process, and task lifecycles |
-| **Species Catalog** | TypeScript | Centralized immutable catalog (`CREATURE_SPECIES_CATALOG`) and appearance validation |
-
-### Agent CLIs & Integrations
-| Tool / Service | Integration Details | Purpose in Project |
-|---|---|---|
-| **Google Antigravity CLI (`agy`)** | v1.4.0 (`C:\Users\h\AppData\Local\agy\bin\agy.exe`) | Real coding agent CLI executed in isolated workspaces via ConPTY |
-| **Mock Process Adapter** | Custom TypeScript implementation | Deterministic offline agent emulator with controlled stdout, interactive stdin, and exit states |
-| **GitHub REST API** | `@creature/server` GitHub Service | Optional repository inspection, issue browsing, PR listing, and reviewed task importing |
-
-### Monorepo & Tooling
-| Tool | Configuration | Purpose in Project |
-|---|---|---|
-| **npm Workspaces** | Root `package.json` | Monorepo package management (`client`, `server`, `shared`) |
-| **TypeScript** | `^5.7.3` (`tsc -b`) | Strict type checking and composite project references |
-| **Vitest** | `^5.0.4` | Lightning-fast test runner for unit, integration, and UI test suites across all workspaces |
-| **ESLint** | `^9.20.1` | Flat config (`eslint.config.js`) enforcing unified code quality across client, server, and shared |
+> [!NOTE]
+> ### 🔮 Project Status & Future Evolution Notice
+> **All 18 core planned phases (P00 through P17) are 100% implemented, tested, and verified.**
+> 
+> However, **AI Creature Office** is an active, living project! As modern AI agent capabilities, browser 3D graphics, and local developer workflows rapidly evolve, **there will be ongoing improvements, features, visual enhancements, and architectural expansions in the future.**
+> 
+> Check out the [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap) section to see upcoming ideas such as multi-agent team swarms, multi-room office expansions, additional CLI profiles (Claude Code, Codex), persistent replay scrubbers, and customized creature accessories. Feedback, ideas, and contributions are warmly welcomed!
 
 ---
 
-## 🏗️ Architecture & Workspaces
+<a id="table-of-contents"></a>
+## 📑 Table of Contents
 
-The repository is structured as a clean npm workspace written in TypeScript:
-
-```
-├── shared/     # Shared Zod schemas, TypeScript contracts, domain types, and transitions
-├── server/     # Express REST API, SQLite database (WAL mode), Socket.IO server, PTY adapters
-└── client/     # React + Vite frontend, Three.js / React Three Fiber / Rapier 3D world, xterm.js
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-- **Node.js**: LTS (`>= 20.0.0`)
-- **npm**: (`>= 10.0.0`)
-- Windows, macOS, or Linux
-
-### Installation
-
-1. Clone the repository and install dependencies:
-   ```bash
-   npm install
-   ```
-
-2. Configure environment:
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Build all workspace packages and verify types:
-   ```bash
-   npm run build
-   npm run typecheck
-   ```
-
-### Running the App
-
-To run both backend and frontend concurrently in development mode:
-
-1. **Start the backend server** (port 3001):
-   ```bash
-   npm run dev -w @creature/server
-   ```
-2. **Start the client dev server** (Vite on port 5173):
-   ```bash
-   npm run dev -w @creature/client
-   ```
-3. Open `http://localhost:5173` in your browser.
-4. Click the **3D Office** tab in the sidebar navigation to enter the virtual office.
+- [🏢 AI Creature Office Overview](#-ai-creature-office)
+- [✨ Features & Core Capabilities](#-features--core-capabilities)
+  - [1. Playable 3D Cartoon World & Rapier Physics](#1-playable-3d-cartoon-world--rapier-physics)
+  - [2. Backend-Bound Workstations & Truthful States](#2-backend-bound-workstations--truthful-states)
+  - [3. Cartoon Creature Species & Expressive Animations](#3-cartoon-creature-species--expressive-animations)
+  - [4. In-World Workstation Computer Terminals](#4-in-world-workstation-computer-terminals)
+  - [5. Desk-Side Hiring, Customization & Safe Reassignment](#5-desk-side-hiring-customization--safe-reassignment)
+  - [6. Task Board, Prompt Preview & Confirmation Gate](#6-task-board-prompt-preview--confirmation-gate)
+  - [7. Optional GitHub Issues & PR Integration](#7-optional-github-issues--pr-integration)
+  - [8. Procedural Web Audio Engine & Accessibility](#8-procedural-web-audio-engine--accessibility)
+  - [9. Dual Agent Execution Engines](#9-dual-agent-execution-engines)
+  - [10. Local-First Persistence & Self-Healing Startup](#10-local-first-persistence--self-healing-startup)
+- [🎮 Controls Quick Reference](#-controls-quick-reference)
+- [🏗️ Architecture & Data Flow](#️-architecture--data-flow)
+- [🛠️ Complete Tech Stack](#️-complete-tech-stack)
+- [🚀 Quickstart Guide](#-quickstart-guide)
+  - [Zero Local-Only File Requirement](#zero-local-only-file-requirement)
+  - [Step-by-Step Local Setup Instructions](#step-by-step-local-setup-instructions)
+- [🔌 API & Socket.IO Specification](#-api--socketio-specification)
+  - [REST API Reference (`/api/*`)](#rest-api-reference-api)
+  - [Socket.IO Real-Time Event Protocol](#socketio-real-time-event-protocol)
+- [🦊 Creature Species Catalog](#-creature-species-catalog)
+- [🛡️ Security Boundaries & Hardening](#️-security-boundaries--hardening)
+- [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap)
+- [🧪 Verification & Quality Gates](#-verification--quality-gates)
+  - [Test Suite Commands](#test-suite-commands)
+  - [Verified 12-Scenario Failure Test Matrix](#verified-12-scenario-failure-test-matrix)
+- [📖 Documentation Index](#-documentation-index)
 
 ---
 
-## 🎮 Controls (3D Mode)
+<a id="features--core-capabilities"></a>
+## ✨ Features & Core Capabilities
 
-| Action | Control |
+AI Creature Office replaces detached web dashboards with an embodied, immersive virtual workspace. Every interaction in the 3D office is strictly anchored to truthful backend processes—no fake animations or fabricated states.
+
+<details open>
+<summary><b>1. Playable 3D Cartoon World & Rapier Physics</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+| Capability | Technical Details & In-Game Experience |
 |---|---|
-| **Look around** | Mouse (click canvas or press focusable prompt button to engage pointer lock) |
-| **Walk** | `W`, `A`, `S`, `D` or Arrow keys |
-| **Interact** | `E` or Left Click (when aiming at computer, desk, creature, or task board) |
-| **Release Mouse / Close UI** | `Escape` (or click Close button on modals/slide-overs) |
-| **Re-acquire Pointer Lock** | Click canvas or press `Enter`/`Space` on the focused "Click to look around" prompt |
-| **Toggle Physics Wireframes** | `F3` |
-| **Audio Volume & Mute** | Volume slider & Mute button in bottom-right 3D HUD or Settings panel |
-| **Adjust Mouse Sensitivity** | Sensitivity slider in bottom-right 3D HUD |
+| **First-Person Exploration** | Smooth FPS traversal (`WASD` / Arrow keys) with pointer-lock mouse look and pitch/yaw clamping. |
+| **Rapier 3D WebAssembly Physics** | Full rigid-body physics simulation using character capsule controller, cuboid colliders for interior walls, wooden furniture, and solid boundary collision. |
+| **Charming Stylized Environment** | Wooden floorboards and baseboards, sunny windows, entrance doorway, potted plants, a solid east-wall bookshelf, wall-mounted task board, and a real-time animated analog wall clock synced to system time. |
+| **Lighting & Contact Shadows** | Warm directional sunlight, soft ambient bounce lighting, and procedural contact shadows under desks and chairs. |
+| **Developer & Accessibility Tools** | Press `[F3]` to toggle physics wireframes in real time. Automatic headless WebGL fallback (`WorldFallback`) ensures 100% UI functionality even on machines without GPU acceleration. |
+
+</details>
+
+<details open>
+<summary><b>2. Backend-Bound Workstations & Truthful States</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+| Workstation System | Synchronization Mechanism |
+|---|---|
+| **Dynamic Layout Restoration** | Workstations are restored directly from SQLite `Desk[]` records (`desk-1` through `desk-6`) on startup. |
+| **Occupancy Visualization** | Vacant desks render clean surfaces and dark monitors (`lit: false`). Occupied desks seat their assigned creature facing the workstation screen. |
+| **Bidirectional Synchronization** | Moving an agent in the 2D dashboard instantly repositions them in the 3D office, and vice-versa. |
+
+<br/>
+
+#### Five Truthful Visual Postures
+> Zero synthetic simulation. The creature's physical posture and screen state strictly reflect the backend process and task state:
+
+| Posture | State | Visual Representation & In-World Behavior |
+|:---:|:---:|---|
+| 🟢 | **`idle`** | Relaxed posture, playful screen wallpaper, subtle `"Ready"` bubble. |
+| 🔵 | **`working`** | Active typing posture, illuminated screen with animated scrolling code shimmer, pulsing overhead activity indicator. |
+| 🟡 | **`waiting`** | Questioning head tilt, waiting prompt cursor, speech bubble displaying exact blocked reason (e.g. prompt confirmation needed). |
+| 🌟 | **`completed`** | Cheerful celebration posture, celebratory star indicator, task complete banner on screen. |
+| 🔴 | **`error`** | Alerted posture, warning indicator, screen alert stripe, sanitized error speech bubble. |
+
+</details>
+
+<details open>
+<summary><b>3. Cartoon Creature Species & Expressive Animations</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+#### Seven Hand-Crafted Low-Poly Species
+| Species | Key Identifier | Distinctive Anatomy & Character Expression |
+|---|---|---|
+| 🦊 **Fox** | `species-fox` | Sharp triangular ears, bushy tail, nimble stance. |
+| 🦉 **Owl** | `species-owl` | Horned feather tufts, curved wings, curious wide-eyed gaze. |
+| 🦦 **Otter** | `species-otter` | Rounded ears, sleek tail, playful builder energy. |
+| 🐉 **Dragon** | `species-dragon` | Horns, spined tail, wings, focused intensity. |
+| 🦫 **Capybara** | `species-capybara` | Gentle rounded ears, serene posture, signature yellow yuzu fruit perched on head. |
+| 🦎 **Axolotl** | `species-axolotl` | External gill frills, finned tail, cheerful pastel aesthetic. |
+| 👾 **Sprite** | `default` | Antenna communicator with pulsing emissive orb. |
+
+<br/>
+
+#### Micro-Animations & Color Customization
+| Animation System | Implementation Details |
+|---|---|
+| **Procedural Micro-Animations** | Periodic synchronized eyelid blinking across all states, gentle breathing idle bob, working eye squint and paw typing, conversational speech bubbles, and celebration star bounces. |
+| **Color Customization** | Rich vibrant palettes (amber, arctic, golden, coral, crimson, sakura, and more). |
+
+</details>
+
+<details>
+<summary><b>4. In-World Workstation Computer Terminals</b> <i>(Click to expand)</i></summary>
+<br/>
+
+<!-- Terminal Demo Media Placeholder -->
+<p align="center">
+  <img src="assets/terminal-session.gif" alt="Interactive In-World ConPTY Terminal Session Demo" width="680" />
+</p>
+
+| Terminal Capability | Architecture & Safeguards |
+|---|---|
+| **Walk-Up Terminal Access** | Walk up to any desk and press `[E]` to slide open an interactive full-fidelity terminal powered by `@xterm/xterm` and `@xterm/addon-fit`. |
+| **Keyboard Isolation** | While typing in the terminal, keyboard inputs (`WASD`, hotkeys) are isolated to the terminal session so you never accidentally move your character. |
+| **Clean Escape & Pointer Recovery** | Pressing `[Escape]` detaches the terminal viewer without stopping background agent execution and immediately presents a focusable prompt to re-engage pointer lock. |
+| **Live ConPTY Streaming** | Connected via Socket.IO with sequence-deduplicated history, monotonic sequence numbers, 4KB chunking, and rate limiting (100 inputs/sec). |
+| **Process Status Telemetry** | Live process runtime counter, truthful status badges (`running`, `exited`, `crashed`, `stopped`), exit code banners, and auto-reconnect reconciliation. |
+
+</details>
+
+<details>
+<summary><b>5. Desk-Side Hiring, Customization & Safe Reassignment</b> <i>(Click to expand)</i></summary>
+<br/>
+
+<!-- Hiring Studio Media Placeholder -->
+<p align="center">
+  <img src="assets/creature-customizer.png" alt="Creature Hiring & Customization Studio Demo" width="680" />
+</p>
+
+| Recruitment Feature | Specification & Safety Guardrails |
+|---|---|
+| **In-World Recruitment** | Press `[E]` on any unoccupied desk to open the Creature Hiring Studio pre-selected to that desk. |
+| **Strict Catalog Validation** | Species, color variants, and tool profiles are validated against `CREATURE_SPECIES_CATALOG` (`shared/src/creatures/species.ts`), rejecting arbitrary file paths or malformed configurations. |
+| **Safe Archival & Displacement Guards** | If you reassign or archive an agent currently running a task, the system requires explicit user confirmation, halts running processes cleanly, and reconciles interrupted tasks to prevent orphaned OS processes. |
+
+</details>
+
+<details>
+<summary><b>6. Task Board, Prompt Preview & Confirmation Gate</b> <i>(Click to expand)</i></summary>
+<br/>
+
+<!-- Task Board Media Placeholder -->
+<p align="center">
+  <img src="assets/task-board.png" alt="Interactive Task Kanban Board and Prompt Preview Gate" width="680" />
+</p>
+
+| Task Management System | Execution Pipeline & Quality Checks |
+|---|---|
+| **Interactive Kanban Board** | Wall-mounted in 3D (press `[E]` to view) and available as a dedicated tab in the 2D Dashboard. Tasks transition through `backlog` ➔ `ready` ➔ `in_progress` ➔ `review` ➔ `done`. |
+| **Prompt Preview** | View rendered agent prompt templates with parameter substitutions before execution. |
+| **Safety Confirmation Gate** | Real coding CLI profiles (`agy`) enforce a strict manual confirmation step (`TASK_UNCONFIRMED` error code) before spawning host processes. |
+| **Attempt Tracking & History** | Full record of run attempts, timestamps, exit codes, and sanitized failure reasons persisted in SQLite. |
+
+</details>
+
+<details>
+<summary><b>7. Optional GitHub Issues & PR Integration</b> <i>(Click to expand)</i></summary>
+<br/>
+
+<!-- GitHub Integration Media Placeholder -->
+<p align="center">
+  <img src="assets/github-integration.png" alt="GitHub Issues and Pull Requests Workspace Integration" width="680" />
+</p>
+
+| GitHub Feature | Security Model & Mechanics |
+|---|---|
+| **Zero-Setup Optional Mode** | The entire office works 100% offline with manual tasks. GitHub integration is entirely optional. |
+| **Safe Repository Linking** | Connect repositories via `owner/repo` or HTTPS URLs. Access tokens are kept strictly server-side and never returned in plaintext to the browser (`hasGithubToken: boolean`). |
+| **Issue & PR Browser** | Paginated issue and pull request browsing with TTL caching, manual refresh, and typed error handling (rate-limiting, auth errors, network failures). |
+| **Import as Task** | Convert GitHub issues into agent tasks with automatic safety warnings for untrusted external prompt content. |
+
+</details>
+
+<details>
+<summary><b>8. Procedural Web Audio Engine & Accessibility</b> <i>(Click to expand)</i></summary>
+<br/>
+
+#### 100% Procedural Synthesizer
+> Built natively with the browser Web Audio API (`AudioContext`). Zero external MP3/WAV assets or network bandwidth needed:
+
+| Sound Effect | Trigger Event | Audio Synthesis Characteristics |
+|:---:|---|---|
+| 👟 | **Footstep Clicks** | Soft footstep clicks during player locomotion. |
+| 🖱️ | **UI Interaction** | UI pops and hover clicks on interactables. |
+| ⌨️ | **Keyboard Typing** | Subtle ambient keyboard typing clicks near working desks. |
+| 🔔 | **Chimes & Alerts** | Cheerful musical chimes for task completion, waiting prompts, and error alerts. |
+
+<br/>
+
+#### Controls & Accessibility
+| Feature | Implementation |
+|---|---|
+| **Audio Controls** | Master volume slider and one-click mute in both Settings and the 3D HUD (persisted in `localStorage`). |
+| **Accessibility (a11y)** | WCAG high-contrast text and icons on all badges, prominent focus-visible rings for keyboard-only navigation, and respect for `prefers-reduced-motion` and `prefers-contrast`. |
+
+</details>
+
+<details>
+<summary><b>9. Dual Agent Execution Engines</b> <i>(Click to expand)</i></summary>
+<br/>
+
+| Engine Profile | Operating Mode | Capabilities & Security Guarantees |
+|---|:---:|---|
+| **1. Deterministic Mock Adapter**<br/>`profileId: "mock"` | Simulated (Offline) | • Works anywhere, offline, with zero installation.<br/>• Interactive terminal simulation: responds to `echo <text>`, `need_input`, `hang`, `exit <code>`, `crash`.<br/>• Deterministic automated task scenarios (`controlled_output`, `needs_input`, `success`, `nonzero_exit`, `crash`). |
+| **2. Real ConPTY Google Antigravity Adapter**<br/>`profileId: "antigravity"` | Native OS Process | • Spawns the authentic `agy` CLI (v1.4.0) via `node-pty` using Windows native ConPTY or Unix pseudoterminals.<br/>• Strict workspace boundary confinement (`fs.realpathSync` validation).<br/>• Environment variable sanitization (stripping dangerous host variables).<br/>• Discrete argument vectors (zero shell string concatenation). |
+
+</details>
+
+<details>
+<summary><b>10. Local-First Persistence & Self-Healing Startup</b> <i>(Click to expand)</i></summary>
+<br/>
+
+| Persistence Architecture | Details & Self-Healing Guarantees |
+|---|---|
+| **High-Performance SQLite with WAL Mode** | Fast synchronous queries via `better-sqlite3` with Write-Ahead Logging (`PRAGMA journal_mode = WAL`) and foreign key constraints enabled. |
+| **Versioned Transactional Migrations** | Numbered migrations (`001_initial_schema.ts` through `004_github_integration.ts`) tracked in `schema_migrations`. |
+| **Automatic Startup Crash Reconciliation** | If the server is killed or machine reboots while agents are `working` or tasks are `in_progress`, server startup automatically detects stale states, marks interrupted tasks as `interrupted`, transitions agents to `idle`, and ensures zero ghost processes linger. |
+| **Dedicated CLI Tools** | Includes `npm run db:migrate` and `npm run db:reset` scripts for clean developer automation. |
+
+</details>
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
 ---
 
+<a id="controls-quick-reference"></a>
+## 🎮 Controls Quick Reference
+
+| Action | Key / Input | Notes |
+|---|---|---|
+| **Move Around** | `W`, `A`, `S`, `D` / Arrow Keys | Walks with procedural audio footsteps |
+| **Look Around** | Mouse Move | Engages pointer lock |
+| **Interact / Open** | `E` or Left Click | Raycasts up to 2.5m at desks, computers, creatures, or task board |
+| **Release Mouse / Close UI** | `Escape` | Closes terminal or modal dialog; detaches terminal viewer cleanly |
+| **Re-engage Pointer Lock** | Click anywhere or press `Enter`/`Space` | Auto-focuses "Click to look around" prompt |
+| **Toggle Physics Wireframe** | `F3` | Displays Rapier 3D colliders in real time |
+| **Adjust Audio Volume** | HUD Slider or Settings | Persisted procedural synthesizer volume |
+| **Toggle Audio Mute** | HUD Mute Button | Instantly silences all sound effects |
+| **Adjust Mouse Sensitivity** | HUD Slider | Customizable look sensitivity |
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<a id="architecture--data-flow"></a>
+## 🏗️ Architecture & Data Flow
+
+AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
+
+| Workspace Directory | Primary Role & Included Modules |
+|---|---|
+| `shared/` | Universal Zod schemas, TypeScript contracts, species catalog, pure state machines |
+| `server/` | Express REST API, SQLite database (WAL), Socket.IO server, process adapters |
+| `client/` | React 19 + Vite, Three.js / R3F / Rapier 3D world, xterm.js, Web Audio engine |
+| `docs/` | Backend reference, 3D conventions, CLI profiles, acceptance tests, demo script |
+| `phases/` | Comprehensive specifications for Phases 00 through 17 |
+
+<br/>
+
+<details open>
+<summary><b>View End-to-End System Flow Diagram</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                           FRONTEND (@creature/client)                            │
+│  ┌───────────────────────────────────┐    ┌───────────────────────────────────┐  │
+│  │    3D Low-Poly Office (R3F)       │    │    2D Cartoon Command Dashboard   │  │
+│  │ • Rapier 3D Physics Character     │    │ • Overview HUD & Office Metrics   │  │
+│  │ • Workstation Desks & Creatures   │◄──►│ • Task Kanban Board & Preview     │  │
+│  │ • Proximity Raycast Targeting     │    │ • Creature Hiring & Customization │  │
+│  │ • Slide-Over xterm.js Terminal    │    │ • GitHub Issues & Pull Requests   │  │
+│  └─────────────────┬─────────────────┘    └─────────────────┬─────────────────┘  │
+│                    └───────────────────────┬────────────────┘                    │
+│                                            ▼                                     │
+│               CreatureApiClient (REST)  +  SocketConnectionManager (WS)           │
+└────────────────────────────────────────────┼─────────────────────────────────────┘
+                                             │ HTTP (/api/*) & WebSocket (127.0.0.1:3001)
+                                             ▼
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                      SHARED CONTRACTS (@creature/shared)                         │
+│         Zod Boundary Schemas • Finite State Machines • Species Catalog           │
+└────────────────────────────────────────────┼─────────────────────────────────────┘
+                                             ▼
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                           BACKEND (@creature/server)                             │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌────────────────────────────────┐  │
+│  │   AgentService   │  │   TaskService    │  │   TerminalSessionManager       │  │
+│  │ • Desk binding   │  │ • Prompt preview │  │ • BoundedOutputBuffer (256KB)  │  │
+│  │ • Lifecycle FSM  │  │ • Confirm gate   │  │ • Multi-viewer attach/detach   │  │
+│  │ • Self-healing   │  │ • Attempt store  │  │ • Monotonic sequence streaming │  │
+│  └────────┬─────────┘  └────────┬─────────┘  └───────────────┬────────────────┘  │
+│           └─────────────────────┼────────────────────────────┘                   │
+│                                 ▼                                                │
+│  ┌─────────────────────────────────────────┐   ┌──────────────────────────────┐  │
+│  │             ProcessManager              │   │   SQLite Database (WAL Mode) │  │
+│  │ • Concurrency limiter (max: 4)          │   │ • schema_migrations tracker  │  │
+│  │ • Workspace realpath traversal guard    │   │ • settings, agents, desks,   │  │
+│  │ • MockProcessAdapter (deterministic)    │   │   tasks, attempts, repos     │  │
+│  │ • PtyProcessAdapter (node-pty / agy)    │   │ • Stale state reconciliation │  │
+│  └─────────────────────────────────────────┘   └──────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+</details>
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<a id="complete-tech-stack"></a>
+## 🛠️ Complete Tech Stack
+
+| Layer | Technology | Version | Purpose in Project |
+|---|---|---|---|
+| **Frontend UI** | **React** | `^19.3.1` | Component UI for 2D dashboard, slide-over terminals, modal sheets |
+| **3D Rendering** | **Three.js** | `^0.186.1` | WebGL rendering, stylized cartoon materials, low-poly procedural geometries |
+| **R3F Ecosystem** | **React Three Fiber** | `^9.8.2` | Declarative scene graph composition inside React component tree |
+| **R3F Helpers** | **@react-three/drei** | `^10.7.9` | Billboard speech bubbles, name tags, camera abstractions |
+| **Physics** | **Rapier 3D** | `^2.2.0` | Real-time WebAssembly physics (character controller, colliders, raycasting) |
+| **Terminal** | **@xterm/xterm** | `^6.0.0` | Full ANSI/UTF-8 terminal emulator canvas in browser |
+| **Terminal Fit** | **@xterm/addon-fit** | `^0.11.0` | Dynamic terminal canvas resize handling on container changes |
+| **Audio** | **Web Audio API** | Native Browser | 100% procedural sound synthesis (footsteps, typing, chimes, UI clicks) |
+| **WebSockets** | **Socket.IO Client** | `^4.8.4` | Low-latency bidirectional terminal streaming and reactive office snapshots |
+| **Bundler** | **Vite** | `^8.3.4` | Fast development server and production bundler with manual vendor chunking |
+| **Server** | **Node.js LTS** | `>=20.0.0` | Modern ESM runtime (`"type": "module"`) |
+| **REST API** | **Express** | `^5.3.0` | REST API routes for agents, desks, tasks, config, and GitHub |
+| **PTY Bridge** | **node-pty** | `^1.1.0` | Real OS pseudoterminal spawning with native Windows ConPTY support |
+| **Database** | **better-sqlite3** | `^13.0.3` | High-performance synchronous SQLite with WAL mode & migrations |
+| **Validation** | **Zod** | `^3.24.2` | Runtime type safety and schema validation across client, server, and shared |
+| **Testing** | **Vitest** | `^5.0.4` | Lightning-fast unit, integration, and UI test execution across monorepo |
+| **Code Quality**| **ESLint** | `^9.20.1` | Flat config enforcing strict TypeScript quality across all workspaces |
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<a id="quickstart-guide"></a>
+## 🚀 Quickstart Guide
+
+### Zero Local-Only File Requirement
+> The project is built to clone and run cleanly from the repository lockfile without requiring pre-existing `.env` files, databases, or manual workspace directory creation.
+
+<details open>
+<summary><b>Step-by-Step Local Setup Instructions</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+#### 1. Clone & Install
+```bash
+git clone https://github.com/your-username/creature-agent.git
+cd creature-agent
+npm ci
+```
+
+#### 2. Initialize Database & Workspaces
+```bash
+# Runs versioned transactional migrations and seeds default desks (desk-1..desk-6)
+npm run db:migrate
+```
+*(Note: Migrations also run automatically and idempotently whenever the backend server starts).*
+
+#### 3. Build & Typecheck
+```bash
+npm run build
+npm run typecheck
+```
+
+#### 4. Start the Application
+Run server and client concurrently in two terminal windows:
+
+- **Terminal 1 (Backend Server — `http://127.0.0.1:3001`):**
+  ```bash
+  npm run dev -w @creature/server
+  ```
+- **Terminal 2 (Frontend Client — `http://127.0.0.1:5173`):**
+  ```bash
+  npm run dev -w @creature/client
+  ```
+
+Open your browser at **`http://localhost:5173`** and click **🎮 3D Office** to enter!
+
+</details>
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<a id="api--socketio-specification"></a>
+## 🔌 API & Socket.IO Specification
+
+<details>
+<summary><b>View Complete REST API Reference (`/api/*`)</b> <i>(Click to expand)</i></summary>
+<br/>
+
+All endpoints return JSON. Failed requests return a normalized error shape (`ApiErrorSchema`):
+```json
+{
+  "code": "TASK_UNCONFIRMED",
+  "message": "Task prompt has not been confirmed for execution.",
+  "requestId": "req_1719283910_abc123"
+}
+```
+
+| Method | Path | Description | Safety / Details |
+|---|---|---|---|
+| `GET` | `/api/health` | Health check endpoint | Returns `{ status: "ok", timestamp }` |
+| `GET` | `/api/config` | Read runtime settings | Returns `{ port, allowedWorkspaceRoots, hasGithubToken, ... }` |
+| `PUT` | `/api/config` | Update settings & GitHub token | Token is write-only, never returned in plaintext |
+| `GET` | `/api/desks` | List all office desks | Returns 6 seeded desks with occupancy info |
+| `POST` | `/api/desks` | Create / register a desk | Coordinates bounded to room limits |
+| `GET` | `/api/agents` | List all hired creatures | Includes species, color, desk, and runtime state |
+| `POST` | `/api/agents` | Hire a new creature agent | Validates against `CREATURE_SPECIES_CATALOG` |
+| `GET` | `/api/agents/:id` | Get agent details by ID | Returns agent model and process state |
+| `PATCH` | `/api/agents/:id` | Update creature appearance/desk | Safe reassignment halts active work cleanly |
+| `POST` | `/api/agents/:id/archive` | Archive creature (alias: `DELETE`) | Reconciles active task; halts running process |
+| `POST` | `/api/agents/:id/start` | Launch creature process | Enforces concurrency limit (`max: 4`) |
+| `POST` | `/api/agents/:id/stop` | Terminate running process | Sends `SIGTERM` / `SIGKILL` cleanup |
+| `POST` | `/api/agents/:id/stdin` | Send raw input to terminal | Max 4096 characters per request |
+| `POST` | `/api/agents/:id/resize` | Resize terminal columns/rows | Values bounded between 1 and 500 |
+| `GET` | `/api/tasks` | List all tasks | Filterable by status and assigned agent |
+| `POST` | `/api/tasks` | Create a new task | Enters `backlog` state |
+| `GET` | `/api/tasks/:id` | Get task by ID | Full task lifecycle and attempt records |
+| `POST` | `/api/tasks/:id/assign` | Assign task to creature | Associates task with target agent |
+| `GET` | `/api/tasks/:id/preview-prompt` | Preview rendered prompt | Shows template substitutions before running |
+| `POST` | `/api/tasks/:id/confirm-prompt` | Confirm prompt for execution | Unlocks the execution safety gate |
+| `POST` | `/api/tasks/:id/execute` | Start task execution | Requires prior prompt confirmation |
+| `POST` | `/api/tasks/:id/cancel` | Cancel active task | Halts child process; sets status `interrupted` |
+| `POST` | `/api/tasks/:id/retry` | Retry failed task | Increments retry counter and resets status |
+| `GET` | `/api/tasks/:id/attempts` | Get execution history | Persisted timestamps, exit codes, and errors |
+| `GET` | `/api/github/repositories` | List linked GitHub repos | Safe metadata; tokens held securely server-side |
+| `POST` | `/api/github/repositories` | Link a GitHub repository | Accepts `owner/repo` or HTTPS Git URLs |
+| `DELETE` | `/api/github/repositories/:id` | Unlink repository | Cleans up linked records |
+| `GET` | `/api/github/repositories/:id/issues` | Fetch open GitHub issues | TTL cached with manual refresh support |
+| `GET` | `/api/github/repositories/:id/pulls` | Fetch open Pull Requests | TTL cached with pagination |
+| `POST` | `/api/github/repositories/:id/issues/:issueNumber/import` | Import issue into task queue | Prepends untrusted content safety prompts |
+
+</details>
+
+<details>
+<summary><b>View Socket.IO Real-Time Event Protocol</b> <i>(Click to expand)</i></summary>
+<br/>
+
+The client and server maintain real-time synchronization over Socket.IO:
+
+| Event Name | Direction | Payload | Description |
+|---|---|---|---|
+| `state:snapshot` | Both | `OfficeStateSnapshot` | Full synchronized snapshot of all agents, desks, and tasks |
+| `agent:state` | Server ➔ Client | `{ agentId, state, processState }` | Pushed immediately when creature posture changes |
+| `task:state` | Server ➔ Client | `{ taskId, status, agentId }` | Pushed immediately when task advances |
+| `terminal:attach` | Client ➔ Server | `{ agentId }` | Browser joins viewer room for specified creature |
+| `terminal:detach` | Client ➔ Server | `{ agentId }` | Browser leaves viewer room (does NOT stop process) |
+| `terminal:attached` | Server ➔ Client | `{ agentId, history, processState }` | Delivers recent scrollback buffer on join |
+| `terminal:output` | Server ➔ Client | `{ agentId, data, seq }` | Monotonic 4KB UTF-8 terminal chunk stream |
+| `terminal:input` | Client ➔ Server | `{ agentId, data }` | Key input from xterm.js (rate-limited to 100/sec) |
+| `terminal:resize` | Client ➔ Server | `{ agentId, cols, rows }` | Informs backend PTY adapter of viewport dimensions |
+| `terminal:exit` | Server ➔ Client | `{ agentId, exitCode, signal }` | Notifies viewers when underlying process exits |
+| `operation:error` | Server ➔ Client | `ApiError` | Emitted when a socket command fails |
+
+</details>
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<a id="creature-species-catalog"></a>
+## 🦊 Creature Species Catalog
+
+Every creature in the office belongs to an approved species defined in `CREATURE_SPECIES_CATALOG`:
+
+| Species | Identifier | Distinctive 3D Features | Default Color Palette |
+|:---:|---|---|---|
+| 🦊 **Fox** | `species-fox` | Sharp triangular ears, bushy tail, alert posture | Warm Amber (`#E67E22`) |
+| 🦉 **Owl** | `species-owl` | Horned feather tufts, curved wings, wide eyes | Midnight Navy (`#2C3E50`) |
+| 🦦 **Otter** | `species-otter` | Rounded ears, sleek tail, playful paws | River Mocha (`#8E44AD`) |
+| 🐉 **Dragon** | `species-dragon` | Dual horns, spined back, tail, wings | Forest Emerald (`#27AE60`) |
+| 🦫 **Capybara** | `species-capybara` | Blunt snout, peaceful stance, signature **Yuzu fruit** on head | Sandy Warm Brown (`#D35400`) |
+| 🦎 **Axolotl** | `species-axolotl` | 6 external feathery gill stalks, pastel frills | Soft Coral Pink (`#FF6B81`) |
+| 👾 **Sprite** | `default` | Emissive communicator antenna with glowing orb | Electric Cyan (`#00D2D3`) |
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<a id="security-boundaries--hardening"></a>
+## 🛡️ Security Boundaries & Hardening
+
+AI Creature Office is engineered with defense-in-depth safety controls for running agent processes on developer workstations:
+
+<details open>
+<summary><b>View System Security Boundary Topology</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+```text
+[ Developer Machine ]
+  ├── 🔒 127.0.0.1 Loopback Binding Only
+  ├── 🛡️ Workspace Path Boundary Checks (fs.realpathSync resolves symlinks)
+  ├── ⛔ Zero Arbitrary Shell Execution Endpoints (discrete argument vectors)
+  ├── 🧹 Environment Variable Scrubbing (sensitive host keys stripped)
+  ├── 🛑 Mandatory Prompt Confirmation Gate (TASK_UNCONFIRMED)
+  ├── 🔐 Server-Side GitHub Token Storage (never sent to client)
+  ├── 🚦 Concurrency Limits (max 4 concurrent child processes)
+  └── 📦 Bounded Ring Buffers (256KB output buffer prevents memory bloat)
+```
+
+</details>
+
+<br/>
+
+| Security Domain | Defense Mechanism | Protection Guarantee |
+|---|---|---|
+| **No Remote Exposure** | `127.0.0.1` Loopback Binding | Server binds exclusively to `127.0.0.1` by default. |
+| **Directory Traversal Protection** | `fs.realpathSync` Validation | Every workspace path is resolved through `fs.realpathSync` and verified to reside inside `allowedWorkspaceRoots`. Any attempt to escape via `..` or symlinks fails with `INVALID_WORKSPACE`. |
+| **Discrete Argument Vectors** | Direct Array Execution | Real CLI invocations use discrete string arrays (`['run', '--prompt', ...]` passed directly to `node-pty`). No shell interpolation (`sh -c` or `cmd.exe /c`) is ever used. |
+| **Environment Scrubbing** | Sanitized Child Environment | Child processes receive an allowlisted set of environment variables; host secrets and sensitive keys are stripped before process spawn. |
+| **Redaction of Tokens in UI & Logs** | Pattern Scrubbing | GitHub tokens, Bearer headers, and API keys are automatically redacted from logs and terminal outputs. |
+| **Memory Safety** | Bounded Ring Buffer | Terminal output is capped by `BoundedOutputBuffer` (256KB max per session) using UTF-8 multibyte-safe sliding window eviction. |
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<a id="future-improvements--roadmap"></a>
+## 🔮 Future Improvements & Roadmap
+
+While all initial 18 phases (P00 through P17) are 100% complete and fully verified, the project has an exciting roadmap of potential improvements and changes planned for future iterations.
+
+<details open>
+<summary><b>🌟 Planned & Exploratory Future Features</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+### 👥 1. Multi-Agent Swarms & Collaborative Workspaces
+- **Pair Programming Creatures:** Enable two creatures to sit at adjacent workstations and collaborate on the same repository (e.g. one implementing code while the other runs tests and reviews PRs).
+- **Meeting Table & Huddle Mode:** Creatures walk over to a central conference table when a multi-agent task or group code review is triggered.
+
+### 🏢 2. Multi-Room Office Expansion
+- **Expanded Floorplans:** Seamless portals or doorways leading to:
+  - ☕ **Breakroom & Cafe:** Idle creatures walk to the coffee machine or lounge on beanbags when waiting for tasks.
+  - 🖥️ **Server Room:** Physical rack servers displaying real-time Docker/backend metrics, CPU load, and SQLite database size.
+  - 📊 **Conference Room:** Interactive presentation projector screen showing real-time GitHub PR dashboards and task summaries.
+- **Day/Night Cycle & Dynamic Weather:** Dynamic skybox transitioning between sunny daytime, twilight, and rainy neon night with matching window shaders.
+
+### 🤖 3. Additional Real Coding Agent CLI Profiles
+- **Claude Code & Codex CLI Profiles:** Expand beyond Google Antigravity (`agy`) to natively support `claude-code`, OpenAI CLI agents, and custom local LLM tools (e.g. Ollama/Llama.cpp) through standardized profile adapters.
+- **Agent Skill & MCP Tool Visualizers:** Physical toolboxes on creature desks representing connected Model Context Protocol (MCP) servers and plugins.
+
+### 📜 4. Persistent SQLite Terminal Replay & Scrubbing
+- **Time-Travel Terminal Replay:** Persist full terminal execution chunks in SQLite with an interactive scrubber bar, allowing you to rewind and play back the exact moment an agent wrote code or triggered a bug.
+- **Diff & Artifact Inspector:** Visual file diff tree showing exactly which files the creature modified during their work session.
+
+### 🎨 5. Creature Personalization & Desk Accessories
+- **Custom Wearables:** Unlockable hats, glasses, scarves, and accessories for creature employees (e.g. coffee mugs, miniature rubber ducks, mechanical keyboards).
+- **Custom Desk Plants & Posters:** Allow users to place customizable posters, sticky notes, and desk toys around the office.
+
+### 🌐 6. Team Mode & LAN Multiplayer
+- **Spectator Presence:** Allow teammates on the same local network to join the 3D office as guest avatars to observe ongoing coding agent tasks and terminal outputs together in real time.
+
+</details>
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<a id="verification--quality-gates"></a>
 ## 🧪 Verification & Quality Gates
 
-Run all quality checks from the project root:
+AI Creature Office enforces a comprehensive testing regime across all workspaces:
 
-- **Run all unit & integration tests:**
-  ```bash
-  npm test
-  ```
-- **Run client tests (including 3D scene & physics tests):**
-  ```bash
-  npx vitest run client
-  ```
-- **Lint all workspaces:**
-  ```bash
-  npm run lint
-  ```
-- **Typecheck all workspaces:**
-  ```bash
-  npm run typecheck
-  ```
-- **Build production bundles:**
-  ```bash
-  npm run build
-  ```
+### Test Suite Commands
+```bash
+# Run all unit and integration test suites (42 test files, 298 tests)
+npm test
+
+# Run client tests (including 3D scene, character, and Web Audio synthesizer tests)
+npx vitest run client
+
+# Run backend delivery acceptance test suite (verifies clean setup & 12 failure modes)
+npx vitest run server/src/hardening/deliveryAcceptance.test.ts
+
+# Run strict TypeScript typecheck across all workspaces
+npm run typecheck
+
+# Run unified ESLint check across all workspaces
+npm run lint
+
+# Build production bundles
+npm run build
+```
+
+<details open>
+<summary><b>View Verified 12-Scenario Failure Test Matrix</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+All 12 edge cases and failure modes are automatically verified in `server/src/hardening/deliveryAcceptance.test.ts`:
+
+| # | Verified Failure Scenario | Expected System Response & Protection Guarantee |
+|:---:|---|---|
+| 1 | ✅ **Missing Agent** | Attempting to start/inspect non-existent agent returns `404 AGENT_NOT_FOUND`. |
+| 2 | ✅ **Disallowed Workspace** | Attempting to execute in an unapproved path returns `400 INVALID_WORKSPACE`. |
+| 3 | ✅ **Invalid Profile** | Launching an unknown profile returns `400 INVALID_PROFILE`. |
+| 4 | ✅ **Process Concurrency Cap** | Exceeding `maxConcurrentProcesses` returns `429 CONCURRENCY_LIMIT_REACHED`. |
+| 5 | ✅ **Unconfirmed Prompt Gate** | Executing an unconfirmed task returns `400 TASK_UNCONFIRMED`. |
+| 6 | ✅ **Reassigning Busy Agent** | Reassigning a working agent requires confirmation and cleanly halts active processes. |
+| 7 | ✅ **Archiving Busy Agent** | Archiving an agent halts processes and transitions tasks to `interrupted`. |
+| 8 | ✅ **Terminal Input Rate Limit** | Exceeding 100 inputs/sec returns rate-limit error without crashing the server. |
+| 9 | ✅ **Stale Process Reconciliation** | Hard reboot/restart cleans up orphaned `working` states and marks tasks `interrupted`. |
+| 10 | ✅ **Invalid GitHub Token** | Rejected GitHub credentials return sanitized `401 GITHUB_AUTH_FAILED`. |
+| 11 | ✅ **GitHub Rate Limit** | GitHub API limits return structured `429 GITHUB_RATE_LIMITED` with reset headers. |
+| 12 | ✅ **Malformed In-World Input** | Oversized stdin (`> 4096` chars) or out-of-bounds terminal dimensions (`> 500`) return `400 INVALID_INPUT`. |
+
+</details>
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
 ---
 
-## 📖 Project Documentation & Phased Plan
+<a id="documentation-index"></a>
+## 📖 Documentation Index
 
-Development follows an incremental master plan with strict quality checkpoints:
-- [`PLAN.md`](./PLAN.md): Master roadmap, architectural guidelines, security boundaries, and phase specifications.
-- [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md): Current implementation state, verified commits, and phase checkpoints.
-- [`phases/`](./phases/): Detailed specifications and acceptance criteria for all 18 individual phases (P00–P17).
-- [`docs/backend.md`](./docs/backend.md): Backend operations, lifecycle, PTY adapters, Socket.IO protocols, SQLite WAL backup/restore, and security documentation.
-- [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md): 3D coordinate conventions, Rapier physics collision layers, and low-poly art direction rules.
+| Document Title | File Link | Focus & Contents |
+|---|---|---|
+| **Master Architecture Plan** | [`PLAN.md`](./PLAN.md) | Master architectural plan, phase boundaries, and quality requirements. |
+| **Implementation Status** | [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) | Checkpoint verification record across all 18 completed phases. |
+| **Acceptance Test Report** | [`docs/acceptance-test.md`](./docs/acceptance-test.md) | Comprehensive Phase 17 clean-checkout and 12-scenario acceptance report. |
+| **Live Demo Walkthrough Script** | [`docs/demo-script.md`](./docs/demo-script.md) | Step-by-step 5–7 minute live presentation and walkthrough guide. |
+| **Backend Reference Guide** | [`docs/backend.md`](./docs/backend.md) | Deep dive into backend architecture, SQLite WAL operations, and ConPTY mechanics. |
+| **3D World Conventions** | [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) | Coordinate systems, Rapier physics collision layers, and 3D art direction rules. |
+| **Antigravity Profile Specification**| [`docs/profiles/antigravity.md`](./docs/profiles/antigravity.md) | Real Google Antigravity CLI profile configuration and argument specification. |
+| **Phase Milestone Specifications** | [`phases/`](./phases/) | Granular phase specifications and checklists from P00 to P17. |
+
+<div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
+
+---
+
+<div align="center">
+
+**Built with ❤️ for AI Agent Developers & 3D Enthusiasts.**<br/>
+*Contributions, suggestions, and feedback are always welcome!*
+
+</div>

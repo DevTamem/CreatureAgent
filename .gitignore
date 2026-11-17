@@ -40,10 +40,12 @@ yarn-error.log*
 pnpm-debug.log*
 logs/
 
-# Terminal captures and process artifacts
+# Terminal captures, local workspaces, and process artifacts
 *.capture
 captures/
 terminals/
+workspaces/
+server/workspaces/
 
 # OS and IDE files
 .DS_Store
