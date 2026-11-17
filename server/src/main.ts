@@ -1,8 +1,17 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { createServer } from './server.js';
+import { loadOptionalEnvFile } from './db/cli.js';
 import { logger } from './logger.js';
 
 export async function main(): Promise<void> {
   try {
+    loadOptionalEnvFile();
+    const defaultWorkspace = path.resolve('./workspaces/default');
+    if (!fs.existsSync(defaultWorkspace)) {
+      fs.mkdirSync(defaultWorkspace, { recursive: true });
+    }
+
     const server = createServer();
     server.setupSignalHandlers();
 

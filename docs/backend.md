@@ -122,6 +122,14 @@ Every request/response includes the `X-Request-Id` header.
 | `POST` | `/api/tasks/:id/cancel` | Cancels a `pending` or `in_progress` task and stops any active agent process. |
 | `POST` | `/api/tasks/:id/retry` | Resets a `failed` or `cancelled` task back to `pending` while preserving historical attempts. |
 | `GET` | `/api/tasks/:id/attempts` | Lists all `TaskAttempt` records for the task. |
+| `GET` | `/api/desks` | Lists all office workstation desks (`desk-1`..`desk-6` seeded on startup). |
+| `POST` | `/api/desks` | Creates or updates an office desk (`id`, `name`, `position`, `rotation`, `assignedAgentId`). |
+| `GET` | `/api/github/repositories` | Lists connected GitHub repositories. |
+| `POST` | `/api/github/repositories` | Validates and connects a GitHub repository (`owner/name` or HTTPS URL) in `mock` or `github` API mode. |
+| `DELETE` | `/api/github/repositories/:id` | Removes a connected GitHub repository and evicts its issue/PR cache. |
+| `GET` | `/api/github/repositories/:id/issues` | Fetches open issues (excluding PRs) with pagination (`?page=`, `?perPage=`) and optional `?refresh=true`. |
+| `GET` | `/api/github/repositories/:id/pulls` | Fetches pull requests independently with pagination and optional `?refresh=true`. |
+| `POST` | `/api/github/repositories/:id/issues/:issueNumber/import` | Imports a GitHub issue as a reviewed task with untrusted-issue prompt safety instructions and returns a prompt preview. |
 
 ---
 
@@ -162,6 +170,9 @@ When a client socket disconnects, the server automatically removes the socket fr
   - **Hot Backup**: Use `sqlite3 data/creature_office.db ".backup 'data/creature_office_backup.db'"` to safely snapshot the database while WAL mode is active.
 - **Restore Procedure**:
   - Stop the backend server, remove any stale `.db-wal` and `.db-shm` files, replace `creature_office.db` with the backup file, and start the server. Startup reconciliation will automatically clean up any `running`/`in_progress` records that were active when a hot backup was taken.
+- **Explicit Migration & Database Reset CLI**:
+  - `npm run db:migrate`: Applies all pending migrations (`001`–`004`), seeds default office desks (`desk-1`..`desk-6`), and ensures `./workspaces/default` exists.
+  - `npm run db:reset`: Removes `./data/creature_office.db` (plus `.db-wal` and `.db-shm`) while the server is stopped and re-initializes a fresh database at schema version 4.
 
 ---
 

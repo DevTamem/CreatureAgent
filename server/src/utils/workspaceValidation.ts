@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 export class InvalidWorkspaceError extends Error {
@@ -63,6 +64,20 @@ export function validateWorkspacePath(
       resolvedWorkspace === resolvedRoot ||
       resolvedWorkspace.startsWith(resolvedRoot + path.sep)
     ) {
+      if (fs.existsSync(resolvedWorkspace) && fs.existsSync(resolvedRoot)) {
+        try {
+          const canonicalWorkspace = fs.realpathSync(resolvedWorkspace);
+          const canonicalRoot = fs.realpathSync(resolvedRoot);
+          if (
+            canonicalWorkspace !== canonicalRoot &&
+            !canonicalWorkspace.startsWith(canonicalRoot + path.sep)
+          ) {
+            continue;
+          }
+        } catch {
+          continue;
+        }
+      }
       return {
         valid: true,
         resolvedPath: resolvedWorkspace

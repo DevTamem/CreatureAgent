@@ -184,10 +184,21 @@ export class PtyProcessHandle implements IProcessHandle {
       }
     }
 
+    if (this.pid > 0) {
+      try {
+        process.kill(this.pid, 'SIGKILL');
+      } catch {
+        // Process may have already exited
+      }
+    }
+
     // On Windows, ensure the entire process tree is terminated if pid is valid
     if (process.platform === 'win32' && this.pid > 0) {
       try {
-        await execAsync(`taskkill /F /T /PID ${this.pid}`);
+        await execAsync(`taskkill /F /T /PID ${this.pid}`, {
+          timeout: 1500,
+          windowsHide: true
+        });
       } catch {
         // Process may have already exited
       }

@@ -7,7 +7,9 @@
     "dev": "tsc -b && node dist/main.js",
     "typecheck": "tsc --noEmit",
     "build": "tsc -b",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "db:migrate": "tsc -b && node dist/db/cli.js migrate",
+    "db:reset": "tsc -b && node dist/db/cli.js reset"
   },
   "dependencies": {
     "@creature/shared": "*",

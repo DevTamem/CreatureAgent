@@ -137,30 +137,34 @@ describe('Versioned Config API (P02.4)', () => {
 
     // First server run: configure and update
     const server1 = createServer({ databasePath: dbPath, port: 0 });
-    await request(server1.app)
-      .put('/api/config')
-      .send({
-        officeName: 'Persistent Creature Office',
-        maxConcurrentProcesses: 7
-      })
-      .expect(200);
-
-    // Shut down server 1
-    await server1.stop();
+    try {
+      await request(server1.app)
+        .put('/api/config')
+        .send({
+          officeName: 'Persistent Creature Office',
+          maxConcurrentProcesses: 7
+        })
+        .expect(200);
+    } finally {
+      // Shut down server 1
+      await server1.stop();
+    }
 
     // Second server run on same database path
     const server2 = createServer({ databasePath: dbPath, port: 0 });
-    const getRes = await request(server2.app).get('/api/config').expect(200);
+    try {
+      const getRes = await request(server2.app).get('/api/config').expect(200);
 
-    expect(getRes.body.officeName).toBe('Persistent Creature Office');
-    expect(getRes.body.maxConcurrentProcesses).toBe(7);
+      expect(getRes.body.officeName).toBe('Persistent Creature Office');
+      expect(getRes.body.maxConcurrentProcesses).toBe(7);
 
-    // Verify schema migrations still present and intact
-    const db = server2.dbManager.getDb();
-    const migrations = db.prepare('SELECT version FROM schema_migrations').all();
-    expect(migrations.length).toBeGreaterThanOrEqual(1);
-
-    await server2.stop();
+      // Verify schema migrations still present and intact
+      const db = server2.dbManager.getDb();
+      const migrations = db.prepare('SELECT version FROM schema_migrations').all();
+      expect(migrations.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      await server2.stop();
+    }
   });
 });
 
