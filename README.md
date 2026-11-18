@@ -23,8 +23,8 @@
 
 <br/>
 
-**A local-first, playable first-person 3D AI office with a vibrant low-poly cartoon aesthetic.**<br/>
-*Walk up to AI creatures at their desks, assign coding tasks, inspect live ConPTY terminals, and monitor truthful agent execution in real time.*
+**A local-first, playable full-screen 3D AI office with animated first-person cartoon hands and a vibrant low-poly aesthetic.**<br/>
+*Walk up to AI creatures at their desks, interact with contextual pointing animations, toggle the command dashboard overlay on demand, and monitor live ConPTY terminal execution in real time.*
 
 <br/>
 
@@ -94,8 +94,10 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 | Capability | Technical Details & In-Game Experience |
 |---|---|
-| **First-Person Exploration** | Smooth FPS traversal (`WASD` / Arrow keys) with pointer-lock mouse look and pitch/yaw clamping. |
-| **Rapier 3D WebAssembly Physics** | Full rigid-body physics simulation using character capsule controller, cuboid colliders for interior walls, wooden furniture, and solid boundary collision. |
+| **Full-Screen 3D Viewport** | The 3D office canvas takes up the full browser viewport (`100vw`, `100vh`), replacing static split views with an edge-to-edge first-person simulation. |
+| **First-Person Animated Hands** | Camera-attached cartoon human hands with sleeves, cuffs, and articulated fingers. Features procedural idle breathing bob, walking sway, and an expressive contextual pointing animation (index finger reaches forward while other fingers curl) whenever pressing `[E]` to talk to creatures or inspect computers. |
+| **Toggleable Dashboard Overlay** | The 2D Command Dashboard and Settings open as a sleek slide-over/overlay over the 3D world on `[Tab]` or `[Escape]` (or via the floating HUD toggle button). Opening the overlay cleanly releases pointer lock to interact with UI, and closing it automatically relocks mouse controls. |
+| **First-Person Traversal & Physics** | Smooth FPS movement (`WASD` / Arrow keys) with pointer-lock mouse look and pitch/yaw clamping. Full Rapier 3D WebAssembly rigid-body physics simulation using character capsule controller, cuboid colliders for interior walls, wooden furniture, and solid boundary collision. |
 | **Charming Stylized Environment** | Wooden floorboards and baseboards, sunny windows, entrance doorway, potted plants, a solid east-wall bookshelf, wall-mounted task board, and a real-time animated analog wall clock synced to system time. |
 | **Lighting & Contact Shadows** | Warm directional sunlight, soft ambient bounce lighting, and procedural contact shadows under desks and chairs. |
 | **Developer & Accessibility Tools** | Press `[F3]` to toggle physics wireframes in real time. Automatic headless WebGL fallback (`WorldFallback`) ensures 100% UI functionality even on machines without GPU acceleration. |
@@ -281,10 +283,11 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 | Action | Key / Input | Notes |
 |---|---|---|
-| **Move Around** | `W`, `A`, `S`, `D` / Arrow Keys | Walks with procedural audio footsteps |
+| **Move Around** | `W`, `A`, `S`, `D` / Arrow Keys | Walks with procedural audio footsteps and natural hand bob/sway |
 | **Look Around** | Mouse Move | Engages pointer lock |
-| **Interact / Open** | `E` or Left Click | Raycasts up to 2.5m at desks, computers, creatures, or task board |
-| **Release Mouse / Close UI** | `Escape` | Closes terminal or modal dialog; detaches terminal viewer cleanly |
+| **Interact & Point** | `E` or Left Click | Raycasts up to 2.5m at desks/creatures and triggers contextual hand pointing animation |
+| **Toggle Dashboard & Settings** | `Tab` or `Escape` | Toggles the 2D command dashboard overlay; automatically releases or resumes pointer lock |
+| **Release Mouse / Close UI** | `Escape` | Closes terminal, modal dialog, or dashboard overlay; detaches terminal viewer cleanly |
 | **Re-engage Pointer Lock** | Click anywhere or press `Enter`/`Space` | Auto-focuses "Click to look around" prompt |
 | **Toggle Physics Wireframe** | `F3` | Displays Rapier 3D colliders in real time |
 | **Adjust Audio Volume** | HUD Slider or Settings | Persisted procedural synthesizer volume |
@@ -318,11 +321,13 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 ┌──────────────────────────────────────────────────────────────────────────────────┐
 │                           FRONTEND (@creature/client)                            │
 │  ┌───────────────────────────────────┐    ┌───────────────────────────────────┐  │
-│  │    3D Low-Poly Office (R3F)       │    │    2D Cartoon Command Dashboard   │  │
-│  │ • Rapier 3D Physics Character     │    │ • Overview HUD & Office Metrics   │  │
-│  │ • Workstation Desks & Creatures   │◄──►│ • Task Kanban Board & Preview     │  │
-│  │ • Proximity Raycast Targeting     │    │ • Creature Hiring & Customization │  │
-│  │ • Slide-Over xterm.js Terminal    │    │ • GitHub Issues & Pull Requests   │  │
+│  │    Full-Screen 3D World (R3F)     │    │   Toggleable Dashboard Overlay    │  │
+│  │ • 100vw/100vh Immersive Canvas    │    │ • Overview HUD & Office Metrics   │  │
+│  │ • Animated 1st-Person Hands (E)   │    │ • Task Kanban Board & Preview     │  │
+│  │ • Rapier 3D Physics Character     │◄──►│ • Creature Hiring & Customization │  │
+│  │ • Workstation Desks & Creatures   │    │ • GitHub Issues & Pull Requests   │  │
+│  │ • Proximity Raycast Targeting     │    │ • Quick Toggle (Tab / Esc)        │  │
+│  │ • Slide-Over xterm.js Terminal    │    │ • Automatic Pointer Lock Mgmt     │  │
 │  └─────────────────┬─────────────────┘    └─────────────────┬─────────────────┘  │
 │                    └───────────────────────┬────────────────┘                    │
 │                                            ▼                                     │
@@ -430,7 +435,7 @@ Run server and client concurrently in two terminal windows:
   npm run dev -w @creature/client
   ```
 
-Open your browser at **`http://localhost:5173`** and click **🎮 3D Office** to enter!
+Open your browser at **`http://localhost:5173`** to enter the full-screen 3D Office directly (press **`[Tab]`** or **`[Escape]`** anytime to toggle the command dashboard)!
 
 </details>
 
