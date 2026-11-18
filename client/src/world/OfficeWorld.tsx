@@ -122,7 +122,9 @@ function isEditableOrOverlayTarget(target: EventTarget | null): boolean {
   if (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
     return true;
   }
-  return Boolean(target.closest('.terminal-panel, .slide-over-drawer, .game-modal'));
+  return Boolean(
+    target.closest('.terminal-panel, .slide-over-drawer, .game-modal, .dashboard-overlay-open')
+  );
 }
 
 export function OfficeWorld({
@@ -141,6 +143,7 @@ export function OfficeWorld({
   const [debug, setDebug] = useState(false);
   const [sensitivity, setSensitivity] = useState<number>(PLAYER.defaultSensitivity);
   const [targetId, setTargetId] = useState<string | null>(null);
+  const [pointTrigger, setPointTrigger] = useState(0);
   const handleLock = useCallback((v: boolean) => setLocked(v), []);
 
   const workstations = useMemo(() => resolveWorkstations(desks), [desks]);
@@ -172,6 +175,7 @@ export function OfficeWorld({
   const lastActivation = useRef(0);
 
   const activate = useCallback(() => {
+    setPointTrigger((c) => c + 1);
     const current = targetRef.current;
     if (!current) return;
     const now = performance.now();
@@ -272,7 +276,12 @@ export function OfficeWorld({
             <WorldAudio boundWorkstations={boundWorkstations} audio={audio} enabled={interactActive} />
             <Physics gravity={[0, -12, 0]} debug={debug} timeStep="vary">
               <Room boundWorkstations={boundWorkstations} />
-              <Player sensitivity={sensitivity} overlayOpen={overlayOpen} onLockChange={handleLock} />
+              <Player
+                sensitivity={sensitivity}
+                overlayOpen={overlayOpen}
+                onLockChange={handleLock}
+                pointTrigger={pointTrigger}
+              />
             </Physics>
             <WorldCreatures boundWorkstations={boundWorkstations} occluders={occluders} />
             <TargetingSystem
@@ -308,7 +317,7 @@ export function OfficeWorld({
               resumeLook();
             }}
           >
-            Click to look around · WASD to walk · Esc to release the mouse
+            Click to look around · WASD to walk · E to interact · Tab / Esc for Dashboard
           </button>
         )}
         <div className="world-hud-controls">

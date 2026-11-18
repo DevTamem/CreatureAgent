@@ -927,3 +927,126 @@ button.world-click-prompt:hover { background: #ffe8b8; }
 @media (prefers-contrast: more) {
   .world-status-badge, .world-speech-bubble { border-color: #000; background: #fff; color: #000; }
 }
+
+/* Full-Screen 3D Canvas & Toggleable Dashboard Overlay */
+.creature-app-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+.world-fullscreen-stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+}
+
+.world-fullscreen-stage .world-root {
+  width: 100vw;
+  height: 100vh;
+  min-height: 100vh;
+  border-radius: 0;
+  border: none;
+}
+
+.world-fullscreen-stage .world-fallback {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.hud-dashboard-toggle-btn {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 200;
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.hud-dashboard-toggle-btn kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  margin-left: 4px;
+  border-radius: 6px;
+  background: #ffd43b;
+  color: #1e293b;
+  border: 2px solid #1e293b;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.dashboard-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.dashboard-overlay-closed {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.dashboard-overlay-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.dashboard-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(3px);
+}
+
+.dashboard-overlay-shell {
+  position: relative;
+  z-index: 1;
+  width: min(1360px, 94vw);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-page);
+  border-right: 4px solid var(--border-strong);
+  box-shadow: 8px 0 24px rgba(15, 23, 42, 0.45);
+  overflow: hidden;
+  transition: transform 0.22s ease;
+}
+
+.dashboard-overlay-closed .dashboard-overlay-shell {
+  transform: translateX(-28px);
+}
+
+.dashboard-overlay-open .dashboard-overlay-shell {
+  transform: translateX(0);
+}
+
+.dashboard-overlay-shell .app-body-layout {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dashboard-overlay-shell .app-side-nav {
+  overflow-y: auto;
+}
+
+.dashboard-overlay-shell .app-main-content {
+  height: 100%;
+  overflow-y: auto;
+}

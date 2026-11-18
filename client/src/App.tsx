@@ -46,8 +46,7 @@ import {
   type GameNotification
 } from './components/primitives/notificationStore.js';
 
-// Lazy so three.js/Rapier are only loaded when the 3D office is opened.
-const OfficeWorld = React.lazy(() => import('./world/OfficeWorld.js'));
+import { OfficeWorld } from './world/OfficeWorld.js';
 
 export type DashboardTabId = 'overview' | 'world' | 'tasks' | 'agents' | 'hiring' | 'settings';
 
@@ -77,7 +76,7 @@ function mergeAgentWithRuntime(agent: Agent, runtime: AgentRuntimeState): Agent 
 export function App({
   apiClient: injectedApi,
   socketManager: injectedSocket,
-  initialTab = 'overview'
+  initialTab
 }: AppProps = {}): React.ReactElement {
   const api = useMemo(() => injectedApi ?? new CreatureApiClient(), [injectedApi]);
   const ownsSocketRef = useRef(!injectedSocket);
@@ -86,7 +85,21 @@ export function App({
     [injectedSocket]
   );
 
-  const [activeTab, setActiveTab] = useState<DashboardTabId>(initialTab);
+  const [activeTab, setActiveTab] = useState<DashboardTabId>(
+    initialTab && initialTab !== 'world' ? initialTab : 'overview'
+  );
+  const [isDashboardOpen, setIsDashboardOpen] = useState<boolean>(
+    Boolean(initialTab && initialTab !== 'world')
+  );
+
+  const navigateToTab = useCallback((tab: DashboardTabId) => {
+    if (tab === 'world') {
+      setIsDashboardOpen(false);
+      return;
+    }
+    setActiveTab(tab);
+    setIsDashboardOpen(true);
+  }, []);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [desks, setDesks] = useState<Desk[]>([]);
@@ -350,7 +363,7 @@ export function App({
       message: `${created.name} (${created.role}) joined the office!`,
       action: {
         label: 'View Agents',
-        onClick: () => setActiveTab('agents')
+        onClick: () => navigateToTab('agents')
       }
     });
     return created;
@@ -753,6 +766,43 @@ export function App({
     !isReconnecting &&
     (connectionState.status === 'backend_down' || Boolean(backendError));
 
+  // Toggle Dashboard & Settings overlay via Tab or Escape key
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
+          Boolean(target.closest('.terminal-panel')))
+      ) {
+        return;
+      }
+
+      if (e.key === 'Tab' || e.code === 'Tab') {
+        e.preventDefault();
+        setIsDashboardOpen((prev) => !prev);
+        return;
+      }
+
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        if (
+          Boolean(activeTerminalAgent) ||
+          worldPanelVisible ||
+          Boolean(document.querySelector('dialog[open], .slide-over-backdrop'))
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setIsDashboardOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTerminalAgent, worldPanelVisible]);
+
   const navItems: { id: DashboardTabId; label: string; icon: string; badge?: number }[] = [
     { id: 'overview', label: 'Overview', icon: '🏢' },
     { id: 'world', label: '3D Office', icon: '🎮' },
@@ -772,254 +822,289 @@ export function App({
     { id: 'settings', label: 'Settings', icon: '⚙️' }
   ];
 
+  const anyOverlayOpen = isDashboardOpen || Boolean(activeTerminalAgent) || worldPanelVisible;
+
   return (
     <div
       className={`creature-app-shell theme-${uiPreferences.themeMode}`}
       data-testid="creature-app-shell"
       data-theme={uiPreferences.themeMode}
     >
-      {/* Top Game HUD Header */}
-      <header className="app-hud-topbar">
-        <div className="hud-brand">
-          <span className="hud-brand-logo" aria-hidden="true">
-            🏰
-          </span>
-          <div>
-            <h1 className="hud-office-title" data-testid="hud-office-title">
-              {config?.officeName ?? 'AI Creature Office'}
-            </h1>
-            <span className="hud-office-subtitle">2D Cartoon Command Dashboard</span>
-          </div>
-        </div>
+      {/* Full-Screen 3D Office Canvas (100vw, 100vh) */}
+      <div className="world-fullscreen-stage" data-testid="world-fullscreen-stage">
+        <OfficeWorld
+          overlayOpen={anyOverlayOpen}
+          onOpenDashboard={() => setIsDashboardOpen(true)}
+          desks={desks}
+          agents={agents}
+          tasks={tasks}
+          onInteract={handleWorldInteract}
+          audio={{
+            soundEnabled: uiPreferences.soundEnabled,
+            soundVolume: uiPreferences.soundVolume
+          }}
+          onAudioChange={(a) => handleUpdateUiPreferences({ ...uiPreferences, ...a })}
+        />
+      </div>
 
-        {/* Realtime Connection & Backend Status Indicator */}
-        <div className="hud-status-bar">
-          <div
-            className={`connection-status-pill conn-${
-              isBackendDown ? 'backend_down' : connectionState.status
-            }`}
-            data-testid="connection-status-badge"
-            data-connection-status={isBackendDown ? 'backend_down' : connectionState.status}
-          >
-            {isBackendDown && '🔴 Backend Down'}
-            {!isBackendDown && connectionState.status === 'connected' && '🟢 Active & Synced'}
-            {!isBackendDown &&
-              connectionState.status === 'reconnecting' &&
-              `🟡 Reconnecting (#${Math.max(1, connectionState.reconnectAttempt)})`}
-            {!isBackendDown && connectionState.status === 'connecting' && '🟡 Connecting...'}
-            {!isBackendDown && connectionState.status === 'disconnected' && '⚪ Disconnected'}
-          </div>
-
-          {(isBackendDown || isReconnecting || connectionState.status === 'disconnected') && (
-            <button
-              type="button"
-              className="game-btn game-btn-xs game-btn-primary"
-              onClick={handleReconnectAndSync}
-              data-testid="hud-reconnect-btn"
-            >
-              🔄 Reconnect
-            </button>
-          )}
-        </div>
-      </header>
-
-      {/* Backend Down / Reconnect Banner */}
-      {isBackendDown && (
-        <div
-          className="connection-alert-banner banner-backend-down"
-          role="alert"
-          data-testid="backend-down-banner"
+      {/* Floating 3D HUD Toggle Button for the Dashboard Overlay */}
+      {!isDashboardOpen && (
+        <button
+          type="button"
+          className="game-btn game-btn-primary hud-dashboard-toggle-btn"
+          onClick={() => setIsDashboardOpen(true)}
+          data-testid="hud-dashboard-toggle-btn"
+          aria-expanded={isDashboardOpen}
         >
-          <div>
-            <strong>⚠️ Backend Connection Lost:</strong>{' '}
-            <span>
-              {backendError ||
-                connectionState.lastError ||
-                'The local Creature Office server is unreachable.'}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="game-btn game-btn-xs game-btn-primary"
-            onClick={handleReconnectAndSync}
-            data-testid="banner-retry-btn"
-          >
-            Retry Connection
-          </button>
-        </div>
+          🏰 Dashboard & Settings <kbd>Tab</kbd>
+        </button>
       )}
 
-      {!isBackendDown && isReconnecting && (
+      {/* Toggleable Dashboard & Settings Overlay on top of the 3D Canvas */}
+      <div
+        className={`dashboard-overlay ${
+          isDashboardOpen ? 'dashboard-overlay-open' : 'dashboard-overlay-closed'
+        }`}
+        data-testid="dashboard-overlay"
+        data-open={isDashboardOpen ? 'true' : 'false'}
+        aria-hidden={!isDashboardOpen}
+      >
         <div
-          className="connection-alert-banner banner-reconnecting"
-          role="status"
-          data-testid="reconnecting-banner"
-        >
-          <div>
-            <strong>🔄 Reconnecting to Office Server...</strong>{' '}
-            <span>
-              Attempt #{Math.max(1, connectionState.reconnectAttempt)} — live terminal and task
-              streams will automatically reconcile on connect.
-            </span>
-          </div>
-          <button
-            type="button"
-            className="game-btn game-btn-xs game-btn-secondary"
-            onClick={handleReconnectAndSync}
-          >
-            Reconnect Now
-          </button>
-        </div>
-      )}
-
-      {/* Main Layout: Sidebar Navigation + Active View */}
-      <div className="app-body-layout">
-        <nav className="app-side-nav" aria-label="Main navigation" data-testid="main-navigation">
-          <ul className="nav-list">
-            {navItems.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className={`nav-tab-btn ${isActive ? 'nav-tab-active' : ''}`}
-                    onClick={() => setActiveTab(item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    data-testid={`nav-tab-${item.id}`}
-                  >
-                    <span className="nav-tab-icon" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                    <span className="nav-tab-label">{item.label}</span>
-                    {item.badge !== undefined && (
-                      <span className="game-pill game-pill-counter">{item.badge}</span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        <main className="app-main-content">
-          <NotificationCenter
-            notifications={notifications}
-            onDismiss={dismissNotification}
-            onClearAll={clearNotifications}
-          />
-
-          {isLoadingInitial ? (
-            <div className="game-loading-state" data-testid="initial-loading-state">
-              <div className="loading-spinner" aria-hidden="true">
-                🌀
+          className="dashboard-overlay-backdrop"
+          onClick={() => setIsDashboardOpen(false)}
+          aria-hidden="true"
+        />
+        <div className="dashboard-overlay-shell">
+          {/* Top Game HUD Header */}
+          <header className="app-hud-topbar">
+            <div className="hud-brand">
+              <span className="hud-brand-logo" aria-hidden="true">
+                🏰
+              </span>
+              <div>
+                <h1 className="hud-office-title" data-testid="hud-office-title">
+                  {config?.officeName ?? 'AI Creature Office'}
+                </h1>
+                <span className="hud-office-subtitle">2D Cartoon Command Dashboard</span>
               </div>
-              <p>Loading Creature Office state from backend...</p>
             </div>
-          ) : (
-            <>
-              {activeTab === 'overview' && (
-                <OverviewView
-                  agents={agents}
-                  desks={desks}
-                  tasks={tasks}
-                  config={config}
-                  onStartAgent={handleStartAgent}
-                  onStopAgent={handleStopAgent}
-                  onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
-                  onNavigateTab={setActiveTab}
-                />
-              )}
 
-              {activeTab === 'tasks' && (
-                <TaskBoardView
-                  tasks={tasks}
-                  agents={agents}
-                  repositories={repositories}
-                  onCreateTask={handleCreateTask}
-                  onAssignTask={handleAssignTask}
-                  onPreviewPrompt={handlePreviewPrompt}
-                  onConfirmPrompt={handleConfirmPrompt}
-                  onExecuteTask={handleExecuteTask}
-                  onCancelTask={handleCancelTask}
-                  onRetryTask={handleRetryTask}
-                  onListAttempts={(taskId) => api.listTaskAttempts(taskId)}
-                  onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
-                  onListRepositories={handleListGithubRepositories}
-                  onConnectRepository={handleConnectGithubRepository}
-                  onDeleteRepository={handleDeleteGithubRepository}
-                  onListIssues={(repoId, opts) => api.listGithubIssues(repoId, opts)}
-                  onListPullRequests={(repoId, opts) => api.listGithubPullRequests(repoId, opts)}
-                  onImportIssue={handleImportGithubIssue}
-                />
-              )}
+            {/* Realtime Connection & Backend Status Indicator */}
+            <div className="hud-status-bar">
+              <div
+                className={`connection-status-pill conn-${
+                  isBackendDown ? 'backend_down' : connectionState.status
+                }`}
+                data-testid="connection-status-badge"
+                data-connection-status={isBackendDown ? 'backend_down' : connectionState.status}
+              >
+                {isBackendDown && '🔴 Backend Down'}
+                {!isBackendDown && connectionState.status === 'connected' && '🟢 Active & Synced'}
+                {!isBackendDown &&
+                  connectionState.status === 'reconnecting' &&
+                  `🟡 Reconnecting (#${Math.max(1, connectionState.reconnectAttempt)})`}
+                {!isBackendDown && connectionState.status === 'connecting' && '🟡 Connecting...'}
+                {!isBackendDown && connectionState.status === 'disconnected' && '⚪ Disconnected'}
+              </div>
 
-              {activeTab === 'agents' && (
-                <AgentManagementView
-                  agents={agents}
-                  desks={desks}
-                  tasks={tasks}
-                  config={config}
-                  includeArchived={includeArchived}
-                  onToggleIncludeArchived={setIncludeArchived}
-                  onCreateAgent={handleCreateAgent}
-                  onUpdateAgent={handleUpdateAgent}
-                  onArchiveAgent={handleArchiveAgent}
-                  onStartAgent={handleStartAgent}
-                  onStopAgent={handleStopAgent}
-                  onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
-                  onNavigateHiring={() => setActiveTab('hiring')}
-                  initialEditAgentId={initialEditAgentId}
-                  onClearInitialEditAgent={() => setInitialEditAgentId(null)}
-                />
-              )}
-
-              {activeTab === 'hiring' && (
-                <HiringView
-                  agents={agents}
-                  desks={desks}
-                  config={config}
-                  onHireAgent={handleCreateAgent}
-                  onStartAgent={handleStartAgent}
-                  onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
-                  onNavigateAgents={() => setActiveTab('agents')}
-                />
-              )}
-
-              {activeTab === 'world' && (
-                <React.Suspense
-                  fallback={
-                    <div className="game-loading-state" data-testid="world-loading">
-                      <p>Loading 3D office...</p>
-                    </div>
-                  }
+              {(isBackendDown || isReconnecting || connectionState.status === 'disconnected') && (
+                <button
+                  type="button"
+                  className="game-btn game-btn-xs game-btn-primary"
+                  onClick={handleReconnectAndSync}
+                  data-testid="hud-reconnect-btn"
                 >
-                  <OfficeWorld
-                    overlayOpen={Boolean(activeTerminalAgent) || worldPanelVisible}
-                    onOpenDashboard={() => setActiveTab('overview')}
-                    desks={desks}
-                    agents={agents}
-                    tasks={tasks}
-                    onInteract={handleWorldInteract}
-                    audio={{
-                      soundEnabled: uiPreferences.soundEnabled,
-                      soundVolume: uiPreferences.soundVolume
-                    }}
-                    onAudioChange={(a) => handleUpdateUiPreferences({ ...uiPreferences, ...a })}
-                  />
-                </React.Suspense>
+                  🔄 Reconnect
+                </button>
               )}
 
-              {activeTab === 'settings' && (
-                <SettingsView
-                  config={config}
-                  uiPreferences={uiPreferences}
-                  onUpdateConfig={handleUpdateConfig}
-                  onUpdateUiPreferences={handleUpdateUiPreferences}
-                />
-              )}
-            </>
+              <button
+                type="button"
+                className="game-btn game-btn-xs game-btn-secondary"
+                onClick={() => setIsDashboardOpen(false)}
+                data-testid="dashboard-overlay-close-btn"
+              >
+                🎮 Resume 3D (Tab / Esc)
+              </button>
+            </div>
+          </header>
+
+          {/* Backend Down / Reconnect Banner */}
+          {isBackendDown && (
+            <div
+              className="connection-alert-banner banner-backend-down"
+              role="alert"
+              data-testid="backend-down-banner"
+            >
+              <div>
+                <strong>⚠️ Backend Connection Lost:</strong>{' '}
+                <span>
+                  {backendError ||
+                    connectionState.lastError ||
+                    'The local Creature Office server is unreachable.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="game-btn game-btn-xs game-btn-primary"
+                onClick={handleReconnectAndSync}
+                data-testid="banner-retry-btn"
+              >
+                Retry Connection
+              </button>
+            </div>
           )}
-        </main>
+
+          {!isBackendDown && isReconnecting && (
+            <div
+              className="connection-alert-banner banner-reconnecting"
+              role="status"
+              data-testid="reconnecting-banner"
+            >
+              <div>
+                <strong>🔄 Reconnecting to Office Server...</strong>{' '}
+                <span>
+                  Attempt #{Math.max(1, connectionState.reconnectAttempt)} — live terminal and task
+                  streams will automatically reconcile on connect.
+                </span>
+              </div>
+              <button
+                type="button"
+                className="game-btn game-btn-xs game-btn-secondary"
+                onClick={handleReconnectAndSync}
+              >
+                Reconnect Now
+              </button>
+            </div>
+          )}
+
+          {/* Overlay Body: Sidebar Navigation + Active View */}
+          <div className="app-body-layout">
+            <nav className="app-side-nav" aria-label="Main navigation" data-testid="main-navigation">
+              <ul className="nav-list">
+                {navItems.map((item) => {
+                  const isActive =
+                    item.id === 'world' ? !isDashboardOpen : isDashboardOpen && activeTab === item.id;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className={`nav-tab-btn ${isActive ? 'nav-tab-active' : ''}`}
+                        onClick={() => navigateToTab(item.id)}
+                        aria-current={isActive ? 'page' : undefined}
+                        data-testid={`nav-tab-${item.id}`}
+                      >
+                        <span className="nav-tab-icon" aria-hidden="true">
+                          {item.icon}
+                        </span>
+                        <span className="nav-tab-label">{item.label}</span>
+                        {item.badge !== undefined && (
+                          <span className="game-pill game-pill-counter">{item.badge}</span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+
+            <main className="app-main-content">
+              <NotificationCenter
+                notifications={notifications}
+                onDismiss={dismissNotification}
+                onClearAll={clearNotifications}
+              />
+
+              {isLoadingInitial ? (
+                <div className="game-loading-state" data-testid="initial-loading-state">
+                  <div className="loading-spinner" aria-hidden="true">
+                    🌀
+                  </div>
+                  <p>Loading Creature Office state from backend...</p>
+                </div>
+              ) : (
+                <>
+                  {activeTab === 'overview' && (
+                    <OverviewView
+                      agents={agents}
+                      desks={desks}
+                      tasks={tasks}
+                      config={config}
+                      onStartAgent={handleStartAgent}
+                      onStopAgent={handleStopAgent}
+                      onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
+                      onNavigateTab={navigateToTab}
+                    />
+                  )}
+
+                  {activeTab === 'tasks' && (
+                    <TaskBoardView
+                      tasks={tasks}
+                      agents={agents}
+                      repositories={repositories}
+                      onCreateTask={handleCreateTask}
+                      onAssignTask={handleAssignTask}
+                      onPreviewPrompt={handlePreviewPrompt}
+                      onConfirmPrompt={handleConfirmPrompt}
+                      onExecuteTask={handleExecuteTask}
+                      onCancelTask={handleCancelTask}
+                      onRetryTask={handleRetryTask}
+                      onListAttempts={(taskId) => api.listTaskAttempts(taskId)}
+                      onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
+                      onListRepositories={handleListGithubRepositories}
+                      onConnectRepository={handleConnectGithubRepository}
+                      onDeleteRepository={handleDeleteGithubRepository}
+                      onListIssues={(repoId, opts) => api.listGithubIssues(repoId, opts)}
+                      onListPullRequests={(repoId, opts) => api.listGithubPullRequests(repoId, opts)}
+                      onImportIssue={handleImportGithubIssue}
+                    />
+                  )}
+
+                  {activeTab === 'agents' && (
+                    <AgentManagementView
+                      agents={agents}
+                      desks={desks}
+                      tasks={tasks}
+                      config={config}
+                      includeArchived={includeArchived}
+                      onToggleIncludeArchived={setIncludeArchived}
+                      onCreateAgent={handleCreateAgent}
+                      onUpdateAgent={handleUpdateAgent}
+                      onArchiveAgent={handleArchiveAgent}
+                      onStartAgent={handleStartAgent}
+                      onStopAgent={handleStopAgent}
+                      onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
+                      onNavigateHiring={() => navigateToTab('hiring')}
+                      initialEditAgentId={initialEditAgentId}
+                      onClearInitialEditAgent={() => setInitialEditAgentId(null)}
+                    />
+                  )}
+
+                  {activeTab === 'hiring' && (
+                    <HiringView
+                      agents={agents}
+                      desks={desks}
+                      config={config}
+                      onHireAgent={handleCreateAgent}
+                      onStartAgent={handleStartAgent}
+                      onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
+                      onNavigateAgents={() => navigateToTab('agents')}
+                    />
+                  )}
+
+                  {activeTab === 'settings' && (
+                    <SettingsView
+                      config={config}
+                      uiPreferences={uiPreferences}
+                      onUpdateConfig={handleUpdateConfig}
+                      onUpdateUiPreferences={handleUpdateUiPreferences}
+                    />
+                  )}
+                </>
+              )}
+            </main>
+          </div>
+        </div>
       </div>
 
       {/* Reusable Slide-Over Terminal Inspector (shared with future 3D workstation overlay) */}
@@ -1072,7 +1157,7 @@ export function App({
             onEdit={(agent) => {
               setInitialEditAgentId(agent.id);
               closeWorldPanel();
-              setActiveTab('agents');
+              navigateToTab('agents');
             }}
             onArchive={handleArchiveAgent}
             onOpenTerminal={(agent) => {
@@ -1241,7 +1326,7 @@ export function App({
                 className="game-btn game-btn-secondary"
                 onClick={() => {
                   closeWorldPanel();
-                  setActiveTab('hiring');
+                  navigateToTab('hiring');
                 }}
                 data-testid="world-desk-switch-hiring-tab-btn"
               >
@@ -1268,7 +1353,7 @@ export function App({
                 }}
                 onNavigateAgents={() => {
                   closeWorldPanel();
-                  setActiveTab('agents');
+                  navigateToTab('agents');
                 }}
               />
             </div>
