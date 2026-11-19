@@ -4,6 +4,7 @@ import { CapsuleCollider, RigidBody, interactionGroups } from '@react-three/rapi
 import type { RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import {
+  CAFFEINATED_SPEED_MULTIPLIER,
   LAYER,
   NO_KEYS,
   PLAYER,
@@ -14,6 +15,7 @@ import {
   wishDirection
 } from './worldConfig.js';
 import type { MoveKeys } from './worldConfig.js';
+import { playerBuffStore } from './navGraph.js';
 
 export interface PlayerProps {
   sensitivity: number;
@@ -22,6 +24,8 @@ export interface PlayerProps {
   onLockChange: (locked: boolean) => void;
   /** Incremented whenever the player triggers an in-world interaction (e.g. pressing 'E'). */
   pointTrigger?: number;
+  /** Optional explicit override for the 30s caffeinated +20% walk speed buff. */
+  caffeinated?: boolean;
 }
 
 export const HAND_POINT_DURATION = 0.65;
@@ -62,7 +66,8 @@ export function Player({
   sensitivity,
   overlayOpen,
   onLockChange,
-  pointTrigger = 0
+  pointTrigger = 0,
+  caffeinated
 }: PlayerProps): React.JSX.Element {
   const body = useRef<RapierRigidBody>(null);
   const keys = useRef<MoveKeys>({ ...NO_KEYS });
@@ -75,8 +80,9 @@ export function Player({
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
 
-  // First-person cartoon hand refs
+  // First-person cartoon hand & speed trail refs
   const handsRootRef = useRef<THREE.Group>(null);
+  const speedTrailsRef = useRef<THREE.Group>(null);
   const leftHandRef = useRef<THREE.Group>(null);
   const rightHandRef = useRef<THREE.Group>(null);
   const rightIndexRef = useRef<THREE.Group>(null);
@@ -229,11 +235,22 @@ export function Player({
     }
     const p = pointBlendRef.current;
 
+    const isCaffeinated = caffeinated ?? playerBuffStore.getState().caffeinated;
+    const effectiveWalkSpeed = isCaffeinated
+      ? PLAYER.walkSpeed * CAFFEINATED_SPEED_MULTIPLIER
+      : PLAYER.walkSpeed;
+
     const speed = Math.hypot(vel.current.x, vel.current.z);
-    const walkRatio = Math.min(1, speed / PLAYER.walkSpeed);
+    const walkRatio = Math.min(1, speed / effectiveWalkSpeed);
     const idleBobY = Math.sin(elapsed * 2.2) * 0.005;
-    const walkBobY = Math.abs(Math.sin(elapsed * 8.5)) * 0.014 * walkRatio;
-    const walkSwayX = Math.cos(elapsed * 4.25) * 0.01 * walkRatio;
+    const walkBobY = Math.abs(Math.sin(elapsed * (isCaffeinated ? 10.5 : 8.5))) * 0.014 * walkRatio;
+    const walkSwayX = Math.cos(elapsed * (isCaffeinated ? 5.25 : 4.25)) * 0.01 * walkRatio;
+
+    if (speedTrailsRef.current) {
+      speedTrailsRef.current.visible = isCaffeinated;
+      speedTrailsRef.current.userData.caffeinated = isCaffeinated;
+      speedTrailsRef.current.userData.effectiveWalkSpeed = effectiveWalkSpeed;
+    }
 
     const leftHand = leftHandRef.current;
     if (leftHand) {
@@ -297,7 +314,7 @@ export function Player({
     const wish = active ? wishDirection(keys.current, look.current.yaw) : { x: 0, z: 0 };
     vel.current = dampVelocity(
       vel.current,
-      { x: wish.x * PLAYER.walkSpeed, z: wish.z * PLAYER.walkSpeed },
+      { x: wish.x * effectiveWalkSpeed, z: wish.z * effectiveWalkSpeed },
       dt
     );
     const lv = rb.linvel();
@@ -335,6 +352,29 @@ export function Player({
         name="player-hands"
         userData={{ testId: 'player-hands' }}
       >
+        {/* Subtle cartoon speed trails shown during the 30-second caffeinated buff */}
+        <group
+          ref={speedTrailsRef}
+          name="player-speed-trails"
+          visible={Boolean(caffeinated)}
+          userData={{
+            testId: 'player-speed-trails',
+            caffeinated: Boolean(caffeinated),
+            effectiveWalkSpeed: caffeinated
+              ? PLAYER.walkSpeed * CAFFEINATED_SPEED_MULTIPLIER
+              : PLAYER.walkSpeed
+          }}
+        >
+          <mesh position={[-0.38, -0.06, -0.45]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.004, 0.001, 0.28, 6]} />
+            <meshBasicMaterial color="#fbbf24" transparent opacity={0.55} />
+          </mesh>
+          <mesh position={[0.38, -0.06, -0.45]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.004, 0.001, 0.28, 6]} />
+            <meshBasicMaterial color="#fbbf24" transparent opacity={0.55} />
+          </mesh>
+        </group>
+
         {/* Left Cartoon Hand */}
         <group
           ref={leftHandRef}

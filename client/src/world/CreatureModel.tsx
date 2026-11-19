@@ -7,6 +7,12 @@ import type {
 } from './workstationBinding.js';
 import type { Vec3 } from './worldConfig.js';
 import { blinkOpenness, lookAroundYaw, questionPulse, seedFromId } from './feedback.js';
+import {
+  computeCreatureWalkWobble,
+  type BreakroomActivityPosture,
+  type CreatureAutonomousState,
+  type CreatureNavMachineState
+} from './navGraph.js';
 
 export interface CreatureModelProps {
   agentId: string;
@@ -14,10 +20,14 @@ export interface CreatureModelProps {
   rotationRad: number;
   speciesVisuals: CreatureSpeciesVisualSpec;
   posture: CreaturePostureSpec;
+  autonomousState?: CreatureAutonomousState;
+  breakroomPosture?: BreakroomActivityPosture | null;
+  liveNavRef?: React.MutableRefObject<Map<string, CreatureNavMachineState>>;
 }
 
 /**
- * Low-poly cartoon creature character seated at a workstation facing its desktop monitor (+Z).
+ * Low-poly cartoon creature character seated at a workstation, walking along navGraph waypoints,
+ * lounging on a Breakroom beanbag, holding an espresso cup, or attending a Conference Room meeting.
  * Uses only declarative R3F primitive meshes and ref-based transform updates so rendering
  * never leaks geometries/materials or impacts backend/socket performance.
  */
@@ -26,12 +36,19 @@ export function CreatureModel({
   seatPosition,
   rotationRad,
   speciesVisuals,
-  posture
+  posture,
+  autonomousState = 'WORKING',
+  breakroomPosture = null,
+  liveNavRef
 }: CreatureModelProps): React.JSX.Element {
+  const rootRef = useRef<THREE.Group>(null);
   const torsoRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
+  const leftLegRef = useRef<THREE.Mesh>(null);
+  const rightLegRef = useRef<THREE.Mesh>(null);
+  const coffeeMugRef = useRef<THREE.Group>(null);
   const indicatorRef = useRef<THREE.Group>(null);
   const leftEyeRef = useRef<THREE.Mesh>(null);
   const rightEyeRef = useRef<THREE.Mesh>(null);
@@ -42,13 +59,40 @@ export function CreatureModel({
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
+    const root = rootRef.current;
     const torso = torsoRef.current;
     const head = headRef.current;
     const leftArm = leftArmRef.current;
     const rightArm = rightArmRef.current;
+    const leftLeg = leftLegRef.current;
+    const rightLeg = rightLegRef.current;
+    const mug = coffeeMugRef.current;
     const ind = indicatorRef.current;
     const leftEye = leftEyeRef.current;
     const rightEye = rightEyeRef.current;
+
+    const liveNav = liveNavRef?.current.get(agentId);
+    const activeState = liveNav?.state ?? autonomousState;
+    const activeBreakroomPosture = liveNav?.breakroomPosture ?? breakroomPosture;
+    const isWalking = activeState === 'TRANSITIONING';
+    const isBreakroom = activeState === 'IDLE_BREAKROOM';
+    const isLounge = isBreakroom && activeBreakroomPosture === 'lounge';
+    const isHoldingCoffee = isBreakroom && activeBreakroomPosture === 'holding_coffee';
+    const wobble = computeCreatureWalkWobble(t);
+
+    if (root) {
+      const pos = liveNav?.position ?? seatPosition;
+      const rot = liveNav?.rotationRad ?? rotationRad;
+      root.position.set(pos[0], pos[1], pos[2]);
+      root.rotation.y = rot;
+      root.userData.autonomousState = activeState;
+      root.userData.breakroomPosture = activeBreakroomPosture;
+      root.userData.isWalking = isWalking;
+    }
+
+    if (mug) {
+      mug.visible = isBreakroom;
+    }
 
     // Blinking runs in every state (alive, not state-specific); eyes squint slightly when working.
     if (leftEye && rightEye) {
@@ -57,25 +101,64 @@ export function CreatureModel({
       rightEye.scale.y = open;
     }
 
+    if (leftLeg && rightLeg) {
+      if (isWalking) {
+        leftLeg.position.set(-0.11, 0.34, 0.04 + wobble * 0.06);
+        rightLeg.position.set(0.11, 0.34, 0.04 - wobble * 0.06);
+        leftLeg.rotation.x = wobble * 0.45;
+        rightLeg.rotation.x = -wobble * 0.45;
+      } else if (isLounge) {
+        leftLeg.position.set(-0.12, 0.36, 0.18);
+        rightLeg.position.set(0.12, 0.36, 0.18);
+        leftLeg.rotation.x = -0.25;
+        rightLeg.rotation.x = -0.25;
+      } else {
+        leftLeg.position.set(-0.11, 0.5, 0.12);
+        rightLeg.position.set(0.11, 0.5, 0.12);
+        leftLeg.rotation.x = 0;
+        rightLeg.rotation.x = 0;
+      }
+    }
+
     if (torso) {
       let bobY = 0;
-      if (posture.status === 'idle') {
-        bobY = Math.sin(t * 1.8) * 0.012;
-      } else if (posture.status === 'working') {
-        bobY = Math.sin(t * 6.5) * 0.008;
-      } else if (posture.status === 'completed') {
-        bobY = Math.abs(Math.sin(t * 4.2)) * 0.04;
-      } else if (posture.status === 'error') {
-        bobY = Math.sin(t * 12) * 0.006;
+      if (isWalking) {
+        bobY = Math.abs(wobble) * 0.045;
+        torso.position.y = 0.66 + bobY;
+        torso.rotation.x = 0.08;
+        torso.rotation.z = wobble * 0.07;
+      } else if (isLounge) {
+        bobY = Math.sin(t * 1.6) * 0.014;
+        torso.position.y = 0.48 + bobY;
+        torso.rotation.x = -0.28;
+        torso.rotation.z = 0;
+      } else if (isHoldingCoffee) {
+        bobY = Math.sin(t * 2.0) * 0.012;
+        torso.position.y = 0.64 + bobY;
+        torso.rotation.x = -0.04;
+        torso.rotation.z = 0;
+      } else {
+        if (posture.status === 'idle') {
+          bobY = Math.sin(t * 1.8) * 0.012;
+        } else if (posture.status === 'working') {
+          bobY = Math.sin(t * 6.5) * 0.008;
+        } else if (posture.status === 'completed') {
+          bobY = Math.abs(Math.sin(t * 4.2)) * 0.04;
+        } else if (posture.status === 'error') {
+          bobY = Math.sin(t * 12) * 0.006;
+        }
+        torso.position.y = 0.62 + posture.torsoOffsetY + bobY;
+        torso.rotation.x = posture.torsoTiltX;
+        torso.rotation.z = 0;
       }
-      torso.position.y = 0.62 + posture.torsoOffsetY + bobY;
-      torso.rotation.x = posture.torsoTiltX;
     }
 
     if (head) {
       let extraYaw = 0;
       let extraTiltZ = 0;
-      if (posture.status === 'idle') {
+      if (isWalking) {
+        extraYaw = wobble * 0.05;
+      } else if (posture.status === 'idle' || isBreakroom) {
         extraYaw = lookAroundYaw(t, seed);
       } else if (posture.status === 'working') {
         extraYaw = Math.sin(t * 3.2) * 0.06;
@@ -84,37 +167,60 @@ export function CreatureModel({
       } else if (posture.status === 'error') {
         extraYaw = Math.sin(t * 10) * 0.05;
       }
-      head.rotation.x = posture.headTiltX;
+      head.rotation.x = isLounge ? 0.14 : posture.headTiltX;
       head.rotation.y = posture.headYawY + extraYaw;
       head.rotation.z = posture.headTiltZ + extraTiltZ;
     }
 
     if (leftArm && rightArm) {
-      let leftDelta = 0;
-      let rightDelta = 0;
-      if (posture.status === 'working') {
-        leftDelta = Math.sin(t * 11) * 0.14;
-        rightDelta = -Math.sin(t * 11) * 0.14;
-      } else if (posture.status === 'completed') {
-        leftDelta = Math.sin(t * 5) * 0.12;
-        rightDelta = Math.sin(t * 5) * 0.12;
+      if (isWalking) {
+        leftArm.rotation.x = -0.35 - wobble * 0.35;
+        leftArm.rotation.z = 0.1;
+        rightArm.rotation.x = -0.35 + wobble * 0.35;
+        rightArm.rotation.z = -0.1;
+      } else if (isHoldingCoffee) {
+        leftArm.rotation.x = -0.25;
+        leftArm.rotation.z = 0.12;
+        rightArm.rotation.x = -1.18 + Math.sin(t * 2.2) * 0.08;
+        rightArm.rotation.z = -0.08;
+      } else if (isLounge) {
+        leftArm.rotation.x = -0.18;
+        leftArm.rotation.z = 0.22;
+        rightArm.rotation.x = -0.85 + Math.sin(t * 1.8) * 0.05;
+        rightArm.rotation.z = -0.14;
+      } else {
+        let leftDelta = 0;
+        let rightDelta = 0;
+        if (posture.status === 'working') {
+          leftDelta = Math.sin(t * 11) * 0.14;
+          rightDelta = -Math.sin(t * 11) * 0.14;
+        } else if (posture.status === 'completed') {
+          leftDelta = Math.sin(t * 5) * 0.12;
+          rightDelta = Math.sin(t * 5) * 0.12;
+        }
+        leftArm.rotation.x = -posture.leftArmPitchX + leftDelta;
+        leftArm.rotation.z = posture.armSpreadZ;
+        rightArm.rotation.x = -posture.rightArmPitchX + rightDelta;
+        rightArm.rotation.z = -posture.armSpreadZ;
       }
-      leftArm.rotation.x = -posture.leftArmPitchX + leftDelta;
-      leftArm.rotation.z = posture.armSpreadZ;
-      rightArm.rotation.x = -posture.rightArmPitchX + rightDelta;
-      rightArm.rotation.z = -posture.armSpreadZ;
     }
 
     if (ind) {
       ind.rotation.y = t * 1.8;
       ind.position.y = 1.56 + Math.sin(t * 3) * 0.03;
-      const pulse = posture.indicator === 'question_mark' ? questionPulse(t) : posture.indicator === 'celebration_star' ? 1 + Math.abs(Math.sin(t * 4)) * 0.2 : 1;
+      const pulse =
+        posture.indicator === 'question_mark'
+          ? questionPulse(t)
+          : posture.indicator === 'celebration_star'
+            ? 1 + Math.abs(Math.sin(t * 4)) * 0.2
+            : 1;
       ind.scale.setScalar(pulse);
     }
   });
 
   return (
     <group
+      ref={rootRef}
       position={seatPosition}
       rotation={[0, rotationRad, 0]}
       name={`world-creature-${agentId}`}
@@ -123,15 +229,18 @@ export function CreatureModel({
         species: speciesVisuals.speciesId,
         appearance: speciesVisuals.appearanceId,
         posture: posture.postureName,
-        visualStatus: posture.status
+        visualStatus: posture.status,
+        autonomousState,
+        breakroomPosture,
+        isWalking: autonomousState === 'TRANSITIONING'
       }}
     >
-      {/* Seated lower legs on chair cushion */}
-      <mesh position={[-0.11, 0.5, 0.12]} castShadow>
+      {/* Articulated lower legs (seated on chair/beanbag or walking along waypoints) */}
+      <mesh ref={leftLegRef} position={[-0.11, 0.5, 0.12]} castShadow>
         <boxGeometry args={[0.11, 0.1, 0.24]} />
         <meshStandardMaterial color={primaryColor} flatShading />
       </mesh>
-      <mesh position={[0.11, 0.5, 0.12]} castShadow>
+      <mesh ref={rightLegRef} position={[0.11, 0.5, 0.12]} castShadow>
         <boxGeometry args={[0.11, 0.1, 0.24]} />
         <meshStandardMaterial color={primaryColor} flatShading />
       </mesh>
@@ -228,7 +337,7 @@ export function CreatureModel({
           </mesh>
         </group>
 
-        {/* Right Arm */}
+        {/* Right Arm (with Breakroom Espresso Cup when in IDLE_BREAKROOM) */}
         <group
           ref={rightArmRef}
           position={[0.25, 0.24, 0.04]}
@@ -242,6 +351,19 @@ export function CreatureModel({
             <sphereGeometry args={[0.055, 6, 5]} />
             <meshStandardMaterial color={surfaceColor} flatShading />
           </mesh>
+          {/* Held Breakroom Espresso Mug */}
+          <group
+            ref={coffeeMugRef}
+            position={[0, -0.24, 0.055]}
+            rotation={[Math.PI / 2, 0, 0]}
+            visible={autonomousState === 'IDLE_BREAKROOM'}
+            name={`world-creature-mug-${agentId}`}
+          >
+            <mesh castShadow>
+              <cylinderGeometry args={[0.042, 0.036, 0.095, 8]} />
+              <meshStandardMaterial color="#ffd166" flatShading />
+            </mesh>
+          </group>
         </group>
 
         {/* Head Assembly */}
@@ -488,4 +610,3 @@ export function CreatureModel({
     </group>
   );
 }
-

@@ -10,6 +10,7 @@ import type {
   ImportGithubIssueDto,
   ImportGithubIssueResponse,
   PublicAppConfig,
+  SystemMetrics,
   Task,
   UpdateAgentDto,
   UpdateAppConfig,
@@ -47,6 +48,7 @@ import {
 } from './components/primitives/notificationStore.js';
 
 import { OfficeWorld } from './world/OfficeWorld.js';
+import { ServerDiagnosticTerminalView } from './world/ServerRoomProps.js';
 
 export type DashboardTabId = 'overview' | 'world' | 'tasks' | 'agents' | 'hiring' | 'settings';
 
@@ -105,6 +107,7 @@ export function App({
   const [desks, setDesks] = useState<Desk[]>([]);
   const [repositories, setRepositories] = useState<WorkspaceRepository[]>([]);
   const [config, setConfig] = useState<PublicAppConfig | null>(null);
+  const [systemMetrics, setSystemMetrics] = useState<SystemMetrics | null>(null);
   const [includeArchived, setIncludeArchived] = useState<boolean>(false);
 
   const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
@@ -135,19 +138,36 @@ export function App({
     setNotifications([]);
   }, []);
 
+  const refreshSystemMetrics = useCallback(async () => {
+    try {
+      if (typeof api.getSystemMetrics !== 'function') return;
+      const m = await api.getSystemMetrics();
+      setSystemMetrics(m);
+    } catch {
+      /* telemetry is non-blocking */
+    }
+  }, [api]);
+
   const fetchAllData = useCallback(
     async (archivedFlag = includeArchived) => {
       try {
-        const [fetchedConfig, fetchedAgents, fetchedTasks, fetchedDesks] = await Promise.all([
-          api.getConfig(),
-          api.listAgents({ includeArchived: archivedFlag }),
-          api.listTasks(),
-          api.listDesks().catch(() => [] as Desk[])
-        ]);
+        const [fetchedConfig, fetchedAgents, fetchedTasks, fetchedDesks, fetchedMetrics] =
+          await Promise.all([
+            api.getConfig(),
+            api.listAgents({ includeArchived: archivedFlag }),
+            api.listTasks(),
+            api.listDesks().catch(() => [] as Desk[]),
+            typeof api.getSystemMetrics === 'function'
+              ? api.getSystemMetrics().catch(() => null)
+              : Promise.resolve(null)
+          ]);
         setConfig(fetchedConfig);
         setAgents(fetchedAgents);
         setTasks(fetchedTasks);
         setDesks(fetchedDesks);
+        if (fetchedMetrics) {
+          setSystemMetrics(fetchedMetrics);
+        }
         setBackendError(null);
       } catch (err: unknown) {
         const msg =
@@ -644,8 +664,17 @@ export function App({
 
   const handleWorldInteract = useCallback(
     (request: InteractionRequest) => {
+      if (request.kind === 'projector_cycle' || request.kind === 'coffee_brew') {
+        // Projector screen slide cycling and Breakroom coffee brewing happen directly in-world without opening an overlay panel.
+        return;
+      }
       setPendingDeskAssignAgentId(null);
       setDeskAssignError(null);
+      if (request.kind === 'server_terminal') {
+        void refreshSystemMetrics();
+        setWorldPanel(request);
+        return;
+      }
       if (
         request.deskId &&
         (request.kind === 'terminal' || request.interactableId.startsWith('computer:'))
@@ -674,7 +703,7 @@ export function App({
       }
       setWorldPanel(request);
     },
-    [agents, desks]
+    [agents, desks, refreshSystemMetrics]
   );
 
   const agentHasActiveWork = useCallback(
@@ -838,6 +867,7 @@ export function App({
           desks={desks}
           agents={agents}
           tasks={tasks}
+          systemMetrics={systemMetrics}
           onInteract={handleWorldInteract}
           audio={{
             soundEnabled: uiPreferences.soundEnabled,
@@ -1359,6 +1389,24 @@ export function App({
             </div>
           )}
         </div>
+      </SlideOverPanel>
+
+      {/* Server Room Retro CRT Diagnostic Terminal (P18.3) */}
+      <SlideOverPanel
+        isOpen={worldPanel?.kind === 'server_terminal'}
+        onClose={closeWorldPanel}
+        title="Server Rack Diagnostic Console"
+        subtitle="Real-time Disk I/O, SQLite WAL Size, Table Counts & CPU/RAM Health"
+        badgeText="42U TELEMETRY CRT"
+        width="xl"
+        testId="world-server-terminal-panel"
+      >
+        <ServerDiagnosticTerminalView
+          metrics={systemMetrics}
+          agents={agents}
+          tasks={tasks}
+          onRefresh={() => void refreshSystemMetrics()}
+        />
       </SlideOverPanel>
     </div>
   );

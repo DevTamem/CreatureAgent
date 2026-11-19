@@ -9,10 +9,12 @@ import { createAgentRouter } from './routes/agentRoutes.js';
 import { createTaskRouter } from './routes/taskRoutes.js';
 import { createDeskRouter } from './routes/deskRoutes.js';
 import { createGithubRouter } from './routes/githubRoutes.js';
+import { createSystemRouter } from './routes/systemRoutes.js';
 import type { ConfigService } from './services/configService.js';
 import type { AgentService } from './services/agentService.js';
 import type { TaskService } from './services/taskService.js';
 import type { GithubService } from './services/githubService.js';
+import type { SystemMetricsService } from './services/systemMetricsService.js';
 import type { IDeskRepository } from './repositories/interfaces.js';
 
 export interface AppServices {
@@ -20,6 +22,7 @@ export interface AppServices {
   agentService?: AgentService;
   taskService?: TaskService;
   githubService?: GithubService;
+  systemMetricsService?: SystemMetricsService;
   deskRepo?: IDeskRepository;
 }
 
@@ -86,6 +89,11 @@ export function createApp(config: ServerConfig, services?: AppServices): Express
   // Optional GitHub integration endpoints (P15)
   if (services?.githubService) {
     app.use('/api/github', createGithubRouter(services.githubService));
+  }
+
+  // System telemetry endpoints (P18.3)
+  if (services?.systemMetricsService) {
+    app.use('/api/system', createSystemRouter(services.systemMetricsService));
   }
 
   // Developer terminal harness (dev only, P05.5)

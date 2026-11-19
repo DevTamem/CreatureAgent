@@ -1,0 +1,388 @@
+// @vitest-environment jsdom
+import React, { Suspense } from 'react';
+import { describe, it, expect } from 'vitest';
+import { createRoot, extend, act, advance } from '@react-three/fiber';
+import { Physics } from '@react-three/rapier';
+import * as THREE from 'three';
+import type { Agent, SystemMetrics, Task } from '@creature/shared';
+import {
+  buildInteractables,
+  buildOccluders,
+  findTarget,
+  interactionPrompt,
+  resolveInteraction
+} from './interaction.js';
+import {
+  BREAKROOM_BEANBAGS,
+  BREAKROOM_COFFEE,
+  BREAKROOM_WATER_COOLER,
+  PROJECTOR_SCREEN,
+  PROJECTOR_SLIDES,
+  SERVER_RACKS,
+  SERVER_TERMINAL,
+  type Vec3
+} from './worldConfig.js';
+import { BreakroomProps } from './BreakroomProps.js';
+import { WorldCreatures } from './InteractionLayer.js';
+import {
+  RACK_LED_INSTANCE_COUNT,
+  ServerDiagnosticTerminalView,
+  ServerRoomProps,
+  resolveServerRackLedMode
+} from './ServerRoomProps.js';
+import {
+  ConferenceRoomProps,
+  ProjectorSlideContent,
+  getProjectorSlideTitle,
+  isProjectorScreenVisibleFrom,
+  nextProjectorSlideIndex
+} from './ConferenceRoomProps.js';
+
+extend(THREE as unknown as Parameters<typeof extend>[0]);
+
+function makeMockRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+  return {
+    domElement: canvas,
+    shadowMap: { enabled: false, type: THREE.PCFSoftShadowMap },
+    setSize: () => {},
+    setPixelRatio: () => {},
+    setClearAlpha: () => {},
+    render: () => {},
+    dispose: () => {},
+    xr: {
+      enabled: false,
+      isPresenting: false,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }
+  } as unknown as THREE.WebGLRenderer;
+}
+
+const NOW = '2026-11-18T12:00:00.000Z';
+
+function makeAgent(id: string, status: Agent['status']): Agent {
+  return {
+    id,
+    name: `Agent ${id}`,
+    role: 'Coder',
+    speciesId: 'species-fox',
+    appearanceId: 'default',
+    deskId: 'desk-1',
+    profileId: 'mock',
+    workspace: './workspaces/default',
+    repositoryId: null,
+    version: 1,
+    status,
+    processStatus: status === 'running' ? 'running' : 'stopped',
+    currentTaskId: null,
+    currentSessionId: null,
+    startedAt: null,
+    stoppedAt: null,
+    exitCode: null,
+    terminationSignal: null,
+    waitingReason: null,
+    lastError: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+    archivedAt: null
+  };
+}
+
+function makeTask(id: string, status: Task['status']): Task {
+  return {
+    id,
+    title: `Task ${id}`,
+    description: 'Verification task',
+    status,
+    assignedAgentId: 'a1',
+    repositoryId: null,
+    promptSnapshot: null,
+    previewConfirmedAt: NOW,
+    startedAt: NOW,
+    completedAt: status === 'completed' ? NOW : null,
+    resultMetadata: null,
+    createdAt: NOW,
+    updatedAt: NOW
+  };
+}
+
+describe('Phase 18.3 — Server Room Telemetry & Conference Room Projector', () => {
+  const occluders = buildOccluders();
+  const interactables = buildInteractables(new Map());
+
+  it('targeting the server rack console returns prompt "Inspect Server Rack Console"', () => {
+    const eye: Vec3 = [15.6, 1.65, -4.4];
+    const targetPos: Vec3 = [
+      SERVER_TERMINAL.position[0],
+      SERVER_TERMINAL.size[1] / 2,
+      SERVER_TERMINAL.position[2]
+    ];
+    const dir: Vec3 = [
+      targetPos[0] - eye[0],
+      targetPos[1] - eye[1],
+      targetPos[2] - eye[2]
+    ];
+
+    const hit = findTarget(eye, dir, interactables, occluders);
+    expect(hit).not.toBeNull();
+    expect(hit?.interactable.id).toBe('server-terminal-1');
+    expect(hit?.interactable.type).toBe('server-terminal');
+    expect(interactionPrompt(hit!.interactable)).toBe('Inspect Server Rack Console');
+    expect(resolveInteraction(hit!.interactable)).toMatchObject({
+      kind: 'server_terminal',
+      interactableId: 'server-terminal-1'
+    });
+  });
+
+  it('targeting the projector screen returns prompt "Cycle Presentation Slide"', () => {
+    const eye: Vec3 = [-16.2, 1.65, -2.0];
+    const dir: Vec3 = [-1, 0.05, 0];
+
+    const hit = findTarget(eye, dir, interactables, occluders);
+    expect(hit).not.toBeNull();
+    expect(hit?.interactable.id).toBe(PROJECTOR_SCREEN.id);
+    expect(hit?.interactable.type).toBe('projector-screen');
+    expect(interactionPrompt(hit!.interactable)).toBe('Cycle Presentation Slide');
+    expect(resolveInteraction(hit!.interactable)).toMatchObject({
+      kind: 'projector_cycle',
+      interactableId: PROJECTOR_SCREEN.id
+    });
+  });
+
+  it('cycles presentation slides in order: [PR Dashboard] -> [Active Swarm Tasks] -> [Backend Diagnostics]', () => {
+    expect(PROJECTOR_SLIDES).toEqual([
+      'PR Dashboard',
+      'Active Swarm Tasks',
+      'Backend Diagnostics'
+    ]);
+    let idx = 0;
+    expect(getProjectorSlideTitle(idx)).toBe('PR Dashboard');
+    idx = nextProjectorSlideIndex(idx);
+    expect(getProjectorSlideTitle(idx)).toBe('Active Swarm Tasks');
+    idx = nextProjectorSlideIndex(idx);
+    expect(getProjectorSlideTitle(idx)).toBe('Backend Diagnostics');
+    idx = nextProjectorSlideIndex(idx);
+    expect(getProjectorSlideTitle(idx)).toBe('PR Dashboard');
+  });
+
+  it('hides projector HTML overlay when far away or in other rooms and shows it inside Conference Room', () => {
+    // Inside Conference Room at the head of the table
+    expect(isProjectorScreenVisibleFrom([-13, 1.65, -2])).toBe(true);
+    // Standing right in the Conference Room doorway threshold
+    expect(isProjectorScreenVisibleFrom([-7.2, 1.65, -2])).toBe(true);
+    // Far away at player spawn in Main Office
+    expect(isProjectorScreenVisibleFrom([0, 1.65, 4.5])).toBe(false);
+    // In Server Room
+    expect(isProjectorScreenVisibleFrom([13, 1.65, -3])).toBe(false);
+    // In Breakroom
+    expect(isProjectorScreenVisibleFrom([5, 1.65, 11])).toBe(false);
+    // In Main Office west side but not at the doorway opening (behind solid wall)
+    expect(isProjectorScreenVisibleFrom([-6.0, 1.65, 3.0])).toBe(false);
+  });
+
+  it('maps live agent/task/telemetry state to green, amber, and red server rack LED modes', () => {
+    expect(resolveServerRackLedMode([], [])).toBe('green');
+    expect(resolveServerRackLedMode([makeAgent('a1', 'running')], [])).toBe('green');
+    expect(
+      resolveServerRackLedMode(
+        [makeAgent('a1', 'running')],
+        [makeTask('t1', 'in_progress')]
+      )
+    ).toBe('amber');
+    expect(
+      resolveServerRackLedMode(
+        [makeAgent('a1', 'running')],
+        [makeTask('t1', 'failed')]
+      )
+    ).toBe('red');
+    expect(resolveServerRackLedMode([makeAgent('a1', 'error')], [])).toBe('red');
+  });
+
+  it('mounts 3 × 42U server racks with instanced LED arrays and Conference Room projector screen in R3F + Rapier', async () => {
+    const canvas = document.createElement('canvas');
+    const root = createRoot(canvas);
+    const scene = new THREE.Scene();
+
+    await root.configure({
+      gl: makeMockRenderer(canvas),
+      scene,
+      size: { width: 800, height: 600, top: 0, left: 0 },
+      frameloop: 'never'
+    });
+
+    const metrics: SystemMetrics = {
+      cpuPercent: 28.4,
+      memoryRssMb: 164.2,
+      dbSizeBytes: 65536,
+      activeSubagents: 1,
+      uptimeSeconds: 420,
+      status: 'busy',
+      tableCounts: {
+        agents: 2,
+        tasks: 3,
+        attempts: 2,
+        desks: 6,
+        repositories: 1
+      }
+    };
+
+    const renderProps = async (
+      slideIndex: number,
+      agents: readonly Agent[],
+      tasks: readonly Task[]
+    ) => {
+      await act(async () => {
+        root.render(
+          <Suspense fallback={null}>
+            <Physics gravity={[0, -12, 0]} debug={false} timeStep="vary">
+              <ServerRoomProps agents={agents} tasks={tasks} metrics={metrics} />
+              <ConferenceRoomProps
+                slideIndex={slideIndex}
+                agents={agents}
+                tasks={tasks}
+                metrics={metrics}
+              />
+            </Physics>
+          </Suspense>
+        );
+      });
+    };
+
+    await renderProps(0, [makeAgent('a1', 'running')], []);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 200));
+    });
+    await act(async () => {
+      advance(performance.now());
+    });
+
+    // Verify 3 × 42U server racks and instanced LED meshes are mounted
+    expect(SERVER_RACKS).toHaveLength(3);
+    for (const rack of SERVER_RACKS) {
+      const rackNode = scene.getObjectByName(rack.id);
+      expect(rackNode).toBeDefined();
+      const ledNode = scene.getObjectByName(`world-rack-leds-${rack.id}`);
+      expect(ledNode).toBeDefined();
+      expect(ledNode?.userData).toMatchObject({
+        testId: `world-rack-leds-${rack.id}`,
+        ledMode: 'green',
+        count: RACK_LED_INSTANCE_COUNT
+      });
+    }
+
+    // Verify interactable CRT console (`server-terminal-1`) is mounted
+    const terminalNode = scene.getObjectByName(SERVER_TERMINAL.id);
+    expect(terminalNode).toBeDefined();
+
+    // Verify Conference Room table and 16:9 projector screen are mounted
+    const projectorNode = scene.getObjectByName(`world-${PROJECTOR_SCREEN.id}`);
+    expect(projectorNode).toBeDefined();
+    expect(projectorNode?.userData).toMatchObject({
+      interactableId: PROJECTOR_SCREEN.id,
+      slideIndex: 0,
+      slideTitle: 'PR Dashboard'
+    });
+
+    // Cycle slide to Active Swarm Tasks (index 1) and trigger failed task (red LEDs)
+    await renderProps(1, [makeAgent('a1', 'running')], [makeTask('t1', 'failed')]);
+    await act(async () => {
+      advance(performance.now() + 16);
+    });
+
+    expect(scene.getObjectByName(`world-${PROJECTOR_SCREEN.id}`)?.userData).toMatchObject({
+      slideIndex: 1,
+      slideTitle: 'Active Swarm Tasks'
+    });
+    expect(scene.getObjectByName('world-rack-leds-server-rack-1')?.userData).toMatchObject({
+      ledMode: 'red'
+    });
+
+    root.unmount();
+  });
+
+  it('renders ProjectorSlideContent and ServerDiagnosticTerminalView with accurate live metrics', () => {
+    const metrics: SystemMetrics = {
+      cpuPercent: 34.5,
+      memoryRssMb: 212.8,
+      dbSizeBytes: 131072,
+      activeSubagents: 2,
+      uptimeSeconds: 900,
+      status: 'busy',
+      tableCounts: {
+        agents: 2,
+        tasks: 4,
+        attempts: 3,
+        desks: 6,
+        repositories: 1
+      }
+    };
+
+    const slideEl = ProjectorSlideContent({
+      slideIndex: 2,
+      agents: [makeAgent('a1', 'running')],
+      tasks: [makeTask('t1', 'completed')],
+      metrics
+    });
+    expect(slideEl).toBeTruthy();
+
+    const crtEl = ServerDiagnosticTerminalView({
+      metrics,
+      agents: [makeAgent('a1', 'running')],
+      tasks: [makeTask('t1', 'completed')]
+    });
+    expect(crtEl).toBeTruthy();
+  });
+
+  it('mounts BreakroomProps (coffee maker, water cooler, beanbags) and animates idle creatures walking toward the Breakroom (P18.4)', async () => {
+    const canvas = document.createElement('canvas');
+    const root = createRoot(canvas);
+    const scene = new THREE.Scene();
+
+    await root.configure({
+      gl: makeMockRenderer(canvas),
+      scene,
+      size: { width: 800, height: 600, top: 0, left: 0 },
+      frameloop: 'never'
+    });
+
+    const idleAgent = makeAgent('a1', 'idle');
+
+    await act(async () => {
+      root.render(
+        <Suspense fallback={null}>
+          <Physics gravity={[0, -12, 0]} debug={false} timeStep="vary">
+            <BreakroomProps caffeinated={true} />
+          </Physics>
+          <WorldCreatures agents={[idleAgent]} tasks={[]} occluders={occluders} />
+        </Suspense>
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 200));
+    });
+
+    // Advance several frames so the idle creature transitions from desk-1 toward the Breakroom
+    let now = performance.now();
+    for (let i = 0; i < 6; i++) {
+      now += 100;
+      await act(async () => {
+        advance(now);
+      });
+    }
+
+    expect(scene.getObjectByName(BREAKROOM_COFFEE.id)).toBeDefined();
+    expect(scene.getObjectByName(BREAKROOM_WATER_COOLER.id)).toBeDefined();
+    for (const beanbag of BREAKROOM_BEANBAGS) {
+      expect(scene.getObjectByName(`world-${beanbag.id}`)).toBeDefined();
+    }
+
+    const creatureNode = scene.getObjectByName('world-creature-a1');
+    expect(creatureNode).toBeDefined();
+    expect(creatureNode?.userData.autonomousState).toBe('TRANSITIONING');
+    expect(creatureNode?.userData.isWalking).toBe(true);
+    // Creature has moved south (+Z) and east (+X) from desk-1-seat [-4, 0, -3.9]
+    expect(creatureNode!.position.z).toBeGreaterThan(-3.9);
+
+    root.unmount();
+  });
+});

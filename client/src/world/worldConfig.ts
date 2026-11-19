@@ -27,11 +27,316 @@ export const ROOM = {
   boundsMargin: 1
 } as const;
 
+export interface RoomDef {
+  id: 'main' | 'server' | 'breakroom' | 'conference';
+  name: string;
+  center: [number, number, number];
+  size: [width: number, depth: number, height: number];
+  floorColor: string;
+  floorAccentColor?: string;
+  wallColor: string;
+}
+
+export interface DoorwayDef {
+  id: string;
+  fromRoom: string;
+  toRoom: string;
+  position: [number, number, number];
+  width: number;
+  height: number;
+  rotationDeg: number;
+}
+
+export const ROOMS: readonly RoomDef[] = [
+  {
+    id: 'main',
+    name: 'Main Open Office',
+    center: [0, 0, 0],
+    size: [14, 12, 3.2],
+    floorColor: '#a8e6cf',
+    floorAccentColor: '#8fd9bb',
+    wallColor: '#ffd3b6'
+  },
+  {
+    id: 'conference',
+    name: 'Conference Room',
+    center: [-13, 0, -2],
+    size: [10, 9, 3.2],
+    floorColor: '#bde0fe',
+    floorAccentColor: '#a2d2ff',
+    wallColor: '#e8d8c8'
+  },
+  {
+    id: 'server',
+    name: 'Server Room',
+    center: [13, 0, -3],
+    size: [10, 8, 3.2],
+    floorColor: '#cfd8dc',
+    floorAccentColor: '#b0bec5',
+    wallColor: '#d8e2dc'
+  },
+  {
+    id: 'breakroom',
+    name: 'Breakroom & Cafe',
+    center: [5, 0, 11],
+    size: [11, 8, 3.2],
+    floorColor: '#ffdfd3',
+    floorAccentColor: '#fec89a',
+    wallColor: '#ffe5d9'
+  }
+];
+
+export const DOORWAYS: readonly DoorwayDef[] = [
+  {
+    id: 'door-conference',
+    fromRoom: 'main',
+    toRoom: 'conference',
+    position: [-7, 0, -2],
+    width: 1.8,
+    height: 2.4,
+    rotationDeg: 90
+  },
+  {
+    id: 'door-server',
+    fromRoom: 'main',
+    toRoom: 'server',
+    position: [7, 0, -3],
+    width: 1.8,
+    height: 2.4,
+    rotationDeg: 90
+  },
+  {
+    id: 'door-breakroom',
+    fromRoom: 'main',
+    toRoom: 'breakroom',
+    position: [5, 0, 6],
+    width: 1.8,
+    height: 2.4,
+    rotationDeg: 0
+  }
+];
+
+export interface WallOpening {
+  cx: number;
+  w: number;
+  bottom: number;
+  top: number;
+}
+
+export interface WallSegmentSpec {
+  size: [number, number, number];
+  position: [number, number, number];
+}
+
+export interface CuboidColliderSpec {
+  id: string;
+  halfExtents: [number, number, number];
+  position: [number, number, number];
+}
+
+/**
+ * Splits a wall of `length` along local X (height `H`, thickness `T`) around `openings`
+ * into non-overlapping box segments (pivot at floor center of the wall).
+ */
+export function computeWallSegments(
+  length: number,
+  H: number,
+  T: number,
+  openings: readonly WallOpening[]
+): WallSegmentSpec[] {
+  const sorted = [...openings].sort((a, b) => a.cx - b.cx);
+  const parts: WallSegmentSpec[] = [];
+  let cursor = -length / 2;
+  for (const o of sorted) {
+    const left = Math.max(-length / 2, o.cx - o.w / 2);
+    const right = Math.min(length / 2, o.cx + o.w / 2);
+    if (left > cursor + 1e-4) {
+      parts.push({
+        size: [left - cursor, H, T],
+        position: [(left + cursor) / 2, H / 2, 0]
+      });
+    }
+    if (o.bottom > 1e-4) {
+      parts.push({
+        size: [right - left, o.bottom, T],
+        position: [(left + right) / 2, o.bottom / 2, 0]
+      });
+    }
+    if (o.top < H - 1e-4) {
+      parts.push({
+        size: [right - left, H - o.top, T],
+        position: [(left + right) / 2, (H + o.top) / 2, 0]
+      });
+    }
+    cursor = Math.max(cursor, right);
+  }
+  if (cursor < length / 2 - 1e-4) {
+    parts.push({
+      size: [length / 2 - cursor, H, T],
+      position: [(length / 2 + cursor) / 2, H / 2, 0]
+    });
+  }
+  return parts;
+}
+
+export type WallSide = 'north' | 'south' | 'west' | 'east';
+
+/**
+ * Computes doorway openings in the local coordinate frame of a given room's wall.
+ */
+export function getRoomWallDoorwayOpenings(
+  room: RoomDef,
+  side: WallSide,
+  doorways: readonly DoorwayDef[] = DOORWAYS
+): WallOpening[] {
+  const [rcx, , rcz] = room.center;
+  const openings: WallOpening[] = [];
+  for (const door of doorways) {
+    if (door.fromRoom !== room.id && door.toRoom !== room.id) continue;
+    const [dx, , dz] = door.position;
+    const isEastWest = door.rotationDeg === 90 || door.rotationDeg === 270;
+    if ((side === 'west' || side === 'east') && isEastWest) {
+      const isWest = dx < rcx;
+      if ((side === 'west' && isWest) || (side === 'east' && !isWest)) {
+        // West/East walls in RoomShell are rotated by +90 deg (+PI/2) around Y,
+        // which maps local +X to world -Z (i.e. world Z = rcz - localX).
+        openings.push({
+          cx: rcz - dz,
+          w: door.width,
+          bottom: 0,
+          top: door.height
+        });
+      }
+    } else if ((side === 'north' || side === 'south') && !isEastWest) {
+      const isNorth = dz < rcz;
+      if ((side === 'north' && isNorth) || (side === 'south' && !isNorth)) {
+        openings.push({
+          cx: dx - rcx,
+          w: door.width,
+          bottom: 0,
+          top: door.height
+        });
+      }
+    }
+  }
+  return openings;
+}
+
+/**
+ * Generates segmented world-space Rapier cuboid colliders for all rooms (floors, ceilings,
+ * segmented walls around doorways, and connecting doorway corridor side walls/floors).
+ */
+export function buildMultiRoomColliders(
+  rooms: readonly RoomDef[] = ROOMS,
+  doorways: readonly DoorwayDef[] = DOORWAYS
+): CuboidColliderSpec[] {
+  const T = ROOM.wallThickness;
+  const specs: CuboidColliderSpec[] = [];
+
+  for (const room of rooms) {
+    const [cx, , cz] = room.center;
+    const [W, D, H] = room.size;
+
+    // Floor & ceiling lid for this room
+    specs.push({
+      id: `${room.id}-floor`,
+      halfExtents: [W / 2 + 1.2, 0.5, D / 2 + 1.2],
+      position: [cx, -0.5, cz]
+    });
+    specs.push({
+      id: `${room.id}-ceiling`,
+      halfExtents: [W / 2 + T, 0.25, D / 2 + T],
+      position: [cx, H + 1.5, cz]
+    });
+
+    // North wall (along X at Z = cz - D/2 - T/2)
+    const northOpenings = getRoomWallDoorwayOpenings(room, 'north', doorways);
+    const northSegs = computeWallSegments(W + 2 * T, H, T, northOpenings);
+    northSegs.forEach((seg, idx) => {
+      specs.push({
+        id: `${room.id}-wall-north-${idx}`,
+        halfExtents: [seg.size[0] / 2, seg.size[1] / 2, seg.size[2] / 2],
+        position: [cx + seg.position[0], seg.position[1], cz - D / 2 - T / 2]
+      });
+    });
+
+    // South wall (along X at Z = cz + D/2 + T/2)
+    const southOpenings = getRoomWallDoorwayOpenings(room, 'south', doorways);
+    const southSegs = computeWallSegments(W + 2 * T, H, T, southOpenings);
+    southSegs.forEach((seg, idx) => {
+      specs.push({
+        id: `${room.id}-wall-south-${idx}`,
+        halfExtents: [seg.size[0] / 2, seg.size[1] / 2, seg.size[2] / 2],
+        position: [cx + seg.position[0], seg.position[1], cz + D / 2 + T / 2]
+      });
+    });
+
+    // West wall (along Z at X = cx - W/2 - T/2; local +X maps to world -Z)
+    const westOpenings = getRoomWallDoorwayOpenings(room, 'west', doorways);
+    const westSegs = computeWallSegments(D, H, T, westOpenings);
+    westSegs.forEach((seg, idx) => {
+      specs.push({
+        id: `${room.id}-wall-west-${idx}`,
+        halfExtents: [seg.size[2] / 2, seg.size[1] / 2, seg.size[0] / 2],
+        position: [cx - W / 2 - T / 2, seg.position[1], cz - seg.position[0]]
+      });
+    });
+
+    // East wall (along Z at X = cx + W/2 + T/2; local +X maps to world -Z)
+    const eastOpenings = getRoomWallDoorwayOpenings(room, 'east', doorways);
+    const eastSegs = computeWallSegments(D, H, T, eastOpenings);
+    eastSegs.forEach((seg, idx) => {
+      specs.push({
+        id: `${room.id}-wall-east-${idx}`,
+        halfExtents: [seg.size[2] / 2, seg.size[1] / 2, seg.size[0] / 2],
+        position: [cx + W / 2 + T / 2, seg.position[1], cz - seg.position[0]]
+      });
+    });
+  }
+
+  // Doorway corridor side walls so the player cannot slip between parallel outer walls
+  for (const door of doorways) {
+    const [dx, , dz] = door.position;
+    const H = ROOM.wallHeight;
+    const isEastWest = door.rotationDeg === 90 || door.rotationDeg === 270;
+    const corridorSpan = 1.6;
+    if (isEastWest) {
+      const sign = dx < 0 ? -1 : 1;
+      const midX = dx + sign * (corridorSpan / 2);
+      specs.push({
+        id: `${door.id}-jamb-north`,
+        halfExtents: [corridorSpan / 2 + T, H / 2, T / 2],
+        position: [midX, H / 2, dz - door.width / 2 - T / 2]
+      });
+      specs.push({
+        id: `${door.id}-jamb-south`,
+        halfExtents: [corridorSpan / 2 + T, H / 2, T / 2],
+        position: [midX, H / 2, dz + door.width / 2 + T / 2]
+      });
+    } else {
+      const sign = dz < 0 ? -1 : 1;
+      const midZ = dz + sign * (corridorSpan / 2);
+      specs.push({
+        id: `${door.id}-jamb-west`,
+        halfExtents: [T / 2, H / 2, corridorSpan / 2 + T],
+        position: [dx - door.width / 2 - T / 2, H / 2, midZ]
+      });
+      specs.push({
+        id: `${door.id}-jamb-east`,
+        halfExtents: [T / 2, H / 2, corridorSpan / 2 + T],
+        position: [dx + door.width / 2 + T / 2, H / 2, midZ]
+      });
+    }
+  }
+
+  return specs;
+}
+
 export const WORLD_BOUNDS = {
-  minX: -ROOM.width / 2 - ROOM.boundsMargin,
-  maxX: ROOM.width / 2 + ROOM.boundsMargin,
-  minZ: -ROOM.depth / 2 - ROOM.boundsMargin,
-  maxZ: ROOM.depth / 2 + ROOM.boundsMargin,
+  minX: -19,
+  maxX: 19,
+  minZ: -8,
+  maxZ: 16,
   minY: -2,
   maxY: 6
 } as const;
@@ -185,7 +490,7 @@ export const PLANTERS: readonly PlanterDef[] = [
 /** East-wall bookshelf (solid box collider); size is full extents (x depth, y height, z width). */
 export const BOOKSHELF = {
   id: 'bookshelf-east',
-  position: [6.55, 1.0, -1] as Vec3,
+  position: [6.55, 1.0, -0.5] as Vec3,
   size: [0.4, 2.0, 2.0] as Vec3
 } as const;
 
@@ -196,7 +501,7 @@ export const WINDOWS = {
   height: 1.4
 } as const;
 
-export const DOOR = { centerX: 5, width: 1.1, height: 2.3 } as const;
+export const DOOR = { centerX: 5, width: 1.8, height: 2.4 } as const;
 
 /** Maximum distance (m) from the camera at which an interactable can be targeted. */
 export const INTERACTION_RANGE = 2.5;
@@ -204,10 +509,122 @@ export const INTERACTION_RANGE = 2.5;
 /** Wall-mounted task board on the west wall, facing +X (into the room). */
 export const TASK_BOARD = {
   id: 'task-board-1',
-  position: [-6.93, 1.6, 0] as Vec3,
+  position: [-6.93, 1.6, 0.3] as Vec3,
   /** Full size (x thickness, y height, z width). */
   size: [0.14, 1.2, 2] as Vec3
 } as const;
+
+/* ---------------- Server Room & Conference Room Props (P18.3) ---------------- */
+
+export interface ServerRackDef {
+  id: string;
+  position: Vec3;
+  size: Vec3;
+}
+
+/** 3 × 42U server rack enclosures placed against the Server Room north wall (Z = -7.0). */
+export const SERVER_RACKS: readonly ServerRackDef[] = [
+  { id: 'server-rack-1', position: [10.4, 0, -6.4], size: [0.85, 2.2, 0.9] },
+  { id: 'server-rack-2', position: [12.0, 0, -6.4], size: [0.85, 2.2, 0.9] },
+  { id: 'server-rack-3', position: [13.6, 0, -6.4], size: [0.85, 2.2, 0.9] }
+];
+
+/** Interactable Server Room retro CRT diagnostic console next to the 42U racks. */
+export const SERVER_TERMINAL = {
+  id: 'server-terminal-1',
+  position: [15.6, 0, -6.1] as Vec3,
+  /** Desk + CRT unit footprint & target bounding box (center at Y = 0.85). */
+  size: [1.1, 1.7, 0.8] as Vec3
+} as const;
+
+/** Oval conference table and chairs in the Conference Room (center [-13, 0, -2]). */
+export const CONFERENCE_TABLE = {
+  id: 'conference-table-1',
+  position: [-13, 0, -2] as Vec3,
+  size: [3.2, 0.76, 1.8] as Vec3
+} as const;
+
+export interface ConferenceChairDef {
+  id: string;
+  position: Vec3;
+  rotationDeg: number;
+}
+
+export const CONFERENCE_CHAIRS: readonly ConferenceChairDef[] = [
+  { id: 'conference-chair-1', position: [-14.0, 0, -3.25], rotationDeg: 0 },
+  { id: 'conference-chair-2', position: [-12.0, 0, -3.25], rotationDeg: 0 },
+  { id: 'conference-chair-3', position: [-14.0, 0, -0.75], rotationDeg: 180 },
+  { id: 'conference-chair-4', position: [-12.0, 0, -0.75], rotationDeg: 180 },
+  { id: 'conference-chair-head-east', position: [-10.9, 0, -2.0], rotationDeg: -90 },
+  { id: 'conference-chair-head-west', position: [-15.1, 0, -2.0], rotationDeg: 90 }
+];
+
+/** 16:9 wall projector screen mounted on the Conference Room west wall (X = -18.0), facing +X. */
+export const PROJECTOR_SCREEN = {
+  id: 'projector-screen-1',
+  position: [-17.92, 1.75, -2.0] as Vec3,
+  /** Full size: x thickness, y height (1.8m), z width (3.2m => 16:9 aspect ratio). */
+  size: [0.14, 1.8, 3.2] as Vec3
+} as const;
+
+export const PROJECTOR_SLIDES = [
+  'PR Dashboard',
+  'Active Swarm Tasks',
+  'Backend Diagnostics'
+] as const;
+
+export type ProjectorSlideTitle = (typeof PROJECTOR_SLIDES)[number];
+
+/* ---------------- Breakroom & Cafe Props (P18.4) ---------------- */
+
+/** Interactable Breakroom espresso bar & coffee maker (`breakroom-coffee-1`). */
+export const BREAKROOM_COFFEE = {
+  id: 'breakroom-coffee-1',
+  position: [1.6, 0, 8.2] as Vec3,
+  size: [1.3, 1.35, 0.65] as Vec3
+} as const;
+
+/** Breakroom water cooler stand (`breakroom-water-cooler-1`). */
+export const BREAKROOM_WATER_COOLER = {
+  id: 'breakroom-water-cooler-1',
+  position: [8.4, 0, 8.2] as Vec3,
+  size: [0.55, 1.35, 0.55] as Vec3
+} as const;
+
+export interface BreakroomBeanbagDef {
+  id: 'breakroom-beanbag-1' | 'breakroom-beanbag-2';
+  position: Vec3;
+  radius: number;
+  height: number;
+  color: string;
+  accentColor: string;
+  rotationDeg: number;
+}
+
+export const BREAKROOM_BEANBAGS: readonly BreakroomBeanbagDef[] = [
+  {
+    id: 'breakroom-beanbag-1',
+    position: [3.2, 0, 12.6],
+    radius: 0.62,
+    height: 0.52,
+    color: '#ff8fab',
+    accentColor: '#ffb3c6',
+    rotationDeg: 20
+  },
+  {
+    id: 'breakroom-beanbag-2',
+    position: [6.8, 0, 12.6],
+    radius: 0.62,
+    height: 0.52,
+    color: '#7bdff2',
+    accentColor: '#b2f7ef',
+    rotationDeg: -20
+  }
+];
+
+/** Temporary 30-second caffeinated player buff (+20% walk speed). */
+export const CAFFEINATED_BUFF_DURATION_MS = 30_000;
+export const CAFFEINATED_SPEED_MULTIPLIER = 1.2;
 
 /* ---------------- Pure movement / camera logic ---------------- */
 
@@ -248,8 +665,31 @@ export function dampVelocity(
   return { x: current.x + (target.x - current.x) * t, z: current.z + (target.z - current.z) * t };
 }
 
+export function isPointInAnyRoom(x: number, z: number, margin = 0): boolean {
+  for (const room of ROOMS) {
+    const [cx, , cz] = room.center;
+    const [w, d] = room.size;
+    if (
+      Math.abs(x - cx) <= w / 2 + margin &&
+      Math.abs(z - cz) <= d / 2 + margin
+    ) {
+      return true;
+    }
+  }
+  for (const door of DOORWAYS) {
+    const [dx, , dz] = door.position;
+    const isEastWest = door.rotationDeg === 90 || door.rotationDeg === 270;
+    const halfX = (isEastWest ? 1.5 : door.width / 2) + margin;
+    const halfZ = (isEastWest ? door.width / 2 : 1.5) + margin;
+    if (Math.abs(x - dx) <= halfX && Math.abs(z - dz) <= halfZ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function isOutOfBounds(p: { x: number; y: number; z: number }): boolean {
-  return (
+  if (
     !Number.isFinite(p.x + p.y + p.z) ||
     p.x < WORLD_BOUNDS.minX ||
     p.x > WORLD_BOUNDS.maxX ||
@@ -257,7 +697,10 @@ export function isOutOfBounds(p: { x: number; y: number; z: number }): boolean {
     p.z > WORLD_BOUNDS.maxZ ||
     p.y < WORLD_BOUNDS.minY ||
     p.y > WORLD_BOUNDS.maxY
-  );
+  ) {
+    return true;
+  }
+  return !isPointInAnyRoom(p.x, p.z, ROOM.boundsMargin);
 }
 
 export function keyToMove(code: string): keyof MoveKeys | null {
@@ -316,6 +759,38 @@ export function pointInsideFurniture(
   if (
     Math.abs(x - BOOKSHELF.position[0]) <= BOOKSHELF.size[0] / 2 + margin &&
     Math.abs(z - BOOKSHELF.position[2]) <= BOOKSHELF.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  for (const rack of SERVER_RACKS) {
+    if (
+      Math.abs(x - rack.position[0]) <= rack.size[0] / 2 + margin &&
+      Math.abs(z - rack.position[2]) <= rack.size[2] / 2 + margin
+    ) {
+      return true;
+    }
+  }
+  if (
+    Math.abs(x - SERVER_TERMINAL.position[0]) <= SERVER_TERMINAL.size[0] / 2 + margin &&
+    Math.abs(z - SERVER_TERMINAL.position[2]) <= SERVER_TERMINAL.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  if (
+    Math.abs(x - CONFERENCE_TABLE.position[0]) <= CONFERENCE_TABLE.size[0] / 2 + margin &&
+    Math.abs(z - CONFERENCE_TABLE.position[2]) <= CONFERENCE_TABLE.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  if (
+    Math.abs(x - BREAKROOM_COFFEE.position[0]) <= BREAKROOM_COFFEE.size[0] / 2 + margin &&
+    Math.abs(z - BREAKROOM_COFFEE.position[2]) <= BREAKROOM_COFFEE.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  if (
+    Math.abs(x - BREAKROOM_WATER_COOLER.position[0]) <= BREAKROOM_WATER_COOLER.size[0] / 2 + margin &&
+    Math.abs(z - BREAKROOM_WATER_COOLER.position[2]) <= BREAKROOM_WATER_COOLER.size[2] / 2 + margin
   ) {
     return true;
   }

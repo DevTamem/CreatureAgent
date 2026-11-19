@@ -143,9 +143,13 @@ describe('segmentBlocked / insideRoom', () => {
     expect(segmentBlocked(from, to, [desk2], 'desk-2')).toBe(false);
   });
 
-  it('reports points outside the room', () => {
+  it('reports points outside any room and inside connected rooms', () => {
     expect(insideRoom([0, 1, 0])).toBe(true);
-    expect(insideRoom([9, 1, 0])).toBe(false);
+    expect(insideRoom([-13, 1, -2])).toBe(true);
+    expect(insideRoom([13, 1, -3])).toBe(true);
+    expect(insideRoom([5, 1, 11])).toBe(true);
+    expect(insideRoom([9, 1, 4])).toBe(false);
+    expect(insideRoom([-15, 1, 10])).toBe(false);
   });
 });
 

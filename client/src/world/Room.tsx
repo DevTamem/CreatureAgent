@@ -6,22 +6,38 @@ import * as THREE from 'three';
 import {
   BOOKSHELF,
   DESK_DIMENSIONS,
-  DOOR,
+  DOORWAYS,
   LAYER,
   PALETTE,
   PLANTERS,
   ROOM,
+  ROOMS,
   TASK_BOARD,
   WINDOWS,
-  WORKSTATIONS
+  WORKSTATIONS,
+  buildMultiRoomColliders,
+  computeWallSegments,
+  getRoomWallDoorwayOpenings
 } from './worldConfig.js';
-import type { PlanterDef, Workstation } from './worldConfig.js';
+import type { DoorwayDef, PlanterDef, RoomDef, WallOpening, Workstation } from './worldConfig.js';
 import {
   bindWorkstationsToBackend,
   getScreenVisualSpec,
   type BoundWorkstation,
   type ScreenVisualSpec
 } from './workstationBinding.js';
+import {
+  CEILING_PENDANTS,
+  sampleAtmosphere,
+  type AtmosphereSample,
+  type CeilingPendantDef,
+  type WeatherMode
+} from './environmentConfig.js';
+import { WeatherLayer } from './WeatherLayer.js';
+import type { Agent, SystemMetrics, Task } from '@creature/shared';
+import { ServerRoomProps } from './ServerRoomProps.js';
+import { ConferenceRoomProps } from './ConferenceRoomProps.js';
+import { BreakroomProps } from './BreakroomProps.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -44,73 +60,30 @@ function Box({
   );
 }
 
-interface Opening {
-  cx: number;
-  w: number;
-  bottom: number;
-  top: number;
-}
-
 /** Wall of length `length` along local X, built from boxes around openings. Pivot: floor center. */
-function WallVisual({
+export function WallVisual({
   length,
-  openings
+  openings,
+  height = ROOM.wallHeight,
+  color = PALETTE.wall
 }: {
   length: number;
-  openings: Opening[];
+  openings: readonly WallOpening[];
+  height?: number;
+  color?: string;
 }): React.JSX.Element {
-  const H = ROOM.wallHeight;
   const T = ROOM.wallThickness;
-  const sorted = [...openings].sort((a, b) => a.cx - b.cx);
-  const parts: React.JSX.Element[] = [];
-  let cursor = -length / 2;
-  let i = 0;
-  for (const o of sorted) {
-    const left = o.cx - o.w / 2;
-    const right = o.cx + o.w / 2;
-    if (left > cursor) {
-      parts.push(
-        <Box
-          key={`s${i++}`}
-          size={[left - cursor, H, T]}
-          position={[(left + cursor) / 2, H / 2, 0]}
-          color={PALETTE.wall}
-        />
-      );
-    }
-    if (o.bottom > 0) {
-      parts.push(
-        <Box
-          key={`b${i++}`}
-          size={[o.w, o.bottom, T]}
-          position={[o.cx, o.bottom / 2, 0]}
-          color={PALETTE.wall}
-        />
-      );
-    }
-    if (o.top < H) {
-      parts.push(
-        <Box
-          key={`t${i++}`}
-          size={[o.w, H - o.top, T]}
-          position={[o.cx, (H + o.top) / 2, 0]}
-          color={PALETTE.wall}
-        />
-      );
-    }
-    cursor = right;
-  }
-  if (cursor < length / 2) {
-    parts.push(
-      <Box
-        key={`s${i++}`}
-        size={[length / 2 - cursor, H, T]}
-        position={[(length / 2 + cursor) / 2, H / 2, 0]}
-        color={PALETTE.wall}
-      />
-    );
-  }
-  return <group>{parts}</group>;
+  const segments = useMemo(
+    () => computeWallSegments(length, height, T, openings),
+    [length, height, T, openings]
+  );
+  return (
+    <group>
+      {segments.map((seg, i) => (
+        <Box key={`s${i}`} size={seg.size} position={seg.position} color={color} />
+      ))}
+    </group>
+  );
 }
 
 function Window({ cx }: { cx: number }): React.JSX.Element {
@@ -140,41 +113,209 @@ function Window({ cx }: { cx: number }): React.JSX.Element {
   );
 }
 
-function Door({ cx }: { cx: number }): React.JSX.Element {
-  const T = ROOM.wallThickness;
+/** Physical doorway archway & threshold connecting two rooms. */
+export function DoorwayArch({ doorway }: { doorway: DoorwayDef }): React.JSX.Element {
+  const [dx, , dz] = doorway.position;
+  const isEastWest = doorway.rotationDeg === 90 || doorway.rotationDeg === 270;
+  const rotY = (doorway.rotationDeg * Math.PI) / 180;
+  const span = 1.1;
+  const offsetX = isEastWest ? (dx < 0 ? -0.5 : 0.5) : 0;
+  const offsetZ = !isEastWest ? (dz < 0 ? -0.5 : 0.5) : 0;
+  const w = doorway.width;
+  const h = doorway.height;
+
   return (
-    <group position={[cx, 0, 0]}>
-      <Box size={[DOOR.width - 0.1, DOOR.height - 0.1, 0.06]} position={[0, DOOR.height / 2, 0]} color={PALETTE.door} />
-      <Box size={[0.08, 0.08, 0.1]} position={[DOOR.width / 2 - 0.2, 1.05, 0.06]} color={PALETTE.trim} />
-      <Box size={[DOOR.width + 0.2, 0.1, T + 0.06]} position={[0, DOOR.height + 0.0, 0]} color={PALETTE.trim} />
+    <group
+      position={[dx + offsetX, 0, dz + offsetZ]}
+      rotation={[0, rotY, 0]}
+      name={`world-doorway-${doorway.id}`}
+      userData={{ testId: `world-doorway-${doorway.id}`, doorwayId: doorway.id }}
+    >
+      {/* Connecting threshold floor */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]} receiveShadow>
+        <planeGeometry args={[w + 0.1, span + 0.4]} />
+        <meshStandardMaterial color={PALETTE.trim} />
+      </mesh>
+      {/* Doorway side jamb trims */}
+      <Box size={[0.1, h, span + 0.2]} position={[-w / 2 + 0.03, h / 2, 0]} color={PALETTE.trim} />
+      <Box size={[0.1, h, span + 0.2]} position={[w / 2 - 0.03, h / 2, 0]} color={PALETTE.trim} />
+      {/* Doorway top lintel trim */}
+      <Box size={[w + 0.2, 0.12, span + 0.24]} position={[0, h + 0.04, 0]} color={PALETTE.trim} />
     </group>
   );
 }
 
-function Sky(): React.JSX.Element {
-  // Stylized sky backdrop visible through the north windows.
+/** Modular room shell rendering floor, accent rug, and four walls with dynamic doorway/window openings. */
+export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
+  const [cx, , cz] = room.center;
+  const [W, D, H] = room.size;
+  const T = ROOM.wallThickness;
+
+  const northOpenings = useMemo(() => {
+    const base = getRoomWallDoorwayOpenings(room, 'north', DOORWAYS);
+    if (room.id === 'main') {
+      const wins: WallOpening[] = WINDOWS.centersX.map((wx) => ({
+        cx: wx,
+        w: WINDOWS.width,
+        bottom: WINDOWS.sillHeight,
+        top: WINDOWS.sillHeight + WINDOWS.height
+      }));
+      return [...base, ...wins];
+    }
+    return base;
+  }, [room]);
+
+  const southOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'south', DOORWAYS), [room]);
+  const westOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'west', DOORWAYS), [room]);
+  const eastOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'east', DOORWAYS), [room]);
+
   return (
-    <group position={[0, 0, -ROOM.depth / 2 - 6]}>
+    <group
+      position={[cx, 0, cz]}
+      name={`world-room-${room.id}`}
+      userData={{ testId: `world-room-${room.id}`, roomId: room.id, roomName: room.name }}
+    >
+      {/* Floor */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[W, D]} />
+        <meshStandardMaterial color={room.floorColor} />
+      </mesh>
+      {room.floorAccentColor && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, room.id === 'main' ? 0.5 : 0]} receiveShadow>
+          <planeGeometry args={[Math.max(2, W - 4), room.id === 'main' ? 2 : Math.max(2, D - 3)]} />
+          <meshStandardMaterial color={room.floorAccentColor} />
+        </mesh>
+      )}
+
+      {/* Ceiling (castShadow disabled so directional sunlight still illuminates the interior) */}
+      <Box
+        size={[W + 2 * T, 0.12, D + 2 * T]}
+        position={[0, H + 0.06, 0]}
+        color={PALETTE.trim}
+        shadow={false}
+      />
+
+      {/* North wall */}
+      <group position={[0, 0, -D / 2 - T / 2]}>
+        <WallVisual length={W + 2 * T} height={H} color={room.wallColor} openings={northOpenings} />
+        {room.id === 'main' &&
+          WINDOWS.centersX.map((wx) => <Window key={wx} cx={wx} />)}
+      </group>
+
+      {/* South wall */}
+      <group position={[0, 0, D / 2 + T / 2]}>
+        <WallVisual length={W + 2 * T} height={H} color={room.wallColor} openings={southOpenings} />
+      </group>
+
+      {/* West wall */}
+      <group position={[-W / 2 - T / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <WallVisual length={D} height={H} color={room.wallColor} openings={westOpenings} />
+      </group>
+
+      {/* East wall */}
+      <group position={[W / 2 + T / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <WallVisual length={D} height={H} color={room.wallColor} openings={eastOpenings} />
+      </group>
+    </group>
+  );
+}
+
+function Sky({ atmosphere }: { atmosphere: AtmosphereSample }): React.JSX.Element {
+  // Stylized sky backdrop visible through the north windows, responding dynamically to time-of-day.
+  return (
+    <group
+      position={[0, 0, -ROOM.depth / 2 - 6]}
+      name="world-sky"
+      userData={{
+        testId: 'world-sky',
+        skyColor: atmosphere.skyColor,
+        horizonColor: atmosphere.horizonColor,
+        sunColor: atmosphere.sunColor
+      }}
+    >
       <mesh position={[0, 6, 0]}>
         <planeGeometry args={[60, 24]} />
-        <meshBasicMaterial color={PALETTE.sky} />
+        <meshBasicMaterial color={atmosphere.skyColor} />
+      </mesh>
+      <mesh position={[0, 1.4, 0.05]}>
+        <planeGeometry args={[60, 3.2]} />
+        <meshBasicMaterial color={atmosphere.horizonColor} transparent opacity={0.45} />
       </mesh>
       <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[60, 24]} />
-        <meshBasicMaterial color="#b7e4c7" />
+        <meshBasicMaterial color={atmosphere.hemisphereGroundColor} />
       </mesh>
-      <mesh position={[-6, 6, 0.5]}>
+      <mesh position={[atmosphere.sunPosition[0] * 0.45, Math.max(2.5, atmosphere.sunPosition[1] * 0.55), 0.5]}>
         <sphereGeometry args={[1.2, 12, 8]} />
-        <meshBasicMaterial color="#fffbe6" />
+        <meshBasicMaterial color={atmosphere.sunColor} />
       </mesh>
       <mesh position={[5, 4, 0.5]}>
         <icosahedronGeometry args={[1.4, 0]} />
-        <meshBasicMaterial color="#ffffff" />
+        <meshBasicMaterial color={atmosphere.horizonColor} />
       </mesh>
       <mesh position={[7, 3.6, 0.5]}>
         <icosahedronGeometry args={[1, 0]} />
-        <meshBasicMaterial color="#ffffff" />
+        <meshBasicMaterial color={atmosphere.horizonColor} />
       </mesh>
+    </group>
+  );
+}
+
+/**
+ * Ceiling pendant light fixture that turns on at dusk/night and casts a warm floor pool.
+ */
+export function CeilingPendantLight({
+  def,
+  atmosphere
+}: {
+  def: CeilingPendantDef;
+  atmosphere: AtmosphereSample;
+}): React.JSX.Element {
+  const intensity = atmosphere.ceilingLightIntensity;
+  const active = intensity > 0.01;
+  const color = atmosphere.ceilingLightColor;
+
+  return (
+    <group
+      position={def.position}
+      name={`world-pendant-${def.id}`}
+      userData={{
+        testId: `world-pendant-${def.id}`,
+        pendantId: def.id,
+        roomId: def.roomId,
+        active,
+        intensity,
+        color
+      }}
+    >
+      {/* Suspension cord */}
+      <mesh position={[0, 0.08, 0]}>
+        <cylinderGeometry args={[0.015, 0.015, 0.22, 6]} />
+        <meshStandardMaterial color={PALETTE.monitor} flatShading />
+      </mesh>
+      {/* Lamp shade cone */}
+      <mesh position={[0, -0.06, 0]}>
+        <coneGeometry args={[0.26, 0.16, 10]} />
+        <meshStandardMaterial color={PALETTE.monitor} flatShading />
+      </mesh>
+      {/* Glowing bulb */}
+      <mesh position={[0, -0.14, 0]}>
+        <sphereGeometry args={[0.09, 10, 8]} />
+        <meshStandardMaterial
+          color={active ? color : '#e9ecef'}
+          emissive={active ? color : '#000000'}
+          emissiveIntensity={intensity}
+        />
+      </mesh>
+      {active && (
+        <pointLight
+          position={[0, -0.25, 0]}
+          color={color}
+          intensity={intensity}
+          distance={9}
+          decay={1.8}
+        />
+      )}
     </group>
   );
 }
@@ -490,8 +631,8 @@ export function WallClock({ position }: { position: [number, number, number] }):
       <mesh geometry={CLOCK_FACE} rotation={[Math.PI / 2, 0, 0]}>
         <meshStandardMaterial color="#fffaf0" flatShading />
       </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.01]}>
-        <torusGeometry args={[0.29, 0.03, 6, 20]} />
+      <mesh position={[0, 0, 0.005]}>
+        <torusGeometry args={[0.29, 0.03, 8, 24]} />
         <meshStandardMaterial color={PALETTE.desk} flatShading />
       </mesh>
       <group ref={hourRef} position={[0, 0, 0.035]}>
@@ -537,77 +678,91 @@ export function Bookshelf(): React.JSX.Element {
     </RigidBody>
   );
 }
-export function Room({
-  boundWorkstations
-}: {
+const DEFAULT_ATMOSPHERE = sampleAtmosphere(0.5);
+
+export interface RoomProps {
   boundWorkstations?: readonly BoundWorkstation[];
-} = {}): React.JSX.Element {
-  const { width: W, depth: D, wallHeight: H, wallThickness: T } = ROOM;
+  atmosphere?: AtmosphereSample;
+  weather?: WeatherMode;
+  agents?: readonly Agent[];
+  tasks?: readonly Task[];
+  systemMetrics?: SystemMetrics | null;
+  projectorSlideIndex?: number;
+  onCycleProjectorSlide?: () => void;
+  caffeinated?: boolean;
+}
+
+export function Room({
+  boundWorkstations,
+  atmosphere = DEFAULT_ATMOSPHERE,
+  weather = 'clear',
+  agents = [],
+  tasks = [],
+  systemMetrics = null,
+  projectorSlideIndex = 0,
+  onCycleProjectorSlide,
+  caffeinated = false
+}: RoomProps): React.JSX.Element {
+  const { depth: D } = ROOM;
   const effectiveBounds = useMemo(
     () => boundWorkstations ?? bindWorkstationsToBackend(WORKSTATIONS),
     [boundWorkstations]
   );
-  const winOpenings: Opening[] = WINDOWS.centersX.map((cx) => ({
-    cx,
-    w: WINDOWS.width,
-    bottom: WINDOWS.sillHeight,
-    top: WINDOWS.sillHeight + WINDOWS.height
-  }));
-  const doorOpening: Opening = { cx: DOOR.centerX, w: DOOR.width, bottom: 0, top: DOOR.height };
+  const colliders = useMemo(() => buildMultiRoomColliders(ROOMS, DOORWAYS), []);
 
   return (
     <>
-      {/* Static colliders: floor and four walls, grouped on the WORLD layer. */}
+      {/* Static colliders: segmented floors, ceilings, walls, and doorway jambs across all rooms. */}
       <RigidBody type="fixed" colliders={false} name="room-shell">
-        <CuboidCollider args={[W / 2 + 2, 0.5, D / 2 + 2]} position={[0, -0.5, 0]} collisionGroups={WORLD_GROUPS} />
-        <CuboidCollider args={[W / 2 + T, H, T / 2]} position={[0, H, -D / 2 - T / 2]} collisionGroups={WORLD_GROUPS} />
-        <CuboidCollider args={[W / 2 + T, H, T / 2]} position={[0, H, D / 2 + T / 2]} collisionGroups={WORLD_GROUPS} />
-        <CuboidCollider args={[T / 2, H, D / 2 + T]} position={[-W / 2 - T / 2, H, 0]} collisionGroups={WORLD_GROUPS} />
-        <CuboidCollider args={[T / 2, H, D / 2 + T]} position={[W / 2 + T / 2, H, 0]} collisionGroups={WORLD_GROUPS} />
-        {/* Ceiling-height invisible lid keeps the capsule inside even without a visual ceiling. */}
-        <CuboidCollider args={[W / 2 + T, 0.25, D / 2 + T]} position={[0, H + 1.5, 0]} collisionGroups={WORLD_GROUPS} />
+        {colliders.map((c) => (
+          <CuboidCollider
+            key={c.id}
+            args={c.halfExtents}
+            position={c.position}
+            collisionGroups={WORLD_GROUPS}
+          />
+        ))}
       </RigidBody>
 
-      {/* Floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[W, D]} />
-        <meshStandardMaterial color={PALETTE.floor} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0.5]} receiveShadow>
-        <planeGeometry args={[W - 4, 2]} />
-        <meshStandardMaterial color={PALETTE.floorAccent} />
-      </mesh>
+      {/* Multi-room architectural shells and connecting doorway arches */}
+      {ROOMS.map((room) => (
+        <RoomShell key={room.id} room={room} />
+      ))}
+      {DOORWAYS.map((doorway) => (
+        <DoorwayArch key={doorway.id} doorway={doorway} />
+      ))}
 
-      {/* North wall (windows) */}
-      <group position={[0, 0, -D / 2 - T / 2]}>
-        <WallVisual length={W + 2 * T} openings={winOpenings} />
-        {WINDOWS.centersX.map((cx) => (
-          <Window key={cx} cx={cx} />
+      {/* Ceiling pendant lights across all rooms that glow at dusk/night */}
+      <group
+        name="world-ceiling-pendants"
+        userData={{
+          testId: 'world-ceiling-pendants',
+          intensity: atmosphere.ceilingLightIntensity,
+          active: atmosphere.ceilingLightIntensity > 0.01
+        }}
+      >
+        {CEILING_PENDANTS.map((pendant) => (
+          <CeilingPendantLight key={pendant.id} def={pendant} atmosphere={atmosphere} />
         ))}
       </group>
-      {/* South wall (door) */}
-      <group position={[0, 0, D / 2 + T / 2]}>
-        <WallVisual length={W + 2 * T} openings={[doorOpening]} />
-        <Door cx={DOOR.centerX} />
-      </group>
-      {/* West / East walls */}
-      <group position={[-W / 2 - T / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <WallVisual length={D} openings={[]} />
-      </group>
-      <group position={[W / 2 + T / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <WallVisual length={D} openings={[]} />
-      </group>
-      {/* Baseboard trim (visual only) */}
-      <Box size={[W, 0.12, 0.05]} position={[0, 0.06, -D / 2 + 0.025]} color={PALETTE.trim} shadow={false} />
-      <Box size={[W, 0.12, 0.05]} position={[0, 0.06, D / 2 - 0.025]} color={PALETTE.trim} shadow={false} />
-      <Box size={[0.05, 0.12, D]} position={[-W / 2 + 0.025, 0.06, 0]} color={PALETTE.trim} shadow={false} />
-      <Box size={[0.05, 0.12, D]} position={[W / 2 - 0.025, 0.06, 0]} color={PALETTE.trim} shadow={false} />
 
-      <Sky />
+      <Sky atmosphere={atmosphere} />
+      <WeatherLayer weather={weather} atmosphere={atmosphere} />
       <TaskBoardModel />
       <Bookshelf />
       <WallClock position={[-2, 2.45, -D / 2 + 0.04]} />
       <BlobShadow position={[BOOKSHELF.position[0], 0, BOOKSHELF.position[2]]} scale={[0.6, 1.2]} />
+
+      {/* Server Room 42U racks + CRT console, Conference Room table + projector screen (P18.3), & Breakroom props (P18.4) */}
+      <ServerRoomProps agents={agents} tasks={tasks} metrics={systemMetrics} />
+      <ConferenceRoomProps
+        slideIndex={projectorSlideIndex}
+        agents={agents}
+        tasks={tasks}
+        metrics={systemMetrics}
+        onCycleSlide={onCycleProjectorSlide}
+      />
+      <BreakroomProps caffeinated={caffeinated} />
 
       {effectiveBounds.map((bound) => (
         <React.Fragment key={bound.ws.deskId}>
@@ -622,20 +777,27 @@ export function Room({
         </React.Fragment>
       ))}
 
-      {/* Lighting: warm ambient + directional sunlight with soft shadows */}
-      <ambientLight intensity={0.75} color={PALETTE.light} />
-      <hemisphereLight args={['#bde0fe', '#ffd9b8', 0.65]} />
+      {/* Dynamic time-of-day lighting: ambient, hemisphere, and directional sun/moon with soft shadows */}
+      <ambientLight intensity={atmosphere.ambientIntensity} color={atmosphere.ambientColor} />
+      <hemisphereLight
+        args={[
+          atmosphere.hemisphereSkyColor,
+          atmosphere.hemisphereGroundColor,
+          atmosphere.hemisphereIntensity
+        ]}
+      />
       <directionalLight
+        name="world-sun-light"
         castShadow
-        position={[-6, 9, 8]}
-        intensity={1.9}
-        color="#ffe2b0"
+        position={atmosphere.sunPosition}
+        intensity={atmosphere.sunIntensity}
+        color={atmosphere.sunColor}
         shadow-radius={4}
         shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-10}
-        shadow-camera-right={10}
-        shadow-camera-top={10}
-        shadow-camera-bottom={-10}
+        shadow-camera-left={-20}
+        shadow-camera-right={20}
+        shadow-camera-top={20}
+        shadow-camera-bottom={-20}
         shadow-bias={-0.0005}
       />
     </>

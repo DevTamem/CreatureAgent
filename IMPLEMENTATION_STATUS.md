@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** Complete — All 18 phases (`P00`–`P17`) implemented and verified
-- **Last completed phase:** P17 — Delivery (`phases/P17-delivery.md`) (2026-11-17)
-- **Overall status:** Complete (18/18 phases complete)
-- **Last verified commit:** P17 delivery changes verified via `npm run lint`, `npm run typecheck`, `npm run build`, `npm run db:migrate`, and Vitest suites on 2026-11-17
+- **Current phase:** Complete — `P00`–`P18` (all MVP and P18 Multi-Room Office Expansion phases complete)
+- **Last completed phase:** P18.4 — Creature Waypoint Navigation & Breakroom Idling (`phases/P18-multi-room-expansion.md`) (2026-11-18)
+- **Overall status:** MVP (`P00`–`P17`) and P18 Multi-Room Office Expansion (`P18.1`–`P18.4`) complete (4/4 sub-phases complete)
+- **Last verified commit:** P18.4 creature waypoint navigation, autonomous state machine, breakroom props, and caffeinated speed buff verified via `npm run lint`, `npm run typecheck`, `npm run build`, and Vitest suites on 2026-11-18
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -137,6 +137,31 @@
   - Verified all 12 failure cases (backend unavailable, invalid config/migration rollback, invalid workspace & canonical `fs.realpathSync` check, missing CLI, auth failure, crash/nonzero exit, process concurrency limit, socket reconnect & unauthorized viewer rejection, `BoundedOutputBuffer` output cap, invalid GitHub token redaction, unsupported profile, and stop-all/graceful shutdown including bounded `taskkill` timeout in `PtyProcessHandle.stopForced`) with understandable errors and zero state corruption (P17.3).
   - Completed final documentation in `README.md`, `docs/backend.md`, `docs/acceptance-test.md`, and the reproducible 5–7 minute course presentation walkthrough in `docs/demo-script.md` (P17.4).
 
+- **P18.1 — Multi-Room Spatial Architecture & Colliders:**
+  - Expanded single-room schema in `client/src/world/worldConfig.ts` with `RoomDef`, `DoorwayDef`, `ROOMS` (`main`, `conference`, `server`, `breakroom`), `DOORWAYS` (`door-conference`, `door-server`, `door-breakroom`), updated `WORLD_BOUNDS` (`minX: -19, maxX: 19, minZ: -8, maxZ: 16`), multi-room `isPointInAnyRoom` / `isOutOfBounds`, and segmented wall collider generator (`computeWallSegments`, `getRoomWallDoorwayOpenings`, `buildMultiRoomColliders`).
+  - Modularized `client/src/world/Room.tsx` into `RoomShell` and `DoorwayArch`, rendering all 4 interconnected rooms and 3 physical doorways with non-clipping segmented Rapier colliders.
+  - Updated `insideRoom` in `client/src/world/interaction.ts` to support multi-room line-of-sight checks across all rooms and doorways.
+  - Verified with unit, headless Rapier doorway-traversal, and R3F+Rapier scene rendering tests (`worldConfig.test.ts`, `interaction.test.ts`, `sceneRender.test.tsx`).
+- **P18.2 — Day/Night Cycle & Dynamic Weather Shaders:**
+  - Built atmospheric time-of-day interpolation engine (`client/src/world/environmentConfig.ts`) supporting normalized `timeOfDay` (`0.0`–`1.0`), `realtime`, `accelerated` (10-minute full cycle), and `fixed` modes, and keyframe interpolation across Neon Night (`0.0`/`1.0`), Dawn (`0.25`), Noon (`0.50`), and Sunset/Twilight (`0.75`) with seamless boundary wrapping.
+  - Created `useDayNightCycle` hook and R3F `DayNightCycleTicker` (`client/src/world/useDayNightCycle.ts`) plus HUD controls in `client/src/world/OfficeWorld.tsx` for cycle mode selection, manual `timeOfDay` scrubbing, and weather toggling.
+  - Added ceiling pendant light fixtures (`CEILING_PENDANTS`, `CeilingPendantLight` in `client/src/world/Room.tsx`) across all 4 rooms that turn on at dusk/night and cast warm floor pools.
+  - Implemented `WeatherLayer` (`client/src/world/WeatherLayer.tsx`) with 250 instanced falling rain streaks outside the north windows, procedural window glass UV-perturbation droplet shaders, and smooth `rain_loop.mp3` / procedural rain ambient sound blending in `client/src/world/WorldAudio.tsx` and `client/src/audio/soundEngine.ts`.
+  - Verified with unit and R3F scene tests in `client/src/world/environment.test.ts`.
+- **P18.3 — Server Room Telemetry & Conference Room Projector:**
+  - Defined `SystemMetricsSchema` (`cpuPercent`, `memoryRssMb`, `dbSizeBytes`, `activeSubagents`, `uptimeSeconds`, `status`, `tableCounts`) in `@creature/shared` (`shared/src/schemas/system.ts`).
+  - Implemented `SystemMetricsService` (`server/src/services/systemMetricsService.ts`) and `GET /api/system/metrics` (`server/src/routes/systemRoutes.ts`), collecting CPU load via `os.loadavg()` / `process.cpuUsage()`, memory RSS via `process.memoryUsage()`, SQLite file size via `fs.statSync(dbPath)` / page pragmas, active subagent count, and table row counts.
+  - Built 3 × 42U server rack models with instanced front blade LED arrays (`green` for normal activity, `amber` during active builds/tasks, `red` on task failure/error) and interactable retro CRT diagnostic console (`server-terminal-1`, `ServerDiagnosticTerminalView`) in `client/src/world/ServerRoomProps.tsx`.
+  - Built Conference Room oval table, chairs, and 16:9 west-wall projector screen (`projector-screen-1`) with interactive Drei `<Html transform>` presentation surface (`ProjectorSlideContent`) cycling `[PR Dashboard] -> [Active Swarm Tasks] -> [Backend Diagnostics]` on `[E]` press in `client/src/world/ConferenceRoomProps.tsx`.
+  - Registered `server-terminal` (`"Inspect Server Rack Console"`) and `projector-screen` (`"Cycle Presentation Slide"`) interactables and rack/table occluders in `client/src/world/interaction.ts` and `client/src/world/worldConfig.ts`, and wired telemetry and slide cycling through `Room.tsx`, `OfficeWorld.tsx`, `apiClient.ts`, and `App.tsx`.
+  - Verified with automated backend and 3D interaction tests in `server/src/routes/systemRoutes.test.ts` and `client/src/world/interactiveProps.test.tsx`.
+- **P18.4 — Creature Waypoint Navigation & Breakroom Idling:**
+  - Built 20-node pure-data waypoint graph (`NAV_NODES`, `NAV_GRAPH`) and A* pathfinder (`findPath`, `findNodePath`) in `client/src/world/navGraph.ts` with wall/furniture collision verification, identical start/end handling, and occlusion rerouting/fallback.
+  - Implemented creature autonomous state machine (`WORKING`, `TRANSITIONING` at `1.8 m/s` with `Math.sin(t * 10)` foot/body wobble, `IDLE_BREAKROOM` with `lounge` and `holding_coffee` postures and `"Grabbing an espresso..."` speech bubble, and `MEETING` at Conference Room chairs during multi-agent collaborative tasks) across `client/src/world/navGraph.ts`, `client/src/world/CreatureModel.tsx`, and `client/src/world/InteractionLayer.tsx`.
+  - Created `client/src/world/BreakroomProps.tsx` rendering the interactable espresso bar (`breakroom-coffee-1`), ceramic coffee mugs, water cooler (`breakroom-water-cooler-1`), and beanbags (`breakroom-beanbag-1`, `breakroom-beanbag-2`).
+  - Added `'brew'` procedural audio recipe in `client/src/audio/soundEngine.ts` and `PlayerBuffStore` / `triggerCoffeeMachineInteraction` in `client/src/world/navGraph.ts`, applying a 30-second `caffeinated` buff (`+20%` walk speed: `PLAYER.walkSpeed * 1.2`) with 3D speed trails in `client/src/world/Player.tsx` and HUD status pill in `client/src/world/OfficeWorld.tsx`.
+  - Verified with automated pathfinding, autonomous state machine, coffee machine buff, and R3F+Rapier scene tests in `client/src/world/navGraph.test.ts` and `client/src/world/interactiveProps.test.tsx`.
+
 ## P15 Implementation Session (2026-10-28)
 - **Phase attempted:** P15 — Optional GitHub Integration
 - **Files changed:**
@@ -185,9 +210,72 @@
   - `npm run build`: passed (`tsc -b && npm run build -w @creature/client`, built server/shared `dist/` and client `build/`).
   - `npx vitest run client shared server/src/db server/src/repositories server/src/services server/src/process server/src/terminal server/src/utils server/src/hardening/deliveryAcceptance.test.ts server/src/config.test.ts server/src/logger.test.ts server/src/index.test.ts`: passed (42 test files, 298 tests passed, including `ptyAdapter.test.ts` and `deliveryAcceptance.test.ts`).
 
+## P18.1 Implementation Session (2026-11-18) — Complete
+- **Phase attempted:** Phase 18.1 — Multi-Room Spatial Architecture & Colliders (`phases/P18-multi-room-expansion.md`)
+- **Implemented:**
+  - Defined `RoomDef`, `DoorwayDef`, `ROOMS` (Main Open Office, Conference Room, Server Room, Breakroom & Cafe), `DOORWAYS` (`door-conference` at `[-7, 0, -2]`, `door-server` at `[7, 0, -3]`, `door-breakroom` at `[5, 0, 6]`), composite `WORLD_BOUNDS`, and multi-room `isOutOfBounds` in `client/src/world/worldConfig.ts`.
+  - Replaced monolithic outer perimeter wall colliders with segmented wall & doorway corridor jamb colliders (`buildMultiRoomColliders`, `computeWallSegments`, `getRoomWallDoorwayOpenings`).
+  - Modularized `client/src/world/Room.tsx` into `RoomShell` and `DoorwayArch` components and updated `insideRoom` in `client/src/world/interaction.ts`.
+  - Added automated boundary, doorway alignment, headless Rapier doorway walkthrough, and 3D scene rendering tests in `client/src/world/worldConfig.test.ts`, `client/src/world/interaction.test.ts`, and `client/src/world/sceneRender.test.tsx`.
+- **Files changed:**
+  - Edited: `client/src/world/worldConfig.ts`, `client/src/world/Room.tsx`, `client/src/world/interaction.ts`, `client/src/world/worldConfig.test.ts`, `client/src/world/interaction.test.ts`, `client/src/world/sceneRender.test.tsx`, `IMPLEMENTATION_STATUS.md`
+- **Commands/tests run:**
+  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
+  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
+  - `npx vitest run client/src/world/worldConfig.test.ts client/src/world/sceneRender.test.tsx client/src/world/interaction.test.ts`: passed (3 test files, 38 tests passed).
+
+## P18.2 Implementation Session (2026-11-18) — Complete
+- **Phase attempted:** Phase 18.2 — Day/Night Cycle & Dynamic Weather Shaders (`phases/P18-multi-room-expansion.md`)
+- **Implemented:**
+  - Created `client/src/world/environmentConfig.ts` with `sampleAtmosphere`, `computeTimeOfDay`, `normalizeTimeOfDay`, `lerpHexColor`, `CEILING_PENDANTS`, and keyframe table for Neon Night (`0.0`/`1.0`), Dawn (`0.25`), Noon (`0.50`), and Sunset/Twilight (`0.75`).
+  - Created `client/src/world/useDayNightCycle.ts` with `useDayNightCycle`, `DayNightCycleTicker`, `stepTimeOfDay`, and `stepRainAudioBlend`.
+  - Created `client/src/world/WeatherLayer.tsx` with 250-instance rain streak mesh (`RAIN_STREAK_COUNT = 250`) and procedural window glass UV-perturbation droplet shader (`WindowGlassPane`).
+  - Updated `client/src/world/Room.tsx`, `client/src/world/OfficeWorld.tsx`, `client/src/world/WorldAudio.tsx`, and `client/src/audio/soundEngine.ts` to connect dynamic sky/sun/ambient lighting, ceiling pendant lights, HUD time/weather controls, and ambient rain audio blending (`rain_loop.mp3`).
+  - Added automated test suite in `client/src/world/environment.test.ts`.
+- **Files changed:**
+  - New: `client/src/world/environmentConfig.ts`, `client/src/world/useDayNightCycle.ts`, `client/src/world/WeatherLayer.tsx`, `client/src/world/environment.test.ts`
+  - Edited: `client/src/world/Room.tsx`, `client/src/world/OfficeWorld.tsx`, `client/src/world/WorldAudio.tsx`, `client/src/audio/soundEngine.ts`, `IMPLEMENTATION_STATUS.md`
+- **Commands/tests run:**
+  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
+  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
+  - `npx vitest run client/src/world/environment.test.ts client/src/world/sceneRender.test.tsx client/src/audio/soundEngine.test.tsx`: passed (3 test files, 17 tests passed).
+
+## P18.3 Implementation Session (2026-11-18) — Complete
+- **Phase attempted:** Phase 18.3 — Server Room Telemetry & Conference Room Projector (`phases/P18-multi-room-expansion.md`)
+- **Implemented:**
+  - Added `SystemMetricsSchema` (`shared/src/schemas/system.ts`), `SystemMetricsService` (`server/src/services/systemMetricsService.ts`), and `GET /api/system/metrics` (`server/src/routes/systemRoutes.ts`) returning live CPU load, memory RSS, SQLite file size, active subagent count, uptime, status, and table row counts.
+  - Created `client/src/world/ServerRoomProps.tsx` rendering 3 × 42U server rack enclosures with instanced front blade LED arrays (`green`, `amber`, `red`), interactable retro CRT diagnostic console (`server-terminal-1`), and `ServerDiagnosticTerminalView`.
+  - Created `client/src/world/ConferenceRoomProps.tsx` rendering the oval conference table, 6 conference chairs, and 16:9 west-wall projector screen (`projector-screen-1`) with Drei `<Html transform>` presentation slides cycling `[PR Dashboard] -> [Active Swarm Tasks] -> [Backend Diagnostics]` on `[E]` press.
+  - Registered `server-terminal` (`"Inspect Server Rack Console"`) and `projector-screen` (`"Cycle Presentation Slide"`) interactables and occluders in `client/src/world/interaction.ts` and `client/src/world/worldConfig.ts`, and wired telemetry and slide cycling across `Room.tsx`, `OfficeWorld.tsx`, `apiClient.ts`, and `App.tsx`.
+  - Added automated test suites in `server/src/routes/systemRoutes.test.ts` and `client/src/world/interactiveProps.test.tsx`.
+- **Files changed:**
+  - New: `shared/src/schemas/system.ts`, `server/src/services/systemMetricsService.ts`, `server/src/routes/systemRoutes.ts`, `server/src/routes/systemRoutes.test.ts`, `client/src/world/ServerRoomProps.tsx`, `client/src/world/ConferenceRoomProps.tsx`, `client/src/world/interactiveProps.test.tsx`
+  - Edited: `shared/src/index.ts`, `server/src/app.ts`, `server/src/server.ts`, `client/src/api/apiClient.ts`, `client/src/world/worldConfig.ts`, `client/src/world/interaction.ts`, `client/src/world/Room.tsx`, `client/src/world/OfficeWorld.tsx`, `client/src/App.tsx`, `IMPLEMENTATION_STATUS.md`
+- **Commands/tests run:**
+  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
+  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
+  - `npx vitest run client shared server/src/routes/systemRoutes.test.ts`: passed (26 test files, 187 tests passed).
+
+## P18.4 Implementation Session (2026-11-18) — Complete
+- **Phase attempted:** Phase 18.4 — Creature Waypoint Navigation & Breakroom Idling (`phases/P18-multi-room-expansion.md`)
+- **Implemented:**
+  - Created `client/src/world/navGraph.ts` with 20 named waypoint nodes (`desk-1-seat`..`desk-4-seat`, `office-center-north`, `office-center-south`, `doorway-breakroom-in`, `doorway-breakroom-out`, `doorway-server-in`, `doorway-server-out`, `doorway-conference-in`, `doorway-conference-out`, `breakroom-coffee-station`, `breakroom-water-cooler`, `breakroom-beanbag-1`, `breakroom-beanbag-2`, `conference-chair-1`..`conference-chair-4`), A* pathfinder (`findPath`, `findNodePath`), creature autonomous state machine (`WORKING`, `TRANSITIONING` at `1.8 m/s`, `IDLE_BREAKROOM`, `MEETING`), and `PlayerBuffStore` / `triggerCoffeeMachineInteraction`.
+  - Created `client/src/world/BreakroomProps.tsx` rendering the interactable coffee maker & espresso counter (`breakroom-coffee-1`), mugs, water cooler (`breakroom-water-cooler-1`), and beanbags (`breakroom-beanbag-1`, `breakroom-beanbag-2`).
+  - Updated `client/src/world/CreatureModel.tsx` and `client/src/world/InteractionLayer.tsx` with walking leg/arm stride, `Math.sin(t * 10)` wobble, waypoint facing rotation, `lounge` and `holding_coffee` breakroom postures, held espresso mug mesh, and `"Grabbing an espresso..."` speech bubble.
+  - Added `'brew'` sound effect in `client/src/audio/soundEngine.ts` and wired `breakroom-coffee-1` interaction and the 30-second `+20%` walk speed buff (`PLAYER.walkSpeed * 1.2`) with speed trails across `worldConfig.ts`, `interaction.ts`, `Room.tsx`, `Player.tsx`, `OfficeWorld.tsx`, and `App.tsx`.
+  - Added automated test suite in `client/src/world/navGraph.test.ts` and expanded `client/src/world/interactiveProps.test.tsx`.
+- **Files changed:**
+  - New: `client/src/world/navGraph.ts`, `client/src/world/navGraph.test.ts`, `client/src/world/BreakroomProps.tsx`
+  - Edited: `client/src/audio/soundEngine.ts`, `client/src/world/worldConfig.ts`, `client/src/world/interaction.ts`, `client/src/world/CreatureModel.tsx`, `client/src/world/InteractionLayer.tsx`, `client/src/world/Room.tsx`, `client/src/world/Player.tsx`, `client/src/world/OfficeWorld.tsx`, `client/src/App.tsx`, `client/src/world/interactiveProps.test.tsx`, `IMPLEMENTATION_STATUS.md`
+- **Commands/tests run:**
+  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
+  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
+  - `npx vitest run client shared server/src/routes/systemRoutes.test.ts`: passed (27 test files, 198 tests passed).
+  - `npm run build -w @creature/client`: passed (`tsc -b && vite build`).
+
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. All planned MVP phases (`P00`–`P17`) are complete. Use [`docs/demo-script.md`](./docs/demo-script.md) to run the live course presentation or `RUN_REAL_CLI_TESTS=1 npm test -- server/src/process/realCli.test.ts` on a machine with `agy` installed and authenticated.
+1. All phases (`P00`–`P18.4`) are complete. Optional manual walkthrough in a live browser (`npm run build && npm start -w @creature/server`) to preview Breakroom idling, Conference Room meetings, and the Espresso Bar speed buff.
