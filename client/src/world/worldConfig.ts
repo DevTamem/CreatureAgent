@@ -294,36 +294,65 @@ export function buildMultiRoomColliders(
     });
   }
 
-  // Doorway corridor side walls so the player cannot slip between parallel outer walls
+  // Doorway corridor side walls (flush with the interior wall faces of both connected rooms
+  // so door frame colliders never stick out into either room or block movement along walls).
   for (const door of doorways) {
     const [dx, , dz] = door.position;
     const H = ROOM.wallHeight;
     const isEastWest = door.rotationDeg === 90 || door.rotationDeg === 270;
-    const corridorSpan = 1.6;
+    const fromRoom = rooms.find((r) => r.id === door.fromRoom);
+    const toRoom = rooms.find((r) => r.id === door.toRoom);
+
     if (isEastWest) {
-      const sign = dx < 0 ? -1 : 1;
-      const midX = dx + sign * (corridorSpan / 2);
+      let midX: number;
+      let halfSpanX: number;
+      if (fromRoom && toRoom) {
+        const westRoom = fromRoom.center[0] < toRoom.center[0] ? fromRoom : toRoom;
+        const eastRoom = fromRoom.center[0] < toRoom.center[0] ? toRoom : fromRoom;
+        const westInteriorFace = westRoom.center[0] + westRoom.size[0] / 2;
+        const eastInteriorFace = eastRoom.center[0] - eastRoom.size[0] / 2;
+        midX = (westInteriorFace + eastInteriorFace) / 2;
+        halfSpanX = Math.max(T / 2, Math.abs(eastInteriorFace - westInteriorFace) / 2);
+      } else {
+        const corridorSpan = 1.0;
+        const sign = dx < 0 ? -1 : 1;
+        midX = dx + sign * (corridorSpan / 2);
+        halfSpanX = corridorSpan / 2;
+      }
       specs.push({
         id: `${door.id}-jamb-north`,
-        halfExtents: [corridorSpan / 2 + T, H / 2, T / 2],
+        halfExtents: [halfSpanX, H / 2, T / 2],
         position: [midX, H / 2, dz - door.width / 2 - T / 2]
       });
       specs.push({
         id: `${door.id}-jamb-south`,
-        halfExtents: [corridorSpan / 2 + T, H / 2, T / 2],
+        halfExtents: [halfSpanX, H / 2, T / 2],
         position: [midX, H / 2, dz + door.width / 2 + T / 2]
       });
     } else {
-      const sign = dz < 0 ? -1 : 1;
-      const midZ = dz + sign * (corridorSpan / 2);
+      let midZ: number;
+      let halfSpanZ: number;
+      if (fromRoom && toRoom) {
+        const northRoom = fromRoom.center[2] < toRoom.center[2] ? fromRoom : toRoom;
+        const southRoom = fromRoom.center[2] < toRoom.center[2] ? toRoom : fromRoom;
+        const northInteriorFace = northRoom.center[2] + northRoom.size[1] / 2;
+        const southInteriorFace = southRoom.center[2] - southRoom.size[1] / 2;
+        midZ = (northInteriorFace + southInteriorFace) / 2;
+        halfSpanZ = Math.max(T / 2, Math.abs(southInteriorFace - northInteriorFace) / 2);
+      } else {
+        const corridorSpan = 1.0;
+        const sign = dz < 0 ? -1 : 1;
+        midZ = dz + sign * (corridorSpan / 2);
+        halfSpanZ = corridorSpan / 2;
+      }
       specs.push({
         id: `${door.id}-jamb-west`,
-        halfExtents: [T / 2, H / 2, corridorSpan / 2 + T],
+        halfExtents: [T / 2, H / 2, halfSpanZ],
         position: [dx - door.width / 2 - T / 2, H / 2, midZ]
       });
       specs.push({
         id: `${door.id}-jamb-east`,
-        halfExtents: [T / 2, H / 2, corridorSpan / 2 + T],
+        halfExtents: [T / 2, H / 2, halfSpanZ],
         position: [dx + door.width / 2 + T / 2, H / 2, midZ]
       });
     }

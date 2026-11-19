@@ -273,6 +273,36 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
     expect(isOutOfBounds(brkPos)).toBe(false);
   });
 
+  it('keeps doorway frame colliders flush with room walls so they never stick out or block movement along walls', async () => {
+    const colliders = buildMultiRoomColliders(ROOMS, DOORWAYS);
+    const jambs = colliders.filter((c) => c.id.includes('-jamb-'));
+    expect(jambs.length).toBe(DOORWAYS.length * 2);
+
+    // Conference doorway jambs must stay strictly between Conference east wall (-8.0) and Main west wall (-7.0)
+    for (const c of jambs.filter((j) => j.id.startsWith('door-conference'))) {
+      expect(c.position[0] - c.halfExtents[0]).toBeGreaterThanOrEqual(-8.0 - 1e-4);
+      expect(c.position[0] + c.halfExtents[0]).toBeLessThanOrEqual(-7.0 + 1e-4);
+    }
+
+    // Server doorway jambs must stay strictly between Main east wall (7.0) and Server west wall (8.0)
+    for (const c of jambs.filter((j) => j.id.startsWith('door-server'))) {
+      expect(c.position[0] - c.halfExtents[0]).toBeGreaterThanOrEqual(7.0 - 1e-4);
+      expect(c.position[0] + c.halfExtents[0]).toBeLessThanOrEqual(8.0 + 1e-4);
+    }
+
+    // Breakroom doorway jambs must stay strictly between Main south wall (6.0) and Breakroom north wall (7.0)
+    for (const c of jambs.filter((j) => j.id.startsWith('door-breakroom'))) {
+      expect(c.position[2] - c.halfExtents[2]).toBeGreaterThanOrEqual(6.0 - 1e-4);
+      expect(c.position[2] + c.halfExtents[2]).toBeLessThanOrEqual(7.0 + 1e-4);
+    }
+
+    // Player walking parallel to the Conference Room east wall right past the doorway is never snagged
+    const ctx = await buildWorld();
+    ctx.player.setTranslation({ x: -8.45, y: 0.92, z: -4.2 }, true);
+    drive(ctx, { x: 0, z: 1 }, 2);
+    expect(ctx.player.translation().z).toBeGreaterThan(-0.5);
+  });
+
   it('cannot walk through a desk', async () => {
     const ctx = await buildWorld();
     const ws = WORKSTATIONS[1]!; // desk-2 at (0,-3); player spawns at z=4.5 facing -Z

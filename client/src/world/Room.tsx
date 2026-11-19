@@ -118,7 +118,7 @@ export function DoorwayArch({ doorway }: { doorway: DoorwayDef }): React.JSX.Ele
   const [dx, , dz] = doorway.position;
   const isEastWest = doorway.rotationDeg === 90 || doorway.rotationDeg === 270;
   const rotY = (doorway.rotationDeg * Math.PI) / 180;
-  const span = 1.1;
+  const span = 0.84;
   const offsetX = isEastWest ? (dx < 0 ? -0.5 : 0.5) : 0;
   const offsetZ = !isEastWest ? (dz < 0 ? -0.5 : 0.5) : 0;
   const w = doorway.width;
@@ -133,14 +133,14 @@ export function DoorwayArch({ doorway }: { doorway: DoorwayDef }): React.JSX.Ele
     >
       {/* Connecting threshold floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]} receiveShadow>
-        <planeGeometry args={[w + 0.1, span + 0.4]} />
+        <planeGeometry args={[w + 0.08, span + 0.2]} />
         <meshStandardMaterial color={PALETTE.trim} />
       </mesh>
-      {/* Doorway side jamb trims */}
-      <Box size={[0.1, h, span + 0.2]} position={[-w / 2 + 0.03, h / 2, 0]} color={PALETTE.trim} />
-      <Box size={[0.1, h, span + 0.2]} position={[w / 2 - 0.03, h / 2, 0]} color={PALETTE.trim} />
+      {/* Doorway side jamb trims (flush with wall thickness) */}
+      <Box size={[0.06, h, span + 0.18]} position={[-w / 2, h / 2, 0]} color={PALETTE.trim} />
+      <Box size={[0.06, h, span + 0.18]} position={[w / 2, h / 2, 0]} color={PALETTE.trim} />
       {/* Doorway top lintel trim */}
-      <Box size={[w + 0.2, 0.12, span + 0.24]} position={[0, h + 0.04, 0]} color={PALETTE.trim} />
+      <Box size={[w + 0.14, 0.1, span + 0.2]} position={[0, h + 0.03, 0]} color={PALETTE.trim} />
     </group>
   );
 }

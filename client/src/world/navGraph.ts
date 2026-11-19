@@ -423,7 +423,8 @@ export const MEETING_SPEECH_BUBBLE = 'Collaborating in Conference Room...';
 export const BREAKROOM_IDLE_NODES: readonly NavNodeId[] = [
   'breakroom-beanbag-1',
   'breakroom-coffee-station',
-  'breakroom-beanbag-2'
+  'breakroom-beanbag-2',
+  'breakroom-water-cooler'
 ];
 
 export const CONFERENCE_MEETING_NODES: readonly NavNodeId[] = [
@@ -432,6 +433,92 @@ export const CONFERENCE_MEETING_NODES: readonly NavNodeId[] = [
   'conference-chair-3',
   'conference-chair-4'
 ];
+
+export interface NodeOccupantRestingPose {
+  position: Vec3;
+  rotationRad: number;
+  postureOverride: BreakroomActivityPosture | null;
+}
+
+const NODE_COMPANION_SLOTS: Partial<
+  Record<
+    NavNodeId,
+    readonly {
+      position: Vec3;
+      rotationRad: number;
+      postureOverride?: BreakroomActivityPosture;
+    }[]
+  >
+> = {
+  'breakroom-coffee-station': [
+    { position: [2.7, 0, 9.6], rotationRad: Math.PI + 0.35, postureOverride: 'holding_coffee' },
+    { position: [0.5, 0, 9.6], rotationRad: Math.PI - 0.35, postureOverride: 'holding_coffee' },
+    { position: [2.2, 0, 10.6], rotationRad: Math.PI + 0.2, postureOverride: 'holding_coffee' },
+    { position: [1.0, 0, 10.6], rotationRad: Math.PI - 0.2, postureOverride: 'holding_coffee' }
+  ],
+  'breakroom-beanbag-1': [
+    { position: [4.4, 0, 11.4], rotationRad: Math.PI - 0.15, postureOverride: 'holding_coffee' },
+    { position: [1.9, 0, 11.4], rotationRad: Math.PI - 0.45, postureOverride: 'holding_coffee' },
+    { position: [4.4, 0, 12.8], rotationRad: Math.PI - 0.25, postureOverride: 'holding_coffee' }
+  ],
+  'breakroom-beanbag-2': [
+    { position: [5.6, 0, 11.4], rotationRad: Math.PI + 0.15, postureOverride: 'holding_coffee' },
+    { position: [8.1, 0, 11.4], rotationRad: Math.PI + 0.45, postureOverride: 'holding_coffee' },
+    { position: [5.6, 0, 12.8], rotationRad: Math.PI + 0.25, postureOverride: 'holding_coffee' }
+  ],
+  'breakroom-water-cooler': [
+    { position: [7.3, 0, 9.6], rotationRad: Math.PI - 0.35, postureOverride: 'holding_coffee' },
+    { position: [9.5, 0, 9.6], rotationRad: Math.PI + 0.35, postureOverride: 'holding_coffee' },
+    { position: [7.9, 0, 10.6], rotationRad: Math.PI - 0.2, postureOverride: 'holding_coffee' }
+  ],
+  'conference-chair-1': [{ position: [-10.9, 0, -2.0], rotationRad: -Math.PI / 2 }],
+  'conference-chair-2': [{ position: [-15.1, 0, -2.0], rotationRad: Math.PI / 2 }],
+  'conference-chair-3': [{ position: [-13.0, 0, -3.25], rotationRad: 0 }],
+  'conference-chair-4': [{ position: [-13.0, 0, -0.75], rotationRad: Math.PI }]
+};
+
+/**
+ * Resolves a non-overlapping resting position and facing rotation for the `occupantSlot`-th
+ * creature arriving at `nodeId`. Slot 0 uses the node's primary anchor; slots >= 1 use
+ * well-spaced companion spots so creatures never stack or overlap on the same coordinates.
+ */
+export function resolveNodeOccupantRestingPose(
+  nodeId: NavNodeId,
+  occupantSlot = 0
+): NodeOccupantRestingPose {
+  const node = NAV_GRAPH.get(nodeId);
+  const basePos: Vec3 = node?.position ?? [0, 0, 0];
+  const baseRot = node?.restingRotationRad ?? 0;
+  if (occupantSlot <= 0) {
+    return {
+      position: basePos,
+      rotationRad: baseRot,
+      postureOverride: null
+    };
+  }
+  const companions = NODE_COMPANION_SLOTS[nodeId];
+  if (companions && occupantSlot - 1 < companions.length) {
+    const slot = companions[occupantSlot - 1]!;
+    return {
+      position: slot.position,
+      rotationRad: slot.rotationRad,
+      postureOverride: slot.postureOverride ?? null
+    };
+  }
+  // Fallback radial spacing for additional occupants beyond predefined companion slots
+  const angle = ((occupantSlot - 1) * (Math.PI * 2)) / 6;
+  const radius = 0.95 + Math.floor((occupantSlot - 1) / 6) * 0.75;
+  const candidate: Vec3 = [
+    basePos[0] + Math.cos(angle) * radius,
+    basePos[1],
+    basePos[2] + Math.sin(angle) * radius
+  ];
+  return {
+    position: candidate,
+    rotationRad: baseRot,
+    postureOverride: node?.roomId === 'breakroom' ? 'holding_coffee' : null
+  };
+}
 
 export interface CreatureAutonomousGoal {
   targetState: Exclude<CreatureAutonomousState, 'TRANSITIONING'>;
@@ -478,8 +565,8 @@ export function isCollaborativeMultiAgentTaskActive(
 }
 
 /**
- * Selects which Breakroom waypoint (`breakroom-beanbag-1`, `breakroom-beanbag-2`,
- * or `breakroom-coffee-station`) an idle/completed creature visits.
+ * Selects which Breakroom waypoint (`breakroom-beanbag-1`, `breakroom-coffee-station`,
+ * `breakroom-beanbag-2`, or `breakroom-water-cooler`) an idle/completed creature prefers.
  */
 export function selectBreakroomNodeForAgent(
   deskId: string,
@@ -489,8 +576,99 @@ export function selectBreakroomNodeForAgent(
   const slot = deskMatch ? Math.max(0, Number(deskMatch[1]) - 1) : agentIndex;
   const nodeId = BREAKROOM_IDLE_NODES[slot % BREAKROOM_IDLE_NODES.length] ?? 'breakroom-beanbag-1';
   const posture: BreakroomActivityPosture =
-    nodeId === 'breakroom-coffee-station' ? 'holding_coffee' : 'lounge';
+    nodeId === 'breakroom-beanbag-1' || nodeId === 'breakroom-beanbag-2'
+      ? 'lounge'
+      : 'holding_coffee';
   return { nodeId, posture };
+}
+
+function isAgentEligibleForBreakroom(
+  candidate: Agent,
+  allAgents: readonly Agent[],
+  tasks: readonly Task[]
+): boolean {
+  if (candidate.archivedAt) return false;
+  if (isCollaborativeMultiAgentTaskActive(candidate, allAgents, tasks)) return false;
+  const hasPendingOrActiveTask = tasks.some(
+    (t) =>
+      t.assignedAgentId === candidate.id &&
+      (t.status === 'pending' || t.status === 'in_progress')
+  );
+  if (hasPendingOrActiveTask) return false;
+  if (
+    candidate.status === 'running' ||
+    candidate.status === 'starting' ||
+    candidate.status === 'waiting' ||
+    candidate.status === 'error'
+  ) {
+    return false;
+  }
+  if (
+    candidate.processStatus === 'running' ||
+    candidate.processStatus === 'starting' ||
+    candidate.processStatus === 'crashed'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function selectDistributedBreakroomNodeForAgent(
+  agent: Agent,
+  deskId: string,
+  allAgents: readonly Agent[],
+  tasks: readonly Task[],
+  agentIndex: number
+): { nodeId: NavNodeId; posture: BreakroomActivityPosture } {
+  if (allAgents.length <= 1) {
+    return selectBreakroomNodeForAgent(deskId, agentIndex);
+  }
+
+  const idleCandidates = allAgents.filter(
+    (a) =>
+      a.id === agent.id ||
+      (Boolean(a.deskId) && isAgentEligibleForBreakroom(a, allAgents, tasks))
+  );
+  if (idleCandidates.length <= 1) {
+    return selectBreakroomNodeForAgent(deskId, agentIndex);
+  }
+
+  const usageCounts = new Map<NavNodeId, number>(
+    BREAKROOM_IDLE_NODES.map((n) => [n, 0])
+  );
+
+  for (let i = 0; i < idleCandidates.length; i++) {
+    const candidate = idleCandidates[i]!;
+    const candidateDeskId = candidate.id === agent.id ? deskId : (candidate.deskId ?? '');
+    const preferred = selectBreakroomNodeForAgent(candidateDeskId, i).nodeId;
+    const preferredIdx = Math.max(0, BREAKROOM_IDLE_NODES.indexOf(preferred));
+    const minUsage = Math.min(
+      ...BREAKROOM_IDLE_NODES.map((n) => usageCounts.get(n) ?? 0)
+    );
+
+    let chosen: NavNodeId = preferred;
+    if ((usageCounts.get(preferred) ?? 0) > minUsage) {
+      for (let offset = 1; offset < BREAKROOM_IDLE_NODES.length; offset++) {
+        const alt =
+          BREAKROOM_IDLE_NODES[(preferredIdx + offset) % BREAKROOM_IDLE_NODES.length]!;
+        if ((usageCounts.get(alt) ?? 0) <= minUsage) {
+          chosen = alt;
+          break;
+        }
+      }
+    }
+
+    usageCounts.set(chosen, (usageCounts.get(chosen) ?? 0) + 1);
+    if (candidate.id === agent.id) {
+      const posture: BreakroomActivityPosture =
+        chosen === 'breakroom-beanbag-1' || chosen === 'breakroom-beanbag-2'
+          ? 'lounge'
+          : 'holding_coffee';
+      return { nodeId: chosen, posture };
+    }
+  }
+
+  return selectBreakroomNodeForAgent(deskId, agentIndex);
 }
 
 /**
@@ -541,7 +719,13 @@ export function resolveCreatureAutonomousGoal(
   }
 
   // When idle or completed with no pending/running task, walk to the Breakroom!
-  const breakroomTarget = selectBreakroomNodeForAgent(deskId, agentIndex);
+  const breakroomTarget = selectDistributedBreakroomNodeForAgent(
+    agent,
+    deskId,
+    allAgents,
+    tasks,
+    agentIndex
+  );
   return {
     targetState: 'IDLE_BREAKROOM',
     targetNodeId: breakroomTarget.nodeId,
@@ -596,6 +780,7 @@ export function computeCreatureWalkWobble(walkTime: number): number {
  * Steps the creature's autonomous navigation state machine by `dt` seconds.
  * Moves at `1.8 m/s` (`CREATURE_WALK_SPEED`) while `TRANSITIONING`, turns to face each
  * waypoint vector, and transitions to `WORKING`, `IDLE_BREAKROOM`, or `MEETING` upon arrival.
+ * When `occupantSlot >= 1`, routes to a dedicated non-overlapping companion slot around the target node.
  */
 export function stepCreatureNavState(
   current: CreatureNavMachineState,
@@ -603,10 +788,26 @@ export function stepCreatureNavState(
   dt: number,
   deskSeatPosition?: Vec3,
   deskRotationRad?: number,
-  pathOptions?: FindPathOptions
+  pathOptions?: FindPathOptions,
+  occupantSlot = 0
 ): CreatureNavMachineState {
   const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 1.0)) : 0;
   let next: CreatureNavMachineState = { ...current };
+
+  const effectiveSlot = goal.targetState === 'WORKING' ? 0 : Math.max(0, occupantSlot);
+  const occupantPose = resolveNodeOccupantRestingPose(goal.targetNodeId, effectiveSlot);
+  const effectiveBreakroomPosture =
+    goal.targetState === 'IDLE_BREAKROOM'
+      ? (occupantPose.postureOverride ?? goal.breakroomPosture)
+      : goal.breakroomPosture;
+  const targetRestingPos =
+    goal.targetState === 'WORKING' && deskSeatPosition
+      ? deskSeatPosition
+      : occupantPose.position;
+  const targetRestingRot =
+    goal.targetState === 'WORKING' && deskRotationRad !== undefined
+      ? deskRotationRad
+      : occupantPose.rotationRad;
 
   // Check if the goal destination node or target state changed
   if (
@@ -617,7 +818,9 @@ export function stepCreatureNavState(
     const finalDestination =
       goal.targetState === 'WORKING' && deskSeatPosition
         ? deskSeatPosition
-        : (computedPath[computedPath.length - 1] ?? next.position);
+        : effectiveSlot > 0
+          ? targetRestingPos
+          : (computedPath[computedPath.length - 1] ?? next.position);
 
     const fullPath: Vec3[] =
       computedPath.length > 1
@@ -630,28 +833,44 @@ export function stepCreatureNavState(
       ...next,
       targetNodeId: goal.targetNodeId,
       targetGoalState: goal.targetState,
-      breakroomPosture: goal.breakroomPosture,
+      breakroomPosture: effectiveBreakroomPosture,
       path: fullPath,
       pathIndex: fullPath.length > 1 ? 1 : 0,
       state: fullPath.length > 1 ? 'TRANSITIONING' : goal.targetState
     };
+  } else {
+    const currentPathEnd = next.path[next.path.length - 1] ?? next.position;
+    if (distanceVec3(currentPathEnd, targetRestingPos) > 0.04) {
+      if (next.state === 'TRANSITIONING' && next.path.length > 1) {
+        next = {
+          ...next,
+          breakroomPosture: effectiveBreakroomPosture,
+          path: [...next.path.slice(0, -1), targetRestingPos]
+        };
+      } else if (distanceVec3(next.position, targetRestingPos) > 0.04) {
+        next = {
+          ...next,
+          breakroomPosture: effectiveBreakroomPosture,
+          path: [next.position, targetRestingPos],
+          pathIndex: 1,
+          state: 'TRANSITIONING'
+        };
+      }
+    } else if (next.breakroomPosture !== effectiveBreakroomPosture) {
+      next = {
+        ...next,
+        breakroomPosture: effectiveBreakroomPosture
+      };
+    }
   }
 
   if (next.state !== 'TRANSITIONING') {
-    const restNode = NAV_GRAPH.get(next.targetNodeId);
-    const restingPos =
-      next.targetGoalState === 'WORKING' && deskSeatPosition
-        ? deskSeatPosition
-        : (restNode?.position ?? next.position);
-    const restingRot =
-      next.targetGoalState === 'WORKING' && deskRotationRad !== undefined
-        ? deskRotationRad
-        : (restNode?.restingRotationRad ?? next.rotationRad);
     return {
       ...next,
-      position: restingPos,
-      rotationRad: restingRot,
-      currentNodeId: next.targetNodeId
+      position: targetRestingPos,
+      rotationRad: targetRestingRot,
+      currentNodeId: next.targetNodeId,
+      breakroomPosture: effectiveBreakroomPosture
     };
   }
 
@@ -684,19 +903,15 @@ export function stepCreatureNavState(
 
   const arrived = idx >= next.path.length;
   if (arrived) {
-    const restNode = NAV_GRAPH.get(next.targetNodeId);
-    const restingRot =
-      next.targetGoalState === 'WORKING' && deskRotationRad !== undefined
-        ? deskRotationRad
-        : (restNode?.restingRotationRad ?? rot);
     return {
       ...next,
       state: next.targetGoalState,
       currentNodeId: next.targetNodeId,
       position: pos,
-      rotationRad: restingRot,
+      rotationRad: targetRestingRot,
       pathIndex: next.path.length - 1,
-      walkTime: next.walkTime + safeDt
+      walkTime: next.walkTime + safeDt,
+      breakroomPosture: effectiveBreakroomPosture
     };
   }
 

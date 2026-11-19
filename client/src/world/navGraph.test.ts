@@ -293,6 +293,58 @@ describe('Phase 18.4 — Creature Autonomous State Machine', () => {
     expect(meetingGoal2.targetState).toBe('MEETING');
     expect(meetingGoal2.targetNodeId).toBe('conference-chair-2');
   });
+
+  it('prevents 2 or more idle agents from overlapping at the Espresso machine or Breakroom stations', () => {
+    // 1. Two agents assigned to center desks (desk-2 and desk-5, or desk-2 and desk-6) get distinct Breakroom stations
+    const centerAgents = [
+      makeAgent('a-desk-2', 'desk-2', 'idle'),
+      makeAgent('a-desk-5', 'desk-5', 'idle')
+    ];
+    const g1 = resolveCreatureAutonomousGoal(centerAgents[0]!, 'idle', 'desk-2', centerAgents, [], 0);
+    const g2 = resolveCreatureAutonomousGoal(centerAgents[1]!, 'idle', 'desk-5', centerAgents, [], 1);
+    expect(g1.targetNodeId).toBe('breakroom-coffee-station');
+    expect(g2.targetNodeId).not.toBe(g1.targetNodeId);
+
+    // 2. All 6 desks occupied by idle agents: after walking to the Breakroom, every creature rests at a non-overlapping position
+    const sixAgents = [
+      makeAgent('a1', 'desk-1', 'idle'),
+      makeAgent('a2', 'desk-2', 'idle'),
+      makeAgent('a3', 'desk-3', 'idle'),
+      makeAgent('a4', 'desk-4', 'idle'),
+      makeAgent('a5', 'desk-5', 'idle'),
+      makeAgent('a6', 'desk-6', 'idle')
+    ];
+    const startPos = NAV_GRAPH.get('desk-1-seat')!.position;
+    const navStates = sixAgents.map((a) =>
+      createInitialCreatureNavState(a.id, a.deskId!, startPos, 0)
+    );
+
+    for (let step = 0; step < 80; step++) {
+      const nodeCounts = new Map<string, number>();
+      sixAgents.forEach((a, idx) => {
+        const goal = resolveCreatureAutonomousGoal(a, 'idle', a.deskId!, sixAgents, [], idx, startPos);
+        const slot = nodeCounts.get(goal.targetNodeId) ?? 0;
+        nodeCounts.set(goal.targetNodeId, slot + 1);
+        navStates[idx] = stepCreatureNavState(
+          navStates[idx]!,
+          goal,
+          0.25,
+          startPos,
+          0,
+          undefined,
+          slot
+        );
+      });
+    }
+
+    for (let i = 0; i < navStates.length; i++) {
+      expect(navStates[i]!.state).toBe('IDLE_BREAKROOM');
+      for (let j = i + 1; j < navStates.length; j++) {
+        const dist = distanceVec3(navStates[i]!.position, navStates[j]!.position);
+        expect(dist).toBeGreaterThan(0.9);
+      }
+    }
+  });
 });
 
 describe('Phase 18.4 — Interactive Coffee Machine & Caffeinated Speed Buff', () => {

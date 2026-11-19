@@ -217,6 +217,7 @@ export function WorldCreatures({
       string,
       { state: CreatureAutonomousState; breakroomPosture: 'lounge' | 'holding_coffee' | null }
     > = {};
+    const nodeOccupantCounts = new Map<string, number>();
 
     occupied.forEach((item, idx) => {
       const { agent, ws, visualStatus, seatPosition, rotationRad } = item;
@@ -234,12 +235,22 @@ export function WorldCreatures({
         seatPosition
       );
 
+      const occupantSlot =
+        goal.targetState === 'WORKING'
+          ? 0
+          : (nodeOccupantCounts.get(goal.targetNodeId) ?? 0);
+      if (goal.targetState !== 'WORKING') {
+        nodeOccupantCounts.set(goal.targetNodeId, occupantSlot + 1);
+      }
+
       const updatedNav = stepCreatureNavState(
         currentNav,
         goal,
         dt,
         seatPosition,
-        rotationRad
+        rotationRad,
+        undefined,
+        occupantSlot
       );
 
       navMapRef.current.set(agent.id, updatedNav);
