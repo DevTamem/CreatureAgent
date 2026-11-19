@@ -28,6 +28,12 @@ import {
   triggerCoffeeMachineInteraction,
   type PlayerBuffSnapshot
 } from './navGraph.js';
+import {
+  STATIC_TRANSITION_DURATION_MS,
+  cycleChannel,
+  getTvChannelSpec,
+  type TvChannelIndex
+} from './tv/TvChannelManager.js';
 
 export function isWebGLAvailable(): boolean {
   try {
@@ -162,6 +168,13 @@ export function OfficeWorld({
   const [targetId, setTargetId] = useState<string | null>(null);
   const [pointTrigger, setPointTrigger] = useState(0);
   const [internalSlideIndex, setInternalSlideIndex] = useState(0);
+  const [tvChannelIndex, setTvChannelIndex] = useState<TvChannelIndex>(0);
+  const [tvIsStatic, setTvIsStatic] = useState(false);
+  const [tvCctvExpanded, setTvCctvExpanded] = useState(false);
+  const tvStaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isEHoldingRef = useRef(false);
+  const tvPoweredOn = getTvChannelSpec(tvChannelIndex).poweredOn;
   const [buffState, setBuffState] = useState<PlayerBuffSnapshot>(() =>
     playerBuffStore.getState()
   );
@@ -172,6 +185,44 @@ export function OfficeWorld({
 
   useEffect(() => {
     return playerBuffStore.subscribe((snap) => setBuffState(snap));
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (tvStaticTimerRef.current) {
+        clearTimeout(tvStaticTimerRef.current);
+      }
+      if (eHoldTimerRef.current) {
+        clearTimeout(eHoldTimerRef.current);
+      }
+    };
+  }, []);
+
+  const cycleTvChannel = useCallback(() => {
+    setTvChannelIndex((prev) => {
+      const next = cycleChannel(prev);
+      const nextSpec = getTvChannelSpec(next);
+      soundEngine.play('tv_switch');
+      if (nextSpec.poweredOn) {
+        soundEngine.play('tv_static');
+      }
+      soundEngine.setTvChannel(nextSpec.id, nextSpec.poweredOn);
+      return next;
+    });
+    setTvIsStatic(true);
+    if (tvStaticTimerRef.current) {
+      clearTimeout(tvStaticTimerRef.current);
+    }
+    tvStaticTimerRef.current = setTimeout(() => {
+      setTvIsStatic(false);
+      tvStaticTimerRef.current = null;
+      setTvChannelIndex((current) => {
+        if (current === 1) {
+          soundEngine.play('tv_news_jingle');
+        }
+        return current;
+      });
+    }, STATIC_TRANSITION_DURATION_MS);
   }, []);
 
   useEffect(() => {
@@ -244,12 +295,16 @@ export function OfficeWorld({
       onInteractRef.current?.(resolved);
       return;
     }
-    soundEngine.play('activate');
-    if (resolved.kind === 'projector_cycle') {
-      cycleProjectorSlide();
+    if (resolved.kind === 'tv_channel') {
+      cycleTvChannel();
+    } else {
+      soundEngine.play('activate');
+      if (resolved.kind === 'projector_cycle') {
+        cycleProjectorSlide();
+      }
     }
     onInteractRef.current?.(resolved);
-  }, [cycleProjectorSlide]);
+  }, [cycleProjectorSlide, cycleTvChannel]);
 
   // Subtle hover pop when the crosshair lands on a new interactable.
   useEffect(() => {
@@ -276,7 +331,7 @@ export function OfficeWorld({
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
+    const onKeyDown = (e: KeyboardEvent): void => {
       if (overlayOpen || isEditableOrOverlayTarget(e.target)) {
         return;
       }
@@ -285,13 +340,71 @@ export function OfficeWorld({
         setDebug((d) => !d);
         return;
       }
-      if (isActivationKey(e)) {
-        e.preventDefault();
-        activate();
+      if (e.code === 'Escape' && isEHoldingRef.current) {
+        isEHoldingRef.current = false;
+        setTvCctvExpanded(false);
+        return;
+      }
+      if (e.code === 'KeyE' && !e.repeat) {
+        if (targetRef.current?.type === 'breakroom-tv') {
+          e.preventDefault();
+          isEHoldingRef.current = false;
+          if (eHoldTimerRef.current) {
+            clearTimeout(eHoldTimerRef.current);
+          }
+          // Start hold timer for enlarged 70% CCTV view
+          eHoldTimerRef.current = setTimeout(() => {
+            isEHoldingRef.current = true;
+            setTvCctvExpanded(true);
+            soundEngine.play('activate');
+          }, 240);
+          return;
+        }
+        if (isActivationKey(e)) {
+          e.preventDefault();
+          activate();
+        }
       }
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+
+    const onKeyUp = (e: KeyboardEvent): void => {
+      if (e.code === 'KeyE') {
+        if (eHoldTimerRef.current) {
+          clearTimeout(eHoldTimerRef.current);
+          eHoldTimerRef.current = null;
+        }
+        if (isEHoldingRef.current) {
+          isEHoldingRef.current = false;
+          setTvCctvExpanded(false);
+          return;
+        }
+        // If it was a quick tap (< 240ms) on breakroom-tv, cycle channel
+        if (targetRef.current?.type === 'breakroom-tv') {
+          activate();
+        }
+      }
+    };
+
+    const onBlur = (): void => {
+      if (eHoldTimerRef.current) {
+        clearTimeout(eHoldTimerRef.current);
+        eHoldTimerRef.current = null;
+      }
+      isEHoldingRef.current = false;
+      setTvCctvExpanded(false);
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      if (eHoldTimerRef.current) {
+        clearTimeout(eHoldTimerRef.current);
+      }
+    };
   }, [activate, overlayOpen]);
 
   if (!webgl) {
@@ -345,6 +458,9 @@ export function OfficeWorld({
               audio={audio}
               enabled={interactActive}
               weather={weather}
+              tvChannelIndex={tvChannelIndex}
+              tvIsStatic={tvIsStatic}
+              tvPoweredOn={tvPoweredOn}
             />
             <Physics gravity={[0, -12, 0]} debug={debug} timeStep="vary">
               <Room
@@ -357,6 +473,10 @@ export function OfficeWorld({
                 projectorSlideIndex={projectorSlideIndex}
                 onCycleProjectorSlide={cycleProjectorSlide}
                 caffeinated={buffState.caffeinated}
+                tvPoweredOn={tvPoweredOn}
+                tvChannelIndex={tvChannelIndex}
+                tvIsStatic={tvIsStatic}
+                tvCctvExpanded={tvCctvExpanded}
               />
               <Player
                 sensitivity={sensitivity}
@@ -393,7 +513,93 @@ export function OfficeWorld({
         />
         {target && (
           <div className="world-interact-prompt" data-testid="world-interact-prompt" role="status">
-            <kbd>E</kbd> {interactionPrompt(target, { agentName: targetAgentName })}
+            <kbd>E</kbd> {interactionPrompt(target, { agentName: targetAgentName, tvPoweredOn })}
+            {target.type === 'breakroom-tv' && (
+              <span
+                style={{
+                  opacity: 0.85,
+                  marginLeft: '0.45rem',
+                  fontSize: '0.85em',
+                  color: '#059669'
+                }}
+              >
+                · Hold [E] for Camera
+              </span>
+            )}
+          </div>
+        )}
+        {tvCctvExpanded && (
+          <div
+            className="world-cctv-expanded-frame"
+            data-testid="world-cctv-expanded-frame"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              pointerEvents: 'none',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 50
+            }}
+          >
+            <div
+              style={{
+                width: '70vw',
+                height: '70vh',
+                boxSizing: 'border-box',
+                border: '3px solid rgba(52, 211, 153, 0.85)',
+                borderRadius: '12px',
+                boxShadow:
+                  '0 0 35px rgba(52, 211, 153, 0.35), inset 0 0 25px rgba(52, 211, 153, 0.12)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                padding: '16px 20px',
+                pointerEvents: 'none'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span
+                  style={{
+                    color: '#ef4444',
+                    fontWeight: 'bold',
+                    fontFamily: 'monospace',
+                    fontSize: '15px',
+                    letterSpacing: '1px'
+                  }}
+                >
+                  ● REC · LIVE
+                </span>
+                <span
+                  style={{
+                    color: '#34d399',
+                    fontWeight: 'bold',
+                    fontFamily: 'monospace',
+                    fontSize: '13px',
+                    letterSpacing: '1px'
+                  }}
+                >
+                  CAM-01 · MAIN OFFICE (70% VIEW)
+                </span>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <span
+                  style={{
+                    background: 'rgba(15, 23, 42, 0.92)',
+                    border: '1px solid #34d399',
+                    color: '#a7f3d0',
+                    padding: '5px 16px',
+                    borderRadius: '6px',
+                    fontSize: '13px',
+                    fontFamily: 'monospace',
+                    letterSpacing: '0.5px'
+                  }}
+                >
+                  [RELEASE E TO EXIT CAMERA VIEW]
+                </span>
+              </div>
+            </div>
           </div>
         )}
         {!locked && !overlayOpen && (

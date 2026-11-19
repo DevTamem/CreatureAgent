@@ -188,12 +188,14 @@ export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
       )}
 
       {/* Ceiling (castShadow disabled so directional sunlight still illuminates the interior) */}
-      <Box
-        size={[W + 2 * T, 0.12, D + 2 * T]}
-        position={[0, H + 0.06, 0]}
-        color={PALETTE.trim}
-        shadow={false}
-      />
+      <group name="world-room-ceiling">
+        <Box
+          size={[W + 2 * T, 0.12, D + 2 * T]}
+          position={[0, H + 0.06, 0]}
+          color={PALETTE.trim}
+          shadow={false}
+        />
+      </group>
 
       {/* North wall */}
       <group position={[0, 0, -D / 2 - T / 2]}>
@@ -690,6 +692,10 @@ export interface RoomProps {
   projectorSlideIndex?: number;
   onCycleProjectorSlide?: () => void;
   caffeinated?: boolean;
+  tvPoweredOn?: boolean;
+  tvChannelIndex?: number;
+  tvIsStatic?: boolean;
+  tvCctvExpanded?: boolean;
 }
 
 export function Room({
@@ -701,7 +707,11 @@ export function Room({
   systemMetrics = null,
   projectorSlideIndex = 0,
   onCycleProjectorSlide,
-  caffeinated = false
+  caffeinated = false,
+  tvPoweredOn = true,
+  tvChannelIndex,
+  tvIsStatic,
+  tvCctvExpanded
 }: RoomProps): React.JSX.Element {
   const { depth: D } = ROOM;
   const effectiveBounds = useMemo(
@@ -762,7 +772,17 @@ export function Room({
         metrics={systemMetrics}
         onCycleSlide={onCycleProjectorSlide}
       />
-      <BreakroomProps caffeinated={caffeinated} />
+      <BreakroomProps
+        caffeinated={caffeinated}
+        tvPoweredOn={tvPoweredOn}
+        tvChannelIndex={tvChannelIndex}
+        tvIsStatic={tvIsStatic}
+        agents={agents}
+        tasks={tasks}
+        systemMetrics={systemMetrics}
+        weather={weather}
+        tvCctvExpanded={tvCctvExpanded}
+      />
 
       {effectiveBounds.map((bound) => (
         <React.Fragment key={bound.ws.deskId}>

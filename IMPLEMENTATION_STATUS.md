@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** Complete — `P00`–`P18` (all MVP and P18 Multi-Room Office Expansion phases complete)
-- **Last completed phase:** P18.4 — Creature Waypoint Navigation & Breakroom Idling (`phases/P18-multi-room-expansion.md`) (2026-11-18)
-- **Overall status:** MVP (`P00`–`P17`) and P18 Multi-Room Office Expansion (`P18.1`–`P18.4`) complete (4/4 sub-phases complete)
+- **Current phase:** In progress — `P19` Breakroom Interactive Multi-Channel TV & CCTV System (`phases/P19-breakroom-tv.md`)
+- **Last completed phase:** P19.3 — Spatial Proximity Audio & TV Sound Synthesis (`phases/P19-breakroom-tv.md`) (2026-11-19)
+- **Overall status:** MVP (`P00`–`P17`) and P18 (`P18.1`–`P18.4`) complete; P19 in progress (3/4 sub-phases complete)
 - **Last verified commit:** `8278c40` — Doorframe colliders and breakroom agent overlap fix verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
@@ -161,10 +161,29 @@
   - Created `client/src/world/BreakroomProps.tsx` rendering the interactable espresso bar (`breakroom-coffee-1`), ceramic coffee mugs, water cooler (`breakroom-water-cooler-1`), and beanbags (`breakroom-beanbag-1`, `breakroom-beanbag-2`).
   - Added `'brew'` procedural audio recipe in `client/src/audio/soundEngine.ts` and `PlayerBuffStore` / `triggerCoffeeMachineInteraction` in `client/src/world/navGraph.ts`, applying a 30-second `caffeinated` buff (`+20%` walk speed: `PLAYER.walkSpeed * 1.2`) with 3D speed trails in `client/src/world/Player.tsx` and HUD status pill in `client/src/world/OfficeWorld.tsx`.
   - Verified with automated pathfinding, autonomous state machine, coffee machine buff, and R3F+Rapier scene tests in `client/src/world/navGraph.test.ts` and `client/src/world/interactiveProps.test.tsx`.
+- **P19.1 — Breakroom TV 3D Model, Screen Geometry & Spatial Placement:**
+  - Registered `BREAKROOM_TV` (`id: 'tv-breakroom-1'`, `position: [5.0, 1.85, 14.85]`, `rotation: [0, 0, 0]`, `size: [1.5, 0.95, 0.22]`, `interactionRadius: 3.0`) and `INTERACTABLES` in `client/src/world/worldConfig.ts`.
+  - Built `BreakroomTvModel` in `client/src/world/BreakroomProps.tsx` with a stylized charcoal/dark-walnut casing (`#2C3E50`), beveled bezel (`#34495E`), rounded corner bumpers, subtly curved forward display pane with emissive backlight and CRT scanline sheen, two angled chrome bunny-ear antenna rods, retro rotary channel/volume knobs, glowing power indicator LED (green when ON, dim red in standby), Rapier `CuboidCollider`, and 3D `<Html>` label (`"Change Channel (E)"`).
+  - Added `'breakroom-tv'` (`tv-breakroom-1`) targeting handler, per-interactable `interactionRadius` support in `findTarget`, `isInteractable` helper, and `"Change TV Channel"` / `"Turn On TV"` prompt resolution in `client/src/world/interaction.ts`.
+  - Verified with unit, raycast targeting from beanbags, and R3F+Rapier scene mounting tests in `client/src/world/interactiveProps.test.tsx`.
+- **P19.2 — Multi-Channel Rendering Engine (CCTV, Parody News, Lo-Fi Media):**
+  - Implemented `TvChannelManager` (`client/src/world/tv/TvChannelManager.ts`) managing the 4-state channel cycle (`[CCTV Feed]` (`0`) ➔ `[Office News]` (`1`) ➔ `[Lo-Fi Media]` (`2`) ➔ `[Standby / Off]` (`3`) ➔ `[CCTV Feed]` (`0`)), `cycleChannel()` state wrapping, 150ms white-noise static burst transition (`STATIC_TRANSITION_DURATION_MS = 150`, procedural `DataTexture` & GLSL `ShaderMaterial`), and leak-free disposal of registered `WebGLRenderTarget`s and textures.
+  - Built Channel 1 (`client/src/world/tv/CctvChannel.tsx`) with a secondary `THREE.PerspectiveCamera` anchored at `[0, 5.5, -5.5]` angled down at `45°` across the Main Open Office, rendering at `512×288` into an offscreen `THREE.WebGLRenderTarget` with monochrome green surveillance styling, `REC ● YYYY-MM-DD HH:MM:SS` digital timestamp HUD, and CRT scanlines.
+  - Built Channel 2 (`client/src/world/tv/NewsTickerChannel.tsx`) rendering an offscreen `512×288` HTML5 2D `<canvas>` to `THREE.CanvasTexture` with an animated cartoon news anchor silhouette, glowing `"LIVE"` broadcast bug, and lower-third scrolling ticker populated from truthful backend state (`BREAKING`, `DATABASE WATCH`, `WEATHER RADAR`).
+  - Built Channel 3 (`client/src/world/tv/MediaStreamChannel.tsx`) rendering an animated `512×288` color-shifting synthwave visualizer with floating low-poly geometric patterns and equalizer bars to `THREE.CanvasTexture`.
+  - Bound `BreakroomTvModel` screen material (`client/src/world/BreakroomProps.tsx`) and `[E]` interaction cycling (`client/src/world/OfficeWorld.tsx`, `client/src/world/Room.tsx`) to the active channel texture and 150ms static burst shader plane, throttled the offscreen CCTV pass to authentic ~15 FPS (`CCTV_THROTTLE_INTERVAL_MS = 66ms`) to eliminate GPU lag and maintain smooth 60 FPS movement, added Hold `[E]` (>240ms) enlarged 70% viewport surveillance monitor overlay, and verified with unit and R3F+Rapier disposal tests in `client/src/world/tv/tvChannels.test.ts`.
+- **P19.3 — Spatial Proximity Audio & TV Sound Synthesis:**
+  - Defined TV procedural audio recipes in `client/src/audio/soundEngine.ts`: `'tv_switch'` (crisp tactile relay click), `'tv_static'` (120ms filtered white-noise burst), `'tv_news_jingle'` (upbeat 4-note synthesizer chime), and `'tv_lofi_hum'` (warm low-frequency background ambient drone).
+  - Added Breakroom TV 3D spatial attenuation equation (`calculateTvSpatialVolume(playerX, playerZ, tvX, tvZ)`) with full volume within 2.5m, logarithmic/linear dropoff, and complete fadeout to `0.0` at or beyond 9.0m (outside the Breakroom doorway into the hallway and main office).
+  - Routed all TV audio nodes through a dedicated `tvGain: GainNode` in `SoundEngine` connected to `master`, dynamically modulating spatial gain and instantly halting/muting TV audio when switching to Standby (`channel === 'off'` / `poweredOn = false`) or toggling global mute.
+  - Updated `client/src/world/WorldAudio.tsx` to continuously calculate player-to-TV distance, modulate TV gain, sync active channels, and trigger periodic Lo-Fi ambient drone playback (`TV_LOFI_INTERVAL_S = 0.35`) while in range.
+  - Enhanced TV channel cycling in `client/src/world/OfficeWorld.tsx` with tactile relay click (`tv_switch`), static burst sound (`tv_static`), and upbeat news chime (`tv_news_jingle`) on news channel selection.
+  - Integrated real YouTube Lo-Fi Radio streaming (`client/src/audio/youtubeAudio.ts`, `client/index.html`, `client/src/world/WorldAudio.tsx`) supporting Lofi Girl / chill stations with 3D spatial proximity volume control (0–100), automatic mute/standby pausing, and fixed Channel 3 synthwave visualizer animation on `client/src/world/tv/MediaStreamChannel.tsx`.
+  - Verified with unit and Web Audio GainNode test suite in `client/src/audio/soundEngine.test.tsx` and `client/src/audio/youtubeAudio.test.ts` (19/19 tests passing).
 
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. All phases (`P00`–`P18.4`) are complete. Optional manual walkthrough in a live browser (`npm run build && npm start -w @creature/server`) to preview Breakroom idling, Conference Room meetings, and the Espresso Bar speed buff.
+1. Implement **Phase 19.4: Autonomous Creature Breakroom TV Watching & Speech Reactions** in `phases/P19-breakroom-tv.md` (`client/src/world/navGraph.ts`, `client/src/world/CreatureModel.tsx`, `client/src/world/InteractionLayer.tsx`, and `client/src/world/navGraph.test.ts`).

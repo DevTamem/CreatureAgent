@@ -84,8 +84,9 @@ Implement a multi-channel TV screen manager supporting live channel surfing acro
 
 #### 📹 Channel 1: Live CCTV Surveillance Feed
 - **Camera Anchor:** Mounted at `[0, 5.5, -5.5]` in the Main Open Office, angled down at `45°` looking across Workstations 1–4, the Task Board, and the hallway.
-- **Render Pipeline:** Secondary `THREE.PerspectiveCamera` rendering at `512×288` resolution into an offscreen `THREE.WebGLRenderTarget`.
+- **Render Pipeline:** Secondary `THREE.PerspectiveCamera` rendering at `512×288` resolution into an offscreen `THREE.WebGLRenderTarget`, throttled to an authentic ~15 FPS security camera framerate (`CCTV_THROTTLE_INTERVAL_MS = 66ms`) to prevent GPU draw-call spikes and maintain 60 FPS player movement.
 - **Surveillance Styling:** Monochrome green-tinted security camera palette, retro digital timestamp HUD (`REC ● 2026-11-19 17:58:12`), and subtle CRT scanlines.
+- **Enlarged Tactical View:** Holding `[E]` on the TV brings up a 70% viewport surveillance monitor overlay directly in front of the player's view with `[RELEASE E TO EXIT]` prompt. Quick tapping `[E]` (<240ms) cycles channels.
 
 #### 📰 Channel 2: AI Office Parody News Network (CNN / Breaking News)
 - **Render Pipeline:** Offscreen HTML5 2D `<canvas>` rendered to `THREE.CanvasTexture`.
@@ -174,12 +175,12 @@ Update creature breakroom navigation and idling state machines so agents loungin
 
 ## 🏁 Phase 19 Acceptance Criteria Checklist
 
-- [ ] Low-poly retro cartoon television mounted on Breakroom South wall at `[5.0, 1.85, 14.85]`.
-- [ ] Interaction raycast identifies TV within `3.0m`, shows contextual pointing animation, and prompts `[E] Change Channel`.
-- [ ] Channel 1 streams live secondary camera CCTV surveillance of Main Office in real time.
-- [ ] Channel 2 displays animated 2D canvas parody news ticker fed from real backend data.
-- [ ] Channel 3 displays relaxing Lo-Fi cartoon media texture.
-- [ ] Channel switching features tactile audio click and 150ms scanline static transition.
-- [ ] 3D spatial proximity audio attenuates smoothly and fades to zero outside the Breakroom doorway.
+- [x] Low-poly retro cartoon television mounted on Breakroom South wall at `[5.0, 1.85, 14.85]`.
+- [x] Interaction raycast identifies TV within `3.0m`, shows contextual pointing animation, and prompts `[E] Change Channel`.
+- [x] Channel 1 streams live secondary camera CCTV surveillance of Main Office in real time.
+- [x] Channel 2 displays animated 2D canvas parody news ticker fed from real backend data.
+- [x] Channel 3 displays relaxing Lo-Fi cartoon media texture.
+- [x] Channel switching features tactile audio click and 150ms scanline static transition.
+- [x] 3D spatial proximity audio attenuates smoothly and fades to zero outside the Breakroom doorway.
 - [ ] Idle creatures in beanbags sit facing the TV and occasionally trigger contextual speech bubbles.
 - [ ] `npm run lint`, `npm run typecheck`, `npm run build`, and all Vitest suites pass with zero regressions.

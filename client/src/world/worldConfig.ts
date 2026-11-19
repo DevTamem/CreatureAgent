@@ -655,6 +655,28 @@ export const BREAKROOM_BEANBAGS: readonly BreakroomBeanbagDef[] = [
 export const CAFFEINATED_BUFF_DURATION_MS = 30_000;
 export const CAFFEINATED_SPEED_MULTIPLIER = 1.2;
 
+/**
+ * Wall-mounted retro/cartoon television on the Breakroom South wall (`tv-breakroom-1`),
+ * facing North toward the beanbag lounge (P19.1).
+ */
+export const BREAKROOM_TV = {
+  id: 'tv-breakroom-1',
+  position: [5.0, 1.85, 14.85] as Vec3,
+  rotation: [0, 0, 0] as Vec3,
+  /** Full size: [width (1.5m), height (0.95m), depth (0.22m)] — 16:9 widescreen with chunky bezel. */
+  size: [1.5, 0.95, 0.22] as Vec3,
+  interactionRadius: 3.0
+} as const;
+
+/** Static interactable prop registry across all office rooms. */
+export const INTERACTABLES = {
+  TASK_BOARD,
+  SERVER_TERMINAL,
+  PROJECTOR_SCREEN,
+  BREAKROOM_COFFEE,
+  BREAKROOM_TV
+} as const;
+
 /* ---------------- Pure movement / camera logic ---------------- */
 
 export function clampPitch(pitch: number): number {

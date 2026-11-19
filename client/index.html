@@ -7,6 +7,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Off-screen container for YouTube Lo-Fi Radio Player (P19.3) -->
+    <div
+      id="lofi-yt-host"
+      style="position: fixed; left: -9999px; top: -9999px; width: 200px; height: 200px; pointer-events: none;"
+    >
+      <div id="lofi-yt-player"></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

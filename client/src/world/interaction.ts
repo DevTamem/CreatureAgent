@@ -6,11 +6,13 @@
  */
 import {
   BREAKROOM_COFFEE,
+  BREAKROOM_TV,
   BREAKROOM_WATER_COOLER,
   CONFERENCE_TABLE,
   DESK_DIMENSIONS,
   INTERACTION_RANGE,
   PLANTERS,
+  PLAYER,
   PROJECTOR_SCREEN,
   ROOM,
   SERVER_RACKS,
@@ -28,7 +30,8 @@ export type InteractableType =
   | 'desk'
   | 'server-terminal'
   | 'projector-screen'
-  | 'breakroom-coffee';
+  | 'breakroom-coffee'
+  | 'breakroom-tv';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
 export interface Obb {
@@ -45,6 +48,8 @@ export interface Interactable {
   box: Obb;
   /** Occluder that must be ignored when testing line of sight to this interactable. */
   ignoreOccluderId: string | null;
+  /** Optional per-object interaction range override (m), e.g. 3.0m for Breakroom TV. */
+  interactionRadius?: number;
 }
 
 export interface Occluder {
@@ -313,6 +318,23 @@ export function buildInteractables(
     },
     ignoreOccluderId: BREAKROOM_COFFEE.id
   });
+  list.push({
+    id: BREAKROOM_TV.id,
+    type: 'breakroom-tv',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: BREAKROOM_TV.position,
+      half: [
+        BREAKROOM_TV.size[0] / 2,
+        BREAKROOM_TV.size[1] / 2,
+        BREAKROOM_TV.size[2] / 2
+      ],
+      rotY: BREAKROOM_TV.rotation[1]
+    },
+    ignoreOccluderId: null,
+    interactionRadius: BREAKROOM_TV.interactionRadius
+  });
   return list;
 }
 
@@ -335,7 +357,8 @@ export function segmentBlocked(
 }
 
 /**
- * Picks the nearest interactable hit by the camera-center ray that is within `range`,
+ * Picks the nearest interactable hit by the camera-center ray that is within `range`
+ * (or the interactable's own `interactionRadius` when default `INTERACTION_RANGE` is used),
  * inside the room and not occluded by furniture.
  */
 export function findTarget(
@@ -348,8 +371,12 @@ export function findTarget(
   const dir = normalize(direction);
   let best: TargetHit | null = null;
   for (const it of interactables) {
+    const maxDist =
+      range === INTERACTION_RANGE && it.interactionRadius !== undefined
+        ? it.interactionRadius
+        : range;
     const t = rayObb(origin, dir, it.box, AIM_PAD);
-    if (t === null || t > range) continue;
+    if (t === null || t > maxDist) continue;
     if (best && t >= best.distance) continue;
     const hitPoint: Vec3 = [origin[0] + dir[0] * t, origin[1] + dir[1] * t, origin[2] + dir[2] * t];
     if (!insideRoom(hitPoint)) continue;
@@ -357,6 +384,37 @@ export function findTarget(
     best = { interactable: it, distance: t };
   }
   return best;
+}
+
+/**
+ * Checks whether an interactable is targetable from `origin` within its interaction radius.
+ * Accepts either a ray `direction` vector or an interactable `id` (e.g. `'tv-breakroom-1'`).
+ */
+export function isInteractable(
+  origin: Vec3,
+  directionOrId: Vec3 | string = BREAKROOM_TV.id,
+  interactables: readonly Interactable[] = buildInteractables(new Map()),
+  occluders: readonly Occluder[] = buildOccluders(),
+  expectedId?: string
+): boolean {
+  const eyeOrigin: Vec3 =
+    origin[1] <= 0.1 ? [origin[0], PLAYER.eyeHeight, origin[2]] : origin;
+
+  if (typeof directionOrId === 'string') {
+    const targetIt = interactables.find((it) => it.id === directionOrId);
+    if (!targetIt) return false;
+    const dir: Vec3 = [
+      targetIt.box.center[0] - eyeOrigin[0],
+      targetIt.box.center[1] - eyeOrigin[1],
+      targetIt.box.center[2] - eyeOrigin[2]
+    ];
+    const hit = findTarget(eyeOrigin, dir, interactables, occluders);
+    return hit !== null && hit.interactable.id === directionOrId;
+  }
+
+  const hit = findTarget(eyeOrigin, directionOrId, interactables, occluders);
+  if (!hit) return false;
+  return expectedId ? hit.interactable.id === expectedId : true;
 }
 
 /* ---------------- Registry: interactable type -> panel request ---------------- */
@@ -368,7 +426,8 @@ export type InteractionPanelKind =
   | 'desk_info'
   | 'server_terminal'
   | 'projector_cycle'
-  | 'coffee_brew';
+  | 'coffee_brew'
+  | 'tv_channel';
 
 export interface InteractionRequest {
   kind: InteractionPanelKind;
@@ -379,6 +438,7 @@ export interface InteractionRequest {
 
 export interface InteractionContext {
   agentName?: string | null;
+  tvPoweredOn?: boolean;
 }
 
 interface RegistryEntry {
@@ -416,6 +476,10 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
   'breakroom-coffee': {
     prompt: () => 'Brew Espresso (+20% Speed Buff)',
     panel: () => 'coffee_brew'
+  },
+  'breakroom-tv': {
+    prompt: ({ tvPoweredOn }) => (tvPoweredOn === false ? 'Turn On TV' : 'Change TV Channel'),
+    panel: () => 'tv_channel'
   }
 };
 

@@ -10,19 +10,22 @@ import {
   buildOccluders,
   findTarget,
   interactionPrompt,
+  isInteractable,
   resolveInteraction
 } from './interaction.js';
 import {
   BREAKROOM_BEANBAGS,
   BREAKROOM_COFFEE,
+  BREAKROOM_TV,
   BREAKROOM_WATER_COOLER,
+  INTERACTABLES,
   PROJECTOR_SCREEN,
   PROJECTOR_SLIDES,
   SERVER_RACKS,
   SERVER_TERMINAL,
   type Vec3
 } from './worldConfig.js';
-import { BreakroomProps } from './BreakroomProps.js';
+import { BreakroomProps, BreakroomTvModel } from './BreakroomProps.js';
 import { WorldCreatures } from './InteractionLayer.js';
 import {
   RACK_LED_INSTANCE_COUNT,
@@ -382,6 +385,143 @@ describe('Phase 18.3 — Server Room Telemetry & Conference Room Projector', () 
     expect(creatureNode?.userData.isWalking).toBe(true);
     // Creature has moved south (+Z) and east (+X) from desk-1-seat [-4, 0, -3.9]
     expect(creatureNode!.position.z).toBeGreaterThan(-3.9);
+
+    root.unmount();
+  });
+});
+
+describe('Phase 19.1 — Breakroom TV 3D Model, Screen Geometry & Spatial Placement', () => {
+  const occluders = buildOccluders();
+  const interactables = buildInteractables(new Map());
+
+  it('registers BREAKROOM_TV in worldConfig INTERACTABLES with 16:9 widescreen dimensions, South wall coordinates, and 3.0m radius', () => {
+    expect(BREAKROOM_TV.id).toBe('tv-breakroom-1');
+    expect(BREAKROOM_TV.position).toEqual([5.0, 1.85, 14.85]);
+    expect(BREAKROOM_TV.rotation).toEqual([0, 0, 0]);
+    expect(BREAKROOM_TV.size).toEqual([1.5, 0.95, 0.22]);
+    expect(BREAKROOM_TV.interactionRadius).toBe(3.0);
+    expect(INTERACTABLES.BREAKROOM_TV).toEqual(BREAKROOM_TV);
+  });
+
+  it('identifies tv-breakroom-1 within 3.0m from Breakroom beanbags via isInteractable and findTarget', () => {
+    for (const beanbag of BREAKROOM_BEANBAGS) {
+      expect(isInteractable(beanbag.position, 'tv-breakroom-1', interactables, occluders)).toBe(
+        true
+      );
+      const eye: Vec3 = [beanbag.position[0], 1.65, beanbag.position[2]];
+      const dir: Vec3 = [
+        BREAKROOM_TV.position[0] - eye[0],
+        BREAKROOM_TV.position[1] - eye[1],
+        BREAKROOM_TV.position[2] - eye[2]
+      ];
+      expect(isInteractable(eye, dir, interactables, occluders, 'tv-breakroom-1')).toBe(true);
+
+      const hit = findTarget(eye, dir, interactables, occluders);
+      expect(hit).not.toBeNull();
+      expect(hit?.interactable.id).toBe('tv-breakroom-1');
+      expect(hit?.interactable.type).toBe('breakroom-tv');
+      expect(hit!.distance).toBeLessThanOrEqual(3.0);
+      expect(interactionPrompt(hit!.interactable)).toBe('Change TV Channel');
+      expect(interactionPrompt(hit!.interactable, { tvPoweredOn: false })).toBe('Turn On TV');
+      expect(resolveInteraction(hit!.interactable)).toMatchObject({
+        kind: 'tv_channel',
+        interactableId: 'tv-breakroom-1'
+      });
+    }
+
+    // Beyond 3.0m radius (e.g., from the Breakroom north doorway at Z = 7.6) returns false
+    expect(isInteractable([5.0, 1.65, 7.6], 'tv-breakroom-1', interactables, occluders)).toBe(
+      false
+    );
+  });
+
+  it('mounts BreakroomTvModel in R3F + Rapier with stylized casing, screen glass, scanlines, bunny-ear antenna, knobs, power LED, and collider boundaries', async () => {
+    const canvas = document.createElement('canvas');
+    const root = createRoot(canvas);
+    const scene = new THREE.Scene();
+
+    await root.configure({
+      gl: makeMockRenderer(canvas),
+      scene,
+      size: { width: 800, height: 600, top: 0, left: 0 },
+      frameloop: 'never'
+    });
+
+    const renderTv = async (poweredOn: boolean) => {
+      await act(async () => {
+        root.render(
+          <Suspense fallback={null}>
+            <Physics gravity={[0, -12, 0]} debug={false} timeStep="vary">
+              <BreakroomTvModel poweredOn={poweredOn} />
+            </Physics>
+          </Suspense>
+        );
+      });
+    };
+
+    await renderTv(true);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 200));
+    });
+    await act(async () => {
+      advance(performance.now());
+    });
+
+    const tvNode = scene.getObjectByName(BREAKROOM_TV.id);
+    expect(tvNode).toBeDefined();
+    expect(tvNode?.position.x).toBeCloseTo(5.0, 4);
+    expect(tvNode?.position.y).toBeCloseTo(1.85, 4);
+    expect(tvNode?.position.z).toBeCloseTo(14.85, 4);
+    expect(tvNode?.userData).toMatchObject({
+      testId: 'world-tv-breakroom-1',
+      interactableId: 'tv-breakroom-1',
+      poweredOn: true,
+      size: [1.5, 0.95, 0.22]
+    });
+
+    // Verify casing (#2C3E50) and bezel (#34495E) meshes & materials
+    const casingMesh = scene.getObjectByName('world-tv-casing') as THREE.Mesh | undefined;
+    expect(casingMesh).toBeDefined();
+    expect((casingMesh?.material as THREE.MeshStandardMaterial).color.getHexString()).toBe(
+      '2c3e50'
+    );
+    const bezelMesh = scene.getObjectByName('world-tv-bezel') as THREE.Mesh | undefined;
+    expect(bezelMesh).toBeDefined();
+    expect((bezelMesh?.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('34495e');
+
+    // Verify screen glass, scanlines, bunny-ear antenna rods, rotary knobs, and glowing green power LED
+    expect(scene.getObjectByName('world-tv-screen')).toBeDefined();
+    expect(scene.getObjectByName('world-tv-screen-glass')).toBeDefined();
+    expect(scene.getObjectByName('world-tv-scanlines')?.children.length).toBeGreaterThanOrEqual(4);
+    expect(scene.getObjectByName('world-tv-antenna')).toBeDefined();
+    expect(scene.getObjectByName('world-tv-antenna-rod-left')).toBeDefined();
+    expect(scene.getObjectByName('world-tv-antenna-rod-right')).toBeDefined();
+    expect(scene.getObjectByName('world-tv-channel-knob')).toBeDefined();
+    expect(scene.getObjectByName('world-tv-volume-knob')).toBeDefined();
+
+    const powerLedOn = scene.getObjectByName('world-tv-power-led');
+    expect(powerLedOn?.userData).toMatchObject({
+      poweredOn: true,
+      ledState: 'on',
+      color: '#22c55e'
+    });
+
+    // Verify TV bounding box stays strictly within Breakroom south wall collider boundaries
+    const tvIt = interactables.find((it) => it.id === BREAKROOM_TV.id)!;
+    expect(tvIt.box.center).toEqual([5.0, 1.85, 14.85]);
+    expect(tvIt.box.half).toEqual([0.75, 0.475, 0.11]);
+    expect(tvIt.box.center[2] + tvIt.box.half[2]).toBeLessThan(15.0);
+
+    // Switch TV to standby (poweredOn = false) and verify dim red LED
+    await renderTv(false);
+    await act(async () => {
+      advance(performance.now() + 16);
+    });
+    expect(scene.getObjectByName('world-tv-power-led')?.userData).toMatchObject({
+      poweredOn: false,
+      ledState: 'standby',
+      color: '#991b1b'
+    });
 
     root.unmount();
   });
