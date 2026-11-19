@@ -1,9 +1,10 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
-import type { Agent, Desk, Task } from '@creature/shared';
+import type { Agent, Desk, SystemMetrics, Task } from '@creature/shared';
 import { Player } from './Player.js';
 import { Room } from './Room.js';
+import { nextProjectorSlideIndex } from './ConferenceRoomProps.js';
 import { TargetHighlight, TargetingSystem, WorldCreatures } from './InteractionLayer.js';
 import {
   buildInteractables,
@@ -14,12 +15,19 @@ import {
 } from './interaction.js';
 import type { Interactable, InteractionRequest } from './interaction.js';
 import { bindWorkstationsToBackend } from './workstationBinding.js';
-import { PALETTE, PLAYER, resolveWorkstations } from './worldConfig.js';
+import { PLAYER, resolveWorkstations, type Vec3 } from './worldConfig.js';
 import { WorldAudio } from './WorldAudio.js';
 import { buildStatusMap, detectStatusChimes } from './feedback.js';
 import type { StatusMap } from './feedback.js';
 import { clampVolume, DEFAULT_SOUND_VOLUME, soundEngine } from '../audio/soundEngine.js';
 import type { AudioPreferences } from '../audio/soundEngine.js';
+import { formatTimeOfDayClock, type TimeMode } from './environmentConfig.js';
+import { DayNightCycleTicker, useDayNightCycle } from './useDayNightCycle.js';
+import {
+  playerBuffStore,
+  triggerCoffeeMachineInteraction,
+  type PlayerBuffSnapshot
+} from './navGraph.js';
 
 export function isWebGLAvailable(): boolean {
   try {
@@ -102,6 +110,12 @@ export interface OfficeWorldProps {
   desks?: readonly Desk[];
   agents?: readonly Agent[];
   tasks?: readonly Task[];
+  /** Live backend system telemetry (CPU, memory RSS, SQLite DB size) for Server Room & Conference Room (P18.3). */
+  systemMetrics?: SystemMetrics | null;
+  /** Controlled or initial Conference Room projector slide index (0..2). */
+  projectorSlideIndex?: number;
+  /** Called when the Conference Room projector slide cycles. */
+  onProjectorSlideChange?: (nextSlideIndex: number) => void;
   /** Called once per activation; the host opens the matching shared panel. */
   onInteract?: (request: InteractionRequest) => void;
   /** Persisted sound preferences (mute + volume). */
@@ -133,6 +147,9 @@ export function OfficeWorld({
   desks = EMPTY_DESKS,
   agents = EMPTY_AGENTS,
   tasks = EMPTY_TASKS,
+  systemMetrics = null,
+  projectorSlideIndex: controlledSlideIndex,
+  onProjectorSlideChange,
   onInteract,
   audio = DEFAULT_AUDIO,
   onAudioChange
@@ -144,7 +161,47 @@ export function OfficeWorld({
   const [sensitivity, setSensitivity] = useState<number>(PLAYER.defaultSensitivity);
   const [targetId, setTargetId] = useState<string | null>(null);
   const [pointTrigger, setPointTrigger] = useState(0);
+  const [internalSlideIndex, setInternalSlideIndex] = useState(0);
+  const [buffState, setBuffState] = useState<PlayerBuffSnapshot>(() =>
+    playerBuffStore.getState()
+  );
+  const [creaturePositions, setCreaturePositions] = useState<ReadonlyMap<string, Vec3>>(
+    () => new Map()
+  );
+  const projectorSlideIndex = controlledSlideIndex ?? internalSlideIndex;
+
+  useEffect(() => {
+    return playerBuffStore.subscribe((snap) => setBuffState(snap));
+  }, []);
+
+  useEffect(() => {
+    if (!buffState.caffeinated) return;
+    const interval = setInterval(() => {
+      setBuffState(playerBuffStore.getState());
+    }, 500);
+    return () => clearInterval(interval);
+  }, [buffState.caffeinated]);
+
+  const cycleProjectorSlide = useCallback(() => {
+    const next = nextProjectorSlideIndex(projectorSlideIndex);
+    setInternalSlideIndex(next);
+    onProjectorSlideChange?.(next);
+  }, [onProjectorSlideChange, projectorSlideIndex]);
   const handleLock = useCallback((v: boolean) => setLocked(v), []);
+  const {
+    mode: timeMode,
+    timeOfDay,
+    weather,
+    atmosphere,
+    setMode: setTimeMode,
+    setTimeOfDay,
+    toggleWeather,
+    stepFrame
+  } = useDayNightCycle({
+    initialMode: 'fixed',
+    initialTimeOfDay: 0.5,
+    initialWeather: 'clear'
+  });
 
   const workstations = useMemo(() => resolveWorkstations(desks), [desks]);
   const boundWorkstations = useMemo(
@@ -159,8 +216,8 @@ export function OfficeWorld({
         byDesk.set(b.ws.deskId, b.agent.id);
       }
     }
-    return buildInteractables(byDesk, workstations);
-  }, [boundWorkstations, workstations]);
+    return buildInteractables(byDesk, workstations, creaturePositions);
+  }, [boundWorkstations, creaturePositions, workstations]);
 
   const interactActive = locked && !overlayOpen;
   const target = interactActive ? (interactables.find((i) => i.id === targetId) ?? null) : null;
@@ -181,9 +238,18 @@ export function OfficeWorld({
     const now = performance.now();
     if (now - lastActivation.current < ACTIVATION_COOLDOWN_MS) return;
     lastActivation.current = now;
+    const resolved = resolveInteraction(current);
+    if (resolved.kind === 'coffee_brew') {
+      triggerCoffeeMachineInteraction(soundEngine, playerBuffStore);
+      onInteractRef.current?.(resolved);
+      return;
+    }
     soundEngine.play('activate');
-    onInteractRef.current?.(resolveInteraction(current));
-  }, []);
+    if (resolved.kind === 'projector_cycle') {
+      cycleProjectorSlide();
+    }
+    onInteractRef.current?.(resolved);
+  }, [cycleProjectorSlide]);
 
   // Subtle hover pop when the crosshair lands on a new interactable.
   useEffect(() => {
@@ -271,19 +337,42 @@ export function OfficeWorld({
             });
           }}
         >
-          <color attach="background" args={[PALETTE.sky]} />
+          <color attach="background" args={[atmosphere.skyColor]} />
+          <DayNightCycleTicker mode={timeMode} onStepFrame={stepFrame} />
           <Suspense fallback={null}>
-            <WorldAudio boundWorkstations={boundWorkstations} audio={audio} enabled={interactActive} />
+            <WorldAudio
+              boundWorkstations={boundWorkstations}
+              audio={audio}
+              enabled={interactActive}
+              weather={weather}
+            />
             <Physics gravity={[0, -12, 0]} debug={debug} timeStep="vary">
-              <Room boundWorkstations={boundWorkstations} />
+              <Room
+                boundWorkstations={boundWorkstations}
+                atmosphere={atmosphere}
+                weather={weather}
+                agents={agents}
+                tasks={tasks}
+                systemMetrics={systemMetrics}
+                projectorSlideIndex={projectorSlideIndex}
+                onCycleProjectorSlide={cycleProjectorSlide}
+                caffeinated={buffState.caffeinated}
+              />
               <Player
                 sensitivity={sensitivity}
                 overlayOpen={overlayOpen}
                 onLockChange={handleLock}
                 pointTrigger={pointTrigger}
+                caffeinated={buffState.caffeinated}
               />
             </Physics>
-            <WorldCreatures boundWorkstations={boundWorkstations} occluders={occluders} />
+            <WorldCreatures
+              boundWorkstations={boundWorkstations}
+              agents={agents}
+              tasks={tasks}
+              occluders={occluders}
+              onCreaturePositionsChange={setCreaturePositions}
+            />
             <TargetingSystem
               enabled={interactActive}
               interactables={interactables}
@@ -367,6 +456,50 @@ export function OfficeWorld({
           >
             Colliders (F3)
           </button>
+          <label>
+            Cycle
+            <select
+              value={timeMode}
+              onChange={(e) => setTimeMode(e.target.value as TimeMode)}
+              aria-label="Day/night cycle mode"
+              data-testid="world-time-mode-select"
+            >
+              <option value="fixed">Fixed</option>
+              <option value="accelerated">Accelerated (10m)</option>
+              <option value="realtime">Real-time</option>
+            </select>
+          </label>
+          <label>
+            Time ({formatTimeOfDayClock(timeOfDay)})
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={timeOfDay}
+              onChange={(e) => setTimeOfDay(Number(e.target.value))}
+              aria-label="Time of day"
+              data-testid="world-time-slider"
+            />
+          </label>
+          <button
+            type="button"
+            className="game-btn game-btn-xs game-btn-secondary"
+            aria-pressed={weather === 'rainy'}
+            onClick={toggleWeather}
+            data-testid="world-weather-toggle"
+          >
+            {weather === 'rainy' ? '🌧️ Rainy' : '☀️ Clear'}
+          </button>
+          {buffState.caffeinated && (
+            <span
+              className="game-pill"
+              data-testid="world-caffeinated-badge"
+              style={{ background: '#fef3c7', color: '#92400e', fontWeight: 700 }}
+            >
+              ☕ Caffeinated +20% ({Math.max(1, Math.ceil(buffState.remainingMs / 1000))}s)
+            </span>
+          )}
         </div>
       </div>
     </div>

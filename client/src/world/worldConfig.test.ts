@@ -2,15 +2,19 @@ import { describe, expect, it } from 'vitest';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
   DESK_DIMENSIONS,
+  DOORWAYS,
   LAYER,
   NO_KEYS,
   PLAYER,
   PLANTERS,
   ROOM,
+  ROOMS,
   WORKSTATIONS,
   applyMouseLook,
+  buildMultiRoomColliders,
   clampPitch,
   dampVelocity,
+  getRoomWallDoorwayOpenings,
   isOutOfBounds,
   keyToMove,
   pointInsideFurniture,
@@ -51,13 +55,59 @@ describe('worldConfig movement logic', () => {
     expect(first.x).toBeLessThan(3.2);
   });
 
-  it('maps keys and detects out-of-bounds', () => {
+  it('maps keys and detects out-of-bounds across multi-room layout', () => {
     expect(keyToMove('KeyW')).toBe('forward');
     expect(keyToMove('Space')).toBeNull();
     expect(isOutOfBounds({ x: 0, y: 1, z: 0 })).toBe(false);
+    // Conference Room
+    expect(isOutOfBounds({ x: -13, y: 1, z: -2 })).toBe(false);
+    // Server Room
+    expect(isOutOfBounds({ x: 13, y: 1, z: -3 })).toBe(false);
+    // Breakroom
+    expect(isOutOfBounds({ x: 5, y: 1, z: 11 })).toBe(false);
+    // Outside any room footprint (even if inside overall min/max X/Z bounding box)
+    expect(isOutOfBounds({ x: -13, y: 1, z: 11 })).toBe(true);
+    expect(isOutOfBounds({ x: 15, y: 1, z: 12 })).toBe(true);
     expect(isOutOfBounds({ x: 0, y: -5, z: 0 })).toBe(true);
     expect(isOutOfBounds({ x: 50, y: 1, z: 0 })).toBe(true);
     expect(isOutOfBounds({ x: NaN, y: 1, z: 0 })).toBe(true);
+  });
+});
+
+describe('Phase 18.1 multi-room spatial architecture & doorway alignment', () => {
+  it('defines all 4 connected rooms (main, conference, server, breakroom)', () => {
+    expect(ROOMS.map((r) => r.id)).toEqual(['main', 'conference', 'server', 'breakroom']);
+  });
+
+  it('matches doorway opening width and height on both connecting wall sides', () => {
+    for (const door of DOORWAYS) {
+      const fromRoom = ROOMS.find((r) => r.id === door.fromRoom);
+      const toRoom = ROOMS.find((r) => r.id === door.toRoom);
+      expect(fromRoom).toBeDefined();
+      expect(toRoom).toBeDefined();
+
+      const sides = ['north', 'south', 'west', 'east'] as const;
+      const fromOpenings = sides.flatMap((s) => getRoomWallDoorwayOpenings(fromRoom!, s, [door]));
+      const toOpenings = sides.flatMap((s) => getRoomWallDoorwayOpenings(toRoom!, s, [door]));
+
+      expect(fromOpenings).toHaveLength(1);
+      expect(toOpenings).toHaveLength(1);
+      expect(fromOpenings[0]!.w).toBe(door.width);
+      expect(toOpenings[0]!.w).toBe(door.width);
+      expect(fromOpenings[0]!.top - fromOpenings[0]!.bottom).toBe(door.height);
+      expect(toOpenings[0]!.top - toOpenings[0]!.bottom).toBe(door.height);
+
+      // Verify world-space opening center matches the doorway position after wall rotation
+      const isEastWest = door.rotationDeg === 90 || door.rotationDeg === 270;
+      if (isEastWest) {
+        // West/East walls are rotated by +PI/2 around Y, so local +X maps to world -Z
+        expect(fromRoom!.center[2] - fromOpenings[0]!.cx).toBeCloseTo(door.position[2]);
+        expect(toRoom!.center[2] - toOpenings[0]!.cx).toBeCloseTo(door.position[2]);
+      } else {
+        expect(fromRoom!.center[0] + fromOpenings[0]!.cx).toBeCloseTo(door.position[0]);
+        expect(toRoom!.center[0] + toOpenings[0]!.cx).toBeCloseTo(door.position[0]);
+      }
+    }
   });
 });
 
@@ -106,10 +156,6 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
     const groups = (m: number, f: number) => ((1 << (16 + m)) | (1 << f)) >>> 0;
     const worldG = groups(LAYER.WORLD, LAYER.PLAYER);
     const playerG = groups(LAYER.PLAYER, LAYER.WORLD);
-    const W = ROOM.width;
-    const D = ROOM.depth;
-    const H = ROOM.wallHeight;
-    const T = ROOM.wallThickness;
     const fixed = (hx: number, hy: number, hz: number, x: number, y: number, z: number, rotY = 0) => {
       const body = world.createRigidBody(
         RAPIER.RigidBodyDesc.fixed()
@@ -121,11 +167,16 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
         body
       );
     };
-    fixed(W / 2 + 2, 0.5, D / 2 + 2, 0, -0.5, 0);
-    fixed(W / 2 + T, H, T / 2, 0, H, -D / 2 - T / 2);
-    fixed(W / 2 + T, H, T / 2, 0, H, D / 2 + T / 2);
-    fixed(T / 2, H, D / 2 + T, -W / 2 - T / 2, H, 0);
-    fixed(T / 2, H, D / 2 + T, W / 2 + T / 2, H, 0);
+    for (const c of buildMultiRoomColliders(ROOMS, DOORWAYS)) {
+      fixed(
+        c.halfExtents[0],
+        c.halfExtents[1],
+        c.halfExtents[2],
+        c.position[0],
+        c.position[1],
+        c.position[2]
+      );
+    }
     for (const ws of WORKSTATIONS) {
       fixed(
         DESK_DIMENSIONS.width / 2,
@@ -179,10 +230,8 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
     }
   }
 
-  it('walking into each wall for a long time never leaves the room', async () => {
+  it('walking into each wall for a long time never leaves the multi-room bounds', async () => {
     const ctx = await buildWorld();
-    const hx = ROOM.width / 2;
-    const hz = ROOM.depth / 2;
     const dirs = [
       { x: 1, z: 0 },
       { x: -1, z: 0 },
@@ -194,11 +243,34 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
     for (const d of dirs) {
       drive(ctx, d, 12);
       const t = ctx.player.translation();
-      expect(Math.abs(t.x)).toBeLessThanOrEqual(hx - PLAYER.radius + 0.05);
-      expect(Math.abs(t.z)).toBeLessThanOrEqual(hz - PLAYER.radius + 0.05);
       expect(t.y).toBeGreaterThan(0.5);
       expect(isOutOfBounds(t)).toBe(false);
     }
+  });
+
+  it('walks smoothly through all 3 doorways into Conference Room, Server Room, and Breakroom', async () => {
+    const ctx = await buildWorld();
+
+    // 1. Walk West through door-conference ([-7, 0, -2]) into Conference Room
+    ctx.player.setTranslation({ x: -5, y: 0.92, z: -2 }, true);
+    drive(ctx, { x: -1, z: 0 }, 3);
+    const confPos = ctx.player.translation();
+    expect(confPos.x).toBeLessThan(-8.5);
+    expect(isOutOfBounds(confPos)).toBe(false);
+
+    // 2. Walk East through door-server ([7, 0, -3]) into Server Room
+    ctx.player.setTranslation({ x: 5, y: 0.92, z: -3 }, true);
+    drive(ctx, { x: 1, z: 0 }, 3);
+    const srvPos = ctx.player.translation();
+    expect(srvPos.x).toBeGreaterThan(8.5);
+    expect(isOutOfBounds(srvPos)).toBe(false);
+
+    // 3. Walk South through door-breakroom ([5, 0, 6]) into Breakroom
+    ctx.player.setTranslation({ x: 5, y: 0.92, z: 4 }, true);
+    drive(ctx, { x: 0, z: 1 }, 3);
+    const brkPos = ctx.player.translation();
+    expect(brkPos.z).toBeGreaterThan(7.5);
+    expect(isOutOfBounds(brkPos)).toBe(false);
   });
 
   it('cannot walk through a desk', async () => {

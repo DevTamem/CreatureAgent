@@ -18,6 +18,7 @@ import { ConfigService } from './services/configService.js';
 import { AgentService } from './services/agentService.js';
 import { TaskService } from './services/taskService.js';
 import { GithubService } from './services/githubService.js';
+import { SystemMetricsService } from './services/systemMetricsService.js';
 import { ProcessManager } from './process/processManager.js';
 import { TerminalSessionManager } from './terminal/index.js';
 import { AgentEventEmitter, type IAgentEventEmitter } from './domain/events.js';
@@ -29,6 +30,7 @@ export interface ServerDependencies {
   agentService?: AgentService;
   taskService?: TaskService;
   githubService?: GithubService;
+  systemMetricsService?: SystemMetricsService;
   processManager?: ProcessManager;
   sessionManager?: TerminalSessionManager;
   events?: IAgentEventEmitter;
@@ -44,6 +46,7 @@ export interface CreatureServer {
   agentService: AgentService;
   taskService: TaskService;
   githubService: GithubService;
+  systemMetricsService: SystemMetricsService;
   processManager: ProcessManager;
   sessionManager: TerminalSessionManager;
   events: IAgentEventEmitter;
@@ -124,11 +127,21 @@ export function createServer(
     dependencies.githubService ??
     new GithubService(workspaceRepo, configService, taskService, agentRepo);
 
+  // Initialize System Metrics Service (P18.3)
+  const systemMetricsService =
+    dependencies.systemMetricsService ??
+    new SystemMetricsService({
+      dbManager,
+      processManager,
+      agentService
+    });
+
   const app = createApp(config, {
     configService,
     agentService,
     taskService,
     githubService,
+    systemMetricsService,
     deskRepo
   });
   const httpServer = http.createServer(app);
@@ -198,6 +211,7 @@ export function createServer(
     agentService,
     taskService,
     githubService,
+    systemMetricsService,
     processManager,
     sessionManager,
     events,

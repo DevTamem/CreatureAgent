@@ -19,7 +19,8 @@ import {
   type PaginatedGithubIssues,
   type PaginatedGithubPullRequests,
   type ImportGithubIssueDto,
-  type ImportGithubIssueResponse
+  type ImportGithubIssueResponse,
+  type SystemMetrics
 } from '@creature/shared';
 
 export interface HealthResponse {
@@ -160,6 +161,11 @@ export class CreatureApiClient {
   // --- Health ---
   public async getHealth(): Promise<HealthResponse> {
     return this.request<HealthResponse>('/api/health');
+  }
+
+  // --- System Telemetry (P18.3) ---
+  public async getSystemMetrics(): Promise<SystemMetrics> {
+    return this.request<SystemMetrics>('/api/system/metrics');
   }
 
   // --- Config ---

@@ -11,9 +11,13 @@ export type SoundKind =
   | 'hover'
   | 'activate'
   | 'typing'
+  | 'rain'
+  | 'brew'
   | 'chime-complete'
   | 'chime-waiting'
   | 'chime-error';
+
+export const RAIN_LOOP_TRACK = 'rain_loop.mp3';
 
 export interface AudioPreferences {
   soundEnabled: boolean;
@@ -56,6 +60,15 @@ export const SOUND_RECIPES: Record<SoundKind, readonly Tone[]> = {
     { freq: 880, start: 0.06, duration: 0.07, type: 'sine', gain: 0.22 }
   ],
   typing: [{ freq: 1800, freqEnd: 900, start: 0, duration: 0.025, type: 'square', gain: 0.08 }],
+  rain: [
+    { freq: 1100, freqEnd: 650, start: 0, duration: 0.03, type: 'sine', gain: 0.05 },
+    { freq: 840, freqEnd: 520, start: 0.04, duration: 0.035, type: 'triangle', gain: 0.04 }
+  ],
+  brew: [
+    { freq: 320, freqEnd: 480, start: 0, duration: 0.08, type: 'triangle', gain: 0.22 },
+    { freq: 440, freqEnd: 660, start: 0.07, duration: 0.09, type: 'triangle', gain: 0.25 },
+    { freq: 1046, start: 0.16, duration: 0.22, type: 'sine', gain: 0.32 }
+  ],
   'chime-complete': [
     { freq: 784, start: 0, duration: 0.18, type: 'sine', gain: 0.4 },
     { freq: 988, start: 0.1, duration: 0.18, type: 'sine', gain: 0.4 },
@@ -76,6 +89,8 @@ export const MIN_INTERVAL_MS: Record<SoundKind, number> = {
   hover: 80,
   activate: 150,
   typing: 40,
+  rain: 140,
+  brew: 250,
   'chime-complete': 400,
   'chime-waiting': 400,
   'chime-error': 400
@@ -127,6 +142,8 @@ export class SoundEngine {
   private master: ReturnType<MinimalAudioContext['createGain']> | null = null;
   private prefs: AudioPreferences = { soundEnabled: true, soundVolume: DEFAULT_SOUND_VOLUME };
   private lastPlayed = new Map<SoundKind, number>();
+  private rainLoopVolume = 0;
+  private rainLoopTrack = RAIN_LOOP_TRACK;
   /** Number of oscillators started; exposed for tests. */
   voicesStarted = 0;
 
@@ -142,6 +159,23 @@ export class SoundEngine {
 
   getPreferences(): AudioPreferences {
     return { ...this.prefs };
+  }
+
+  /**
+   * Updates the ambient rain loop blend (0..1) for `rain_loop.mp3`.
+   */
+  setRainLoopVolume(volume: number, track: string = RAIN_LOOP_TRACK): void {
+    const clamped = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
+    this.rainLoopVolume = clamped;
+    this.rainLoopTrack = track;
+  }
+
+  getRainLoopVolume(): number {
+    return this.rainLoopVolume;
+  }
+
+  getRainLoopTrack(): string {
+    return this.rainLoopTrack;
   }
 
   private ensure(): boolean {

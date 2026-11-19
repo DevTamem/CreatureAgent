@@ -137,6 +137,24 @@ describe('P12 3D Scene R3F + Rapier Mount & Backend Synchronization', () => {
     });
 
     expect(errors).toEqual([]);
+    // Verify all 4 multi-room shells and 3 doorways are mounted in the 3D scene (P18.1)
+    for (const roomId of ['main', 'conference', 'server', 'breakroom']) {
+      const roomNode = scene.getObjectByName(`world-room-${roomId}`);
+      expect(roomNode).toBeDefined();
+      expect(roomNode?.userData).toMatchObject({
+        testId: `world-room-${roomId}`,
+        roomId
+      });
+    }
+    for (const doorwayId of ['door-conference', 'door-server', 'door-breakroom']) {
+      const doorNode = scene.getObjectByName(`world-doorway-${doorwayId}`);
+      expect(doorNode).toBeDefined();
+      expect(doorNode?.userData).toMatchObject({
+        testId: `world-doorway-${doorwayId}`,
+        doorwayId
+      });
+    }
+
     const monitor1Vacant = scene.getObjectByName('world-monitor-desk-1');
     expect(monitor1Vacant).toBeDefined();
     expect(monitor1Vacant?.userData).toMatchObject({

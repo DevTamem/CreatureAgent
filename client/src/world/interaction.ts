@@ -5,16 +5,30 @@
  * The registry only maps interactables to panel requests; it never owns business logic.
  */
 import {
+  BREAKROOM_COFFEE,
+  BREAKROOM_WATER_COOLER,
+  CONFERENCE_TABLE,
   DESK_DIMENSIONS,
   INTERACTION_RANGE,
   PLANTERS,
+  PROJECTOR_SCREEN,
   ROOM,
+  SERVER_RACKS,
+  SERVER_TERMINAL,
   TASK_BOARD,
-  WORKSTATIONS
+  WORKSTATIONS,
+  isPointInAnyRoom
 } from './worldConfig.js';
 import type { Vec3, Workstation } from './worldConfig.js';
 
-export type InteractableType = 'computer' | 'creature' | 'task_board' | 'desk';
+export type InteractableType =
+  | 'computer'
+  | 'creature'
+  | 'task_board'
+  | 'desk'
+  | 'server-terminal'
+  | 'projector-screen'
+  | 'breakroom-coffee';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
 export interface Obb {
@@ -95,11 +109,10 @@ export function normalize(v: Vec3): Vec3 {
   return len === 0 ? [0, 0, -1] : [v[0] / len, v[1] / len, v[2] / len];
 }
 
-/** True when the point is inside the (convex) room interior, allowing wall-surface tolerance. */
+/** True when the point is inside any room interior (or doorway), allowing wall-surface tolerance. */
 export function insideRoom(p: Vec3): boolean {
   return (
-    Math.abs(p[0]) <= ROOM.width / 2 + WALL_TOL &&
-    Math.abs(p[2]) <= ROOM.depth / 2 + WALL_TOL &&
+    isPointInAnyRoom(p[0], p[2], WALL_TOL) &&
     p[1] >= -WALL_TOL &&
     p[1] <= ROOM.wallHeight + WALL_TOL
   );
@@ -126,6 +139,64 @@ export function buildOccluders(workstations: readonly Workstation[] = WORKSTATIO
       }
     });
   }
+  for (const rack of SERVER_RACKS) {
+    occluders.push({
+      id: rack.id,
+      box: {
+        center: [rack.position[0], rack.size[1] / 2, rack.position[2]],
+        half: [rack.size[0] / 2, rack.size[1] / 2, rack.size[2] / 2],
+        rotY: 0
+      }
+    });
+  }
+  occluders.push({
+    id: CONFERENCE_TABLE.id,
+    box: {
+      center: [
+        CONFERENCE_TABLE.position[0],
+        CONFERENCE_TABLE.size[1] / 2,
+        CONFERENCE_TABLE.position[2]
+      ],
+      half: [
+        CONFERENCE_TABLE.size[0] / 2,
+        CONFERENCE_TABLE.size[1] / 2,
+        CONFERENCE_TABLE.size[2] / 2
+      ],
+      rotY: 0
+    }
+  });
+  occluders.push({
+    id: BREAKROOM_COFFEE.id,
+    box: {
+      center: [
+        BREAKROOM_COFFEE.position[0],
+        BREAKROOM_COFFEE.size[1] / 2,
+        BREAKROOM_COFFEE.position[2]
+      ],
+      half: [
+        BREAKROOM_COFFEE.size[0] / 2,
+        BREAKROOM_COFFEE.size[1] / 2,
+        BREAKROOM_COFFEE.size[2] / 2
+      ],
+      rotY: 0
+    }
+  });
+  occluders.push({
+    id: BREAKROOM_WATER_COOLER.id,
+    box: {
+      center: [
+        BREAKROOM_WATER_COOLER.position[0],
+        BREAKROOM_WATER_COOLER.size[1] / 2,
+        BREAKROOM_WATER_COOLER.position[2]
+      ],
+      half: [
+        BREAKROOM_WATER_COOLER.size[0] / 2,
+        BREAKROOM_WATER_COOLER.size[1] / 2,
+        BREAKROOM_WATER_COOLER.size[2] / 2
+      ],
+      rotY: 0
+    }
+  });
   return occluders;
 }
 
@@ -135,7 +206,8 @@ export function buildOccluders(workstations: readonly Workstation[] = WORKSTATIO
  */
 export function buildInteractables(
   agentByDesk: ReadonlyMap<string, string>,
-  workstations: readonly Workstation[] = WORKSTATIONS
+  workstations: readonly Workstation[] = WORKSTATIONS,
+  creaturePositions?: ReadonlyMap<string, Vec3>
 ): Interactable[] {
   const { width: w, depth: d, height: h } = DESK_DIMENSIONS;
   const list: Interactable[] = [];
@@ -159,12 +231,16 @@ export function buildInteractables(
       ignoreOccluderId: ws.deskId
     });
     if (agentId) {
+      const livePos = creaturePositions?.get(agentId) ?? creaturePositions?.get(ws.deskId);
+      const creatureCenter: Vec3 = livePos
+        ? [livePos[0], livePos[1] + 0.95, livePos[2]]
+        : deskLocalToWorld(ws, [0, 0.95, -0.9]);
       list.push({
         id: `creature:${ws.deskId}`,
         type: 'creature',
         deskId: ws.deskId,
         agentId,
-        box: { center: deskLocalToWorld(ws, [0, 0.95, -0.9]), half: [0.3, 0.5, 0.3], rotY },
+        box: { center: creatureCenter, half: [0.3, 0.5, 0.3], rotY },
         ignoreOccluderId: null
       });
     }
@@ -180,6 +256,62 @@ export function buildInteractables(
       rotY: 0
     },
     ignoreOccluderId: null
+  });
+  list.push({
+    id: SERVER_TERMINAL.id,
+    type: 'server-terminal',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: [
+        SERVER_TERMINAL.position[0],
+        SERVER_TERMINAL.size[1] / 2,
+        SERVER_TERMINAL.position[2]
+      ],
+      half: [
+        SERVER_TERMINAL.size[0] / 2,
+        SERVER_TERMINAL.size[1] / 2,
+        SERVER_TERMINAL.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: null
+  });
+  list.push({
+    id: PROJECTOR_SCREEN.id,
+    type: 'projector-screen',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: PROJECTOR_SCREEN.position,
+      half: [
+        PROJECTOR_SCREEN.size[0] / 2,
+        PROJECTOR_SCREEN.size[1] / 2,
+        PROJECTOR_SCREEN.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: null
+  });
+  list.push({
+    id: BREAKROOM_COFFEE.id,
+    type: 'breakroom-coffee',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: [
+        BREAKROOM_COFFEE.position[0],
+        BREAKROOM_COFFEE.size[1] / 2,
+        BREAKROOM_COFFEE.position[2]
+      ],
+      half: [
+        BREAKROOM_COFFEE.size[0] / 2,
+        BREAKROOM_COFFEE.size[1] / 2,
+        BREAKROOM_COFFEE.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: BREAKROOM_COFFEE.id
   });
   return list;
 }
@@ -229,7 +361,14 @@ export function findTarget(
 
 /* ---------------- Registry: interactable type -> panel request ---------------- */
 
-export type InteractionPanelKind = 'terminal' | 'agent_details' | 'task_board' | 'desk_info';
+export type InteractionPanelKind =
+  | 'terminal'
+  | 'agent_details'
+  | 'task_board'
+  | 'desk_info'
+  | 'server_terminal'
+  | 'projector_cycle'
+  | 'coffee_brew';
 
 export interface InteractionRequest {
   kind: InteractionPanelKind;
@@ -265,6 +404,18 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
   desk: {
     prompt: () => 'Inspect Desk',
     panel: () => 'desk_info'
+  },
+  'server-terminal': {
+    prompt: () => 'Inspect Server Rack Console',
+    panel: () => 'server_terminal'
+  },
+  'projector-screen': {
+    prompt: () => 'Cycle Presentation Slide',
+    panel: () => 'projector_cycle'
+  },
+  'breakroom-coffee': {
+    prompt: () => 'Brew Espresso (+20% Speed Buff)',
+    panel: () => 'coffee_brew'
   }
 };
 
