@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
@@ -185,6 +185,7 @@ export interface NewsTickerPipeline {
   lastTickerText: string;
   updateFrame: (snapshot: NewsSnapshotInput, elapsedSec: number) => string;
   dispose: () => void;
+  isDisposed?: () => boolean;
 }
 
 /**
@@ -231,6 +232,9 @@ export function createNewsTickerPipeline(
       if (disposed) return;
       disposed = true;
       texture.dispose();
+    },
+    isDisposed(): boolean {
+      return disposed;
     }
   };
 
@@ -265,10 +269,27 @@ export function NewsTickerChannel({
   weather = 'clear',
   onPipelineReady
 }: NewsTickerChannelProps): React.JSX.Element {
-  const pipeline = useMemo(
-    () => createNewsTickerPipeline(manager, { agents, tasks, systemMetrics, weather }),
-    [manager]
-  );
+  const pipelineRef = useRef<NewsTickerPipeline | null>(null);
+  const lastManagerRef = useRef<TvChannelManager | undefined>(manager);
+
+  if (
+    !pipelineRef.current ||
+    Boolean(pipelineRef.current.isDisposed?.()) ||
+    lastManagerRef.current !== manager
+  ) {
+    if (pipelineRef.current && !pipelineRef.current.isDisposed?.()) {
+      pipelineRef.current.dispose();
+    }
+    lastManagerRef.current = manager;
+    pipelineRef.current = createNewsTickerPipeline(manager, {
+      agents,
+      tasks,
+      systemMetrics,
+      weather
+    });
+  }
+
+  const pipeline = pipelineRef.current;
 
   useEffect(() => {
     pipeline.updateFrame({ agents, tasks, systemMetrics, weather }, 0);

@@ -231,6 +231,7 @@ export interface CctvPipeline {
     excludeObject?: THREE.Object3D | null
   ) => void;
   dispose: () => void;
+  isDisposed?: () => boolean;
 }
 
 /**
@@ -347,6 +348,9 @@ export function createCctvPipeline(manager?: TvChannelManager): CctvPipeline {
       disposed = true;
       renderTarget.dispose();
       hudTexture.dispose();
+    },
+    isDisposed(): boolean {
+      return disposed;
     }
   };
 
@@ -377,7 +381,22 @@ export function CctvChannel({
   onPipelineReady,
   expanded = false
 }: CctvChannelProps): React.JSX.Element {
-  const pipeline = useMemo(() => createCctvPipeline(manager), [manager]);
+  const pipelineRef = useRef<CctvPipeline | null>(null);
+  const lastManagerRef = useRef<TvChannelManager | undefined>(manager);
+
+  if (
+    !pipelineRef.current ||
+    Boolean(pipelineRef.current.isDisposed?.()) ||
+    lastManagerRef.current !== manager
+  ) {
+    if (pipelineRef.current && !pipelineRef.current.isDisposed?.()) {
+      pipelineRef.current.dispose();
+    }
+    lastManagerRef.current = manager;
+    pipelineRef.current = createCctvPipeline(manager);
+  }
+
+  const pipeline = pipelineRef.current;
   const lastHudSecondRef = useRef<number>(-1);
   const lastRenderTimeRef = useRef<number>(0);
   const groupRef = useRef<THREE.Group>(null);

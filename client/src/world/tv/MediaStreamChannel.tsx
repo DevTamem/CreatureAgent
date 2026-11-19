@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { TvChannelManager } from './TvChannelManager.js';
@@ -162,6 +162,7 @@ export interface MediaStreamPipeline {
   lastPalette: LofiPaletteSample;
   updateFrame: (elapsedSec: number) => LofiPaletteSample;
   dispose: () => void;
+  isDisposed?: () => boolean;
 }
 
 /**
@@ -206,6 +207,9 @@ export function createMediaStreamPipeline(manager?: TvChannelManager): MediaStre
       if (disposed) return;
       disposed = true;
       texture.dispose();
+    },
+    isDisposed(): boolean {
+      return disposed;
     }
   };
 
@@ -231,7 +235,22 @@ export function MediaStreamChannel({
   screenHeight,
   onPipelineReady
 }: MediaStreamChannelProps): React.JSX.Element {
-  const pipeline = useMemo(() => createMediaStreamPipeline(manager), [manager]);
+  const pipelineRef = useRef<MediaStreamPipeline | null>(null);
+  const lastManagerRef = useRef<TvChannelManager | undefined>(manager);
+
+  if (
+    !pipelineRef.current ||
+    Boolean(pipelineRef.current.isDisposed?.()) ||
+    lastManagerRef.current !== manager
+  ) {
+    if (pipelineRef.current && !pipelineRef.current.isDisposed?.()) {
+      pipelineRef.current.dispose();
+    }
+    lastManagerRef.current = manager;
+    pipelineRef.current = createMediaStreamPipeline(manager);
+  }
+
+  const pipeline = pipelineRef.current;
 
   useEffect(() => {
     if (active) {

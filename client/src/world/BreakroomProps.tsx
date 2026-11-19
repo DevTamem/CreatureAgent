@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapier';
 import { Html } from '@react-three/drei';
@@ -266,16 +266,19 @@ export function BreakroomTvModel({
   const frontZ = -d / 2;
   const cornerRadius = 0.045;
 
-  const internalManager = useMemo(() => new TvChannelManager(0), []);
-  const manager = externalManager ?? internalManager;
+  const internalManagerRef = useRef<TvChannelManager | null>(null);
+  if (!internalManagerRef.current || internalManagerRef.current.isDisposed()) {
+    internalManagerRef.current = new TvChannelManager(0);
+  }
+  const manager = externalManager ?? internalManagerRef.current;
 
   useEffect(() => {
     return () => {
-      if (!externalManager) {
-        internalManager.dispose();
+      if (!externalManager && internalManagerRef.current && !internalManagerRef.current.isDisposed()) {
+        internalManagerRef.current.dispose();
       }
     };
-  }, [externalManager, internalManager]);
+  }, [externalManager]);
 
   const resolvedChannelIndex = useMemo(() => {
     if (channelIndex !== undefined) {
