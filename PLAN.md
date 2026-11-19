@@ -49,6 +49,8 @@ If status and repository disagree, the repository is the source of truth. Preser
 | P15 | `phases/P15-github-optional.md` | Optional GitHub issues/PR integration |
 | P16 | `phases/P16-polish-accessibility.md` | Polish (cartoon creature assets, animations, sound FX, lighting, rendering performance, usability & 2D fallback) |
 | P17 | `phases/P17-delivery.md` | Clean checkout, acceptance testing across 2D and 3D game loops, documentation |
+| P18 | `phases/P18-multi-room-expansion.md` | Multi-Room Office Expansion (4 interconnected rooms, day/night cycle, server telemetry, waypoint nav) |
+| P19 | `phases/P19-breakroom-tv.md` | Breakroom TV & CCTV (multi-channel broadcast, live surveillance, spatial audio, creature reactions) |
 
 Do not skip ahead to 3D. A usable 2D dashboard is an essential fallback and helps diagnose backend behavior. P15 is optional and must not block the MVP.
 
