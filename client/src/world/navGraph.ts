@@ -597,7 +597,6 @@ function isAgentEligibleForBreakroom(
   if (hasPendingOrActiveTask) return false;
   if (
     candidate.status === 'running' ||
-    candidate.status === 'starting' ||
     candidate.status === 'waiting' ||
     candidate.status === 'error'
   ) {
