@@ -8,7 +8,10 @@ import {
   clampVolume,
   effectiveGain,
   SOUND_RECIPES,
-  DEFAULT_SOUND_VOLUME
+  DEFAULT_SOUND_VOLUME,
+  calculateTvSpatialVolume,
+  BREAKROOM_TV_COORDS,
+  isTvSound
 } from './soundEngine.js';
 import type { AudioContextFactory } from './soundEngine.js';
 import {
@@ -85,6 +88,151 @@ describe('sound engine', () => {
   it('is a safe no-op when Web Audio is unavailable', () => {
     const engine = new SoundEngine(() => null);
     expect(engine.play('footstep')).toBe(false);
+  });
+});
+
+describe('Phase 19.3: Breakroom TV Spatial Proximity Audio & TV Sound Synthesis', () => {
+  it('calculates spatial attenuation curve: 1.0 within 2.5m, logarithmic dropoff, 0.0 at or beyond 9.0m', () => {
+    // Within 2.5m: full volume 1.0
+    expect(calculateTvSpatialVolume(0)).toBe(1);
+    expect(calculateTvSpatialVolume(1.5)).toBe(1);
+    expect(calculateTvSpatialVolume(2.5)).toBe(1);
+
+    // Mid-distance: linear/logarithmic attenuation
+    expect(calculateTvSpatialVolume(5.75)).toBeCloseTo(0.5, 4);
+
+    // At 9.0m boundary: exactly 0.0
+    expect(calculateTvSpatialVolume(9.0)).toBe(0);
+
+    // Beyond 9.0m: clamped to 0.0
+    expect(calculateTvSpatialVolume(9.1)).toBe(0);
+    expect(calculateTvSpatialVolume(12.0)).toBe(0);
+    expect(calculateTvSpatialVolume(25.0)).toBe(0);
+  });
+
+  it('calculates spatial volume from 2D coordinates relative to Breakroom TV [5.0, 14.85]', () => {
+    const { x: tvX, z: tvZ } = BREAKROOM_TV_COORDS;
+    expect(tvX).toBe(5.0);
+    expect(tvZ).toBe(14.85);
+
+    // Player right in front of the TV at [5.0, 13.0] (dist = 1.85m <= 2.5m)
+    expect(calculateTvSpatialVolume(5.0, 13.0)).toBe(1);
+
+    // Player sitting in Breakroom beanbag at [5.0, 11.4] (dist = 3.45m)
+    const beanbagVol = calculateTvSpatialVolume(5.0, 11.4);
+    expect(beanbagVol).toBeGreaterThan(0.8);
+    expect(beanbagVol).toBeLessThan(1.0);
+
+    // Player at Breakroom North doorway [5.0, 6.0] (dist = 8.85m < 9.0m)
+    const doorwayVol = calculateTvSpatialVolume(5.0, 6.0);
+    expect(doorwayVol).toBeGreaterThan(0.0);
+    expect(doorwayVol).toBeLessThan(0.1);
+
+    // Player outside doorway in hallway [5.0, 5.0] (dist = 9.85m > 9.0m)
+    expect(calculateTvSpatialVolume(5.0, 5.0)).toBe(0);
+
+    // Player at Workstation 1 in Main Office [0, 0] (dist = 15.67m > 9.0m)
+    expect(calculateTvSpatialVolume(0, 0)).toBe(0);
+  });
+
+  it('defines TV audio recipes with specified tones and durations', () => {
+    expect(isTvSound('tv_switch')).toBe(true);
+    expect(isTvSound('tv_static')).toBe(true);
+    expect(isTvSound('tv_news_jingle')).toBe(true);
+    expect(isTvSound('tv_lofi_hum')).toBe(true);
+    expect(isTvSound('footstep')).toBe(false);
+
+    // tv_switch has tactile relay click tones
+    expect(SOUND_RECIPES['tv_switch'].length).toBeGreaterThanOrEqual(1);
+
+    // tv_static lasts 120ms (0.12s)
+    const staticMaxDuration = Math.max(
+      ...SOUND_RECIPES['tv_static'].map((t) => t.start + t.duration)
+    );
+    expect(staticMaxDuration).toBeCloseTo(0.12, 2);
+
+    // tv_news_jingle has upbeat 4-note synthesizer chime
+    expect(SOUND_RECIPES['tv_news_jingle']).toHaveLength(4);
+
+    // tv_lofi_hum has warm low-frequency drone (all frequencies <= 200 Hz)
+    expect(SOUND_RECIPES['tv_lofi_hum'].length).toBeGreaterThanOrEqual(2);
+    for (const tone of SOUND_RECIPES['tv_lofi_hum']) {
+      expect(tone.freq).toBeLessThanOrEqual(200);
+    }
+  });
+
+  it('routes TV sounds through dedicated tvGain node and modulates volume via Web Audio GainNode', () => {
+    const log = { oscillators: 0 };
+    const engine = new SoundEngine(fakeFactory(log));
+    const tvGainNode = engine.getTvGainNode();
+    expect(tvGainNode).not.toBeNull();
+
+    // Default: TV on, spatial volume 1.0 -> gain is 1.0
+    engine.setTvChannel('cctv', true);
+    engine.setTvSpatialVolume(1.0);
+    expect(tvGainNode!.gain.value).toBe(1.0);
+
+    // Moving away attenuates tvGain.gain.value
+    engine.setTvSpatialVolume(0.5);
+    expect(tvGainNode!.gain.value).toBe(0.5);
+
+    // Beyond 9m (distance > 9.0m) sets tvGain to 0.0 and halts scheduling
+    engine.setTvSpatialVolume(0.0);
+    expect(tvGainNode!.gain.value).toBe(0.0);
+    expect(engine.play('tv_switch')).toBe(false);
+    expect(engine.play('tv_lofi_hum')).toBe(false);
+  });
+
+  it('instantly halts and mutes TV audio when switching to Standby (channel === "off")', () => {
+    const log = { oscillators: 0 };
+    let t = 1000;
+    const engine = new SoundEngine(fakeFactory(log), () => t);
+    const tvGainNode = engine.getTvGainNode();
+
+    engine.setTvChannel('lofi', true);
+    engine.setTvSpatialVolume(1.0);
+    expect(tvGainNode!.gain.value).toBe(1.0);
+    expect(engine.play('tv_lofi_hum')).toBe(true);
+
+    // Switch to Standby
+    t += 500;
+    engine.setTvChannel('off', false);
+    expect(engine.isTvPoweredOn()).toBe(false);
+    expect(tvGainNode!.gain.value).toBe(0.0);
+
+    // TV audio cannot be scheduled while in standby
+    expect(engine.play('tv_lofi_hum')).toBe(false);
+    expect(engine.play('tv_news_jingle')).toBe(false);
+
+    // Restoring active channel restores tvGain to spatial volume
+    t += 500;
+    engine.setTvChannel('news', true);
+    expect(engine.isTvPoweredOn()).toBe(true);
+    expect(tvGainNode!.gain.value).toBe(1.0);
+    expect(engine.play('tv_news_jingle')).toBe(true);
+  });
+
+  it('mutes TV audio immediately when global mute is toggled', () => {
+    const log = { oscillators: 0 };
+    let t = 1000;
+    const engine = new SoundEngine(fakeFactory(log), () => t);
+    const tvGainNode = engine.getTvGainNode();
+
+    engine.setTvChannel('cctv', true);
+    engine.setTvSpatialVolume(1.0);
+    expect(tvGainNode!.gain.value).toBe(1.0);
+
+    // Toggle global mute
+    engine.setPreferences({ soundEnabled: false, soundVolume: 1.0 });
+    expect(tvGainNode!.gain.value).toBe(0.0);
+    expect(engine.play('tv_switch')).toBe(false);
+    expect(engine.play('tv_static')).toBe(false);
+
+    // Unmute restores gain
+    t += 500;
+    engine.setPreferences({ soundEnabled: true, soundVolume: 0.8 });
+    expect(tvGainNode!.gain.value).toBe(1.0);
+    expect(engine.play('tv_switch')).toBe(true);
   });
 });
 

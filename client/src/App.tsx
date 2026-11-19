@@ -649,7 +649,11 @@ export function App({
     : null;
 
   const worldPanelVisible =
-    worldPanel !== null && (worldPanel.kind !== 'agent_details' || worldPanelAgent !== null);
+    worldPanel !== null &&
+    worldPanel.kind !== 'tv_channel' &&
+    worldPanel.kind !== 'projector_cycle' &&
+    worldPanel.kind !== 'coffee_brew' &&
+    (worldPanel.kind !== 'agent_details' || worldPanelAgent !== null);
 
   // Never leave the world in an "overlay open" state with no visible panel (would trap the player).
   useEffect(() => {
@@ -664,8 +668,12 @@ export function App({
 
   const handleWorldInteract = useCallback(
     (request: InteractionRequest) => {
-      if (request.kind === 'projector_cycle' || request.kind === 'coffee_brew') {
-        // Projector screen slide cycling and Breakroom coffee brewing happen directly in-world without opening an overlay panel.
+      if (
+        request.kind === 'projector_cycle' ||
+        request.kind === 'coffee_brew' ||
+        request.kind === 'tv_channel'
+      ) {
+        // Projector slide cycling, Breakroom coffee brewing, and Breakroom TV channel switching happen directly in-world without opening an overlay panel.
         return;
       }
       setPendingDeskAssignAgentId(null);

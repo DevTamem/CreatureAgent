@@ -6,7 +6,7 @@ export interface SlideOverPanelProps {
   title: string;
   subtitle?: string;
   badgeText?: string;
-  side?: 'right' | 'left';
+  side?: 'center' | 'right' | 'left';
   width?: 'md' | 'lg' | 'xl';
   children: React.ReactNode;
   headerActions?: React.ReactNode;
@@ -14,8 +14,9 @@ export interface SlideOverPanelProps {
 }
 
 /**
- * Standardized cartoon-game slide-over panel primitive shared between the 2D dashboard
- * and 3D office workstation/creature inspection overlays.
+ * Standardized cartoon-game modal panel primitive shared between the 2D dashboard
+ * and 3D office workstation/creature/task-board inspection overlays.
+ * Renders as a centered rounded-corners rectangle dialog.
  */
 export function SlideOverPanel({
   isOpen,
@@ -23,7 +24,7 @@ export function SlideOverPanel({
   title,
   subtitle,
   badgeText,
-  side = 'right',
+  side = 'center',
   width = 'lg',
   children,
   headerActions,

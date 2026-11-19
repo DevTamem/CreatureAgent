@@ -118,7 +118,7 @@ export function DoorwayArch({ doorway }: { doorway: DoorwayDef }): React.JSX.Ele
   const [dx, , dz] = doorway.position;
   const isEastWest = doorway.rotationDeg === 90 || doorway.rotationDeg === 270;
   const rotY = (doorway.rotationDeg * Math.PI) / 180;
-  const span = 1.1;
+  const span = 0.84;
   const offsetX = isEastWest ? (dx < 0 ? -0.5 : 0.5) : 0;
   const offsetZ = !isEastWest ? (dz < 0 ? -0.5 : 0.5) : 0;
   const w = doorway.width;
@@ -133,14 +133,14 @@ export function DoorwayArch({ doorway }: { doorway: DoorwayDef }): React.JSX.Ele
     >
       {/* Connecting threshold floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]} receiveShadow>
-        <planeGeometry args={[w + 0.1, span + 0.4]} />
+        <planeGeometry args={[w + 0.08, span + 0.2]} />
         <meshStandardMaterial color={PALETTE.trim} />
       </mesh>
-      {/* Doorway side jamb trims */}
-      <Box size={[0.1, h, span + 0.2]} position={[-w / 2 + 0.03, h / 2, 0]} color={PALETTE.trim} />
-      <Box size={[0.1, h, span + 0.2]} position={[w / 2 - 0.03, h / 2, 0]} color={PALETTE.trim} />
+      {/* Doorway side jamb trims (flush with wall thickness) */}
+      <Box size={[0.06, h, span + 0.18]} position={[-w / 2, h / 2, 0]} color={PALETTE.trim} />
+      <Box size={[0.06, h, span + 0.18]} position={[w / 2, h / 2, 0]} color={PALETTE.trim} />
       {/* Doorway top lintel trim */}
-      <Box size={[w + 0.2, 0.12, span + 0.24]} position={[0, h + 0.04, 0]} color={PALETTE.trim} />
+      <Box size={[w + 0.14, 0.1, span + 0.2]} position={[0, h + 0.03, 0]} color={PALETTE.trim} />
     </group>
   );
 }
@@ -188,12 +188,14 @@ export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
       )}
 
       {/* Ceiling (castShadow disabled so directional sunlight still illuminates the interior) */}
-      <Box
-        size={[W + 2 * T, 0.12, D + 2 * T]}
-        position={[0, H + 0.06, 0]}
-        color={PALETTE.trim}
-        shadow={false}
-      />
+      <group name="world-room-ceiling">
+        <Box
+          size={[W + 2 * T, 0.12, D + 2 * T]}
+          position={[0, H + 0.06, 0]}
+          color={PALETTE.trim}
+          shadow={false}
+        />
+      </group>
 
       {/* North wall */}
       <group position={[0, 0, -D / 2 - T / 2]}>
@@ -690,6 +692,10 @@ export interface RoomProps {
   projectorSlideIndex?: number;
   onCycleProjectorSlide?: () => void;
   caffeinated?: boolean;
+  tvPoweredOn?: boolean;
+  tvChannelIndex?: number;
+  tvIsStatic?: boolean;
+  tvCctvExpanded?: boolean;
 }
 
 export function Room({
@@ -701,7 +707,11 @@ export function Room({
   systemMetrics = null,
   projectorSlideIndex = 0,
   onCycleProjectorSlide,
-  caffeinated = false
+  caffeinated = false,
+  tvPoweredOn = true,
+  tvChannelIndex,
+  tvIsStatic,
+  tvCctvExpanded
 }: RoomProps): React.JSX.Element {
   const { depth: D } = ROOM;
   const effectiveBounds = useMemo(
@@ -762,7 +772,17 @@ export function Room({
         metrics={systemMetrics}
         onCycleSlide={onCycleProjectorSlide}
       />
-      <BreakroomProps caffeinated={caffeinated} />
+      <BreakroomProps
+        caffeinated={caffeinated}
+        tvPoweredOn={tvPoweredOn}
+        tvChannelIndex={tvChannelIndex}
+        tvIsStatic={tvIsStatic}
+        agents={agents}
+        tasks={tasks}
+        systemMetrics={systemMetrics}
+        weather={weather}
+        tvCctvExpanded={tvCctvExpanded}
+      />
 
       {effectiveBounds.map((bound) => (
         <React.Fragment key={bound.ws.deskId}>

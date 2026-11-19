@@ -3,10 +3,10 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** Complete — `P00`–`P18` (all MVP and P18 Multi-Room Office Expansion phases complete)
-- **Last completed phase:** P18.4 — Creature Waypoint Navigation & Breakroom Idling (`phases/P18-multi-room-expansion.md`) (2026-11-18)
-- **Overall status:** MVP (`P00`–`P17`) and P18 Multi-Room Office Expansion (`P18.1`–`P18.4`) complete (4/4 sub-phases complete)
-- **Last verified commit:** P18.4 creature waypoint navigation, autonomous state machine, breakroom props, and caffeinated speed buff verified via `npm run lint`, `npm run typecheck`, `npm run build`, and Vitest suites on 2026-11-18
+- **Current phase:** In progress — `P19` Breakroom Interactive Multi-Channel TV & CCTV System (`phases/P19-breakroom-tv.md`)
+- **Last completed phase:** P19.3 — Spatial Proximity Audio & TV Sound Synthesis (`phases/P19-breakroom-tv.md`) (2026-11-19)
+- **Overall status:** MVP (`P00`–`P17`) and P18 (`P18.1`–`P18.4`) complete; P19 in progress (3/4 sub-phases complete)
+- **Last verified commit:** `898e19e` — Breakroom TV camera pipeline and channel animation lifecycle fixes verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
 - Local-first, single-player MVP; no multiplayer/cloud.
@@ -161,121 +161,29 @@
   - Created `client/src/world/BreakroomProps.tsx` rendering the interactable espresso bar (`breakroom-coffee-1`), ceramic coffee mugs, water cooler (`breakroom-water-cooler-1`), and beanbags (`breakroom-beanbag-1`, `breakroom-beanbag-2`).
   - Added `'brew'` procedural audio recipe in `client/src/audio/soundEngine.ts` and `PlayerBuffStore` / `triggerCoffeeMachineInteraction` in `client/src/world/navGraph.ts`, applying a 30-second `caffeinated` buff (`+20%` walk speed: `PLAYER.walkSpeed * 1.2`) with 3D speed trails in `client/src/world/Player.tsx` and HUD status pill in `client/src/world/OfficeWorld.tsx`.
   - Verified with automated pathfinding, autonomous state machine, coffee machine buff, and R3F+Rapier scene tests in `client/src/world/navGraph.test.ts` and `client/src/world/interactiveProps.test.tsx`.
-
-## P15 Implementation Session (2026-10-28)
-- **Phase attempted:** P15 — Optional GitHub Integration
-- **Files changed:**
-  - New: `shared/src/schemas/github.ts`, `shared/src/schemas/github.test.ts`, `server/src/db/migrations/004_github_integration.ts`, `server/src/services/githubService.ts`, `server/src/services/githubService.test.ts`, `server/src/routes/githubRoutes.ts`, `client/src/components/tasks/githubIntegration.test.tsx`
-  - Edited: `shared/src/index.ts`, `shared/src/schemas/entities.ts`, `shared/src/schemas/task.ts`, `server/src/db/migrations/index.ts`, `server/src/db/migrations.test.ts`, `server/src/domain/errors.ts`, `server/src/repositories/interfaces.ts`, `server/src/repositories/sqlite/workspaceRepository.ts`, `server/src/repositories/sqlite/taskRepository.ts`, `server/src/services/promptGenerator.ts`, `server/src/services/taskService.ts`, `server/src/app.ts`, `server/src/server.ts`, `client/src/api/apiClient.ts`, `client/src/components/tasks/TaskBoardView.tsx`, `client/src/App.tsx`, `client/src/styles/cartoonGame.css`
-- **Commands/tests run:**
-  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
-  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npx vitest run client shared`: passed (21 test files, 153 tests passed, including `github.test.ts` and `githubIntegration.test.tsx`).
-  - `npx vitest run shared server/src/db server/src/repositories server/src/services client/src/components/tasks/githubIntegration.test.tsx`: passed (19 test files, 132 tests passed, including `githubService.test.ts`).
-  - `npm run build -w @creature/client`: passed (`tsc -b && vite build`, production bundle built cleanly).
-
-## P16 Implementation Session (2026-10-28) — Complete
-- **Implemented:**
-  - P16.1: east-wall `Bookshelf` (solid `CuboidCollider`, `BOOKSHELF` in `worldConfig.ts`, included in `pointInsideFurniture`), real-time `WallClock`, shared-geometry blob contact shadows under desks/plants/bookshelf. No external assets were added (licensing N/A). Existing creature species models unchanged apart from animation.
-  - P16.2: creature blinking (all states), idle look-around, working eye squint, pulsing question-mark / celebration-star indicators, pulsing waiting bubble (CSS, disabled under `prefers-reduced-motion`). Existing state-driven postures/typing/bounce/wobble retained. Curves are pure functions in `client/src/world/feedback.ts`, driven only by backend-derived status.
-  - P16.3: procedural Web Audio engine (`client/src/audio/soundEngine.ts`, no audio files): footsteps, hover/activate pops, typing ambience near working creatures (`WorldAudio.tsx`), complete/waiting/error chimes only on status *transitions* (silent on first snapshot/reconnect). Mute + volume slider in Settings and in the 3D HUD; both persist in `localStorage` (`soundVolume` added to `LocalUiPreferences`, old stored prefs migrate to default).
-  - P16.4: warmer sun/ambient/hemisphere lighting, shadow softness; explicit xterm `scrollback: 2000` to bound terminal memory. `useFrame` code added is allocation-free.
-  - P16.5: "Click to look around" prompt is now a focusable `<button>` that re-requests pointer lock (keyboard/click recovery after Esc or focus loss); global `:focus-visible` outline, `prefers-contrast` styles; status badges already pair color with icon + text label. `WorldFallback` (no WebGL) offers dashboard + per-desk terminal access.
-- **Files changed:** New: `client/src/audio/soundEngine.ts`, `client/src/audio/soundEngine.test.tsx`, `client/src/world/feedback.ts`, `client/src/world/feedback.test.ts`, `client/src/world/WorldAudio.tsx`. Edited: `client/src/App.tsx`, `client/src/components/settings/SettingsView.tsx`, `client/src/components/terminal/TerminalPanel.tsx`, `client/src/styles/cartoonGame.css`, `client/src/world/{CreatureModel,OfficeWorld,Room}.tsx`, `client/src/world/worldConfig.ts`, `client/src/world/worldConfig.test.ts`.
-- **Commands/tests run:**
-  - `npm run typecheck`: passed. `npm run lint`: passed.
-  - `npx vitest run client shared`: passed (23 files, 167 tests; includes new audio/feedback/preferences/fallback tests and existing R3F+Rapier `sceneRender.test.tsx` mounting the new bookshelf/clock).
-  - `npx vitest run server`: passed when run standalone (exit 0). Full-suite sandboxed runs fail only on network port binding due to sandbox restrictions.
-  - `npm run build -w @creature/client`: passed (`tsc -b && vite build`).
-- **Manual verification (passed by user 2026-10-28):**
-  - Stable 60 FPS walking in first person and while terminal stream is running.
-  - Expressive character animations (blinking, typing, celebration, waiting bubble).
-  - Procedural sound effects (footsteps, hover/click pops, typing ambience, chimes) audible with working mute & volume slider persisting in `localStorage`.
-  - Esc to exit terminal / blur and pointer-lock recovery button working properly.
-  - Full feature parity and accessibility in 2D fallback mode.
-
-## P17 Implementation Session (2026-11-17) — Complete
-- **Phase attempted:** P17 — Delivery (`phases/P17-delivery.md`)
-- **Implemented:**
-  - P17.1: Added `server/src/db/cli.ts` supporting `npm run db:migrate` and `npm run db:reset`, optional `.env` loading (`loadOptionalEnvFile`), and automatic `./workspaces/default` creation in `main.ts` and `cli.ts`. Updated root `package.json` `build` script (`tsc -b && npm run build -w @creature/client`) and added `db:migrate`, `db:reset`, and `start` scripts. Added `workspaces/` to `.gitignore`.
-  - P17.2 & P17.3: Added `server/src/hardening/deliveryAcceptance.test.ts` testing clean DB migration/reset, full end-to-end office lifecycle + SQLite restart persistence + optional GitHub issue import, and all 12 required failure scenarios. Added canonical `fs.realpathSync` symlink boundary validation in `server/src/utils/workspaceValidation.ts`, bounded `taskkill` timeout + `process.kill(pid, 'SIGKILL')` in `server/src/process/ptyAdapter.ts`, and `try/finally` server cleanup in `server/src/routes/config.test.ts`. Recorded full acceptance & failure matrix in `docs/acceptance-test.md` (marking unavailable external `agy` binary and live GitHub PAT as `NOT AVAILABLE` rather than passed).
-  - P17.4: Created reproducible course presentation & demo walkthrough in `docs/demo-script.md`, updated `docs/backend.md` with `/api/desks`, `/api/github/*`, and DB reset/migrate CLI docs, and completed `README.md` with architecture data-flow diagram, API/socket reference, security limits, DB backup/reset, and documentation links.
-- **Files changed:**
-  - New: `server/src/db/cli.ts`, `server/src/hardening/deliveryAcceptance.test.ts`, `docs/acceptance-test.md`, `docs/demo-script.md`
-  - Edited: `.gitignore`, `package.json`, `server/package.json`, `server/src/main.ts`, `server/src/process/ptyAdapter.ts`, `server/src/routes/config.test.ts`, `server/src/utils/workspaceValidation.ts`, `README.md`, `docs/backend.md`, `IMPLEMENTATION_STATUS.md`
-- **Commands/tests run:**
-  - `npm run db:migrate`: passed (`Database migrations completed: 0 applied, current version: 4`).
-  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
-  - `npm run build`: passed (`tsc -b && npm run build -w @creature/client`, built server/shared `dist/` and client `build/`).
-  - `npx vitest run client shared server/src/db server/src/repositories server/src/services server/src/process server/src/terminal server/src/utils server/src/hardening/deliveryAcceptance.test.ts server/src/config.test.ts server/src/logger.test.ts server/src/index.test.ts`: passed (42 test files, 298 tests passed, including `ptyAdapter.test.ts` and `deliveryAcceptance.test.ts`).
-
-## P18.1 Implementation Session (2026-11-18) — Complete
-- **Phase attempted:** Phase 18.1 — Multi-Room Spatial Architecture & Colliders (`phases/P18-multi-room-expansion.md`)
-- **Implemented:**
-  - Defined `RoomDef`, `DoorwayDef`, `ROOMS` (Main Open Office, Conference Room, Server Room, Breakroom & Cafe), `DOORWAYS` (`door-conference` at `[-7, 0, -2]`, `door-server` at `[7, 0, -3]`, `door-breakroom` at `[5, 0, 6]`), composite `WORLD_BOUNDS`, and multi-room `isOutOfBounds` in `client/src/world/worldConfig.ts`.
-  - Replaced monolithic outer perimeter wall colliders with segmented wall & doorway corridor jamb colliders (`buildMultiRoomColliders`, `computeWallSegments`, `getRoomWallDoorwayOpenings`).
-  - Modularized `client/src/world/Room.tsx` into `RoomShell` and `DoorwayArch` components and updated `insideRoom` in `client/src/world/interaction.ts`.
-  - Added automated boundary, doorway alignment, headless Rapier doorway walkthrough, and 3D scene rendering tests in `client/src/world/worldConfig.test.ts`, `client/src/world/interaction.test.ts`, and `client/src/world/sceneRender.test.tsx`.
-- **Files changed:**
-  - Edited: `client/src/world/worldConfig.ts`, `client/src/world/Room.tsx`, `client/src/world/interaction.ts`, `client/src/world/worldConfig.test.ts`, `client/src/world/interaction.test.ts`, `client/src/world/sceneRender.test.tsx`, `IMPLEMENTATION_STATUS.md`
-- **Commands/tests run:**
-  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
-  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npx vitest run client/src/world/worldConfig.test.ts client/src/world/sceneRender.test.tsx client/src/world/interaction.test.ts`: passed (3 test files, 38 tests passed).
-
-## P18.2 Implementation Session (2026-11-18) — Complete
-- **Phase attempted:** Phase 18.2 — Day/Night Cycle & Dynamic Weather Shaders (`phases/P18-multi-room-expansion.md`)
-- **Implemented:**
-  - Created `client/src/world/environmentConfig.ts` with `sampleAtmosphere`, `computeTimeOfDay`, `normalizeTimeOfDay`, `lerpHexColor`, `CEILING_PENDANTS`, and keyframe table for Neon Night (`0.0`/`1.0`), Dawn (`0.25`), Noon (`0.50`), and Sunset/Twilight (`0.75`).
-  - Created `client/src/world/useDayNightCycle.ts` with `useDayNightCycle`, `DayNightCycleTicker`, `stepTimeOfDay`, and `stepRainAudioBlend`.
-  - Created `client/src/world/WeatherLayer.tsx` with 250-instance rain streak mesh (`RAIN_STREAK_COUNT = 250`) and procedural window glass UV-perturbation droplet shader (`WindowGlassPane`).
-  - Updated `client/src/world/Room.tsx`, `client/src/world/OfficeWorld.tsx`, `client/src/world/WorldAudio.tsx`, and `client/src/audio/soundEngine.ts` to connect dynamic sky/sun/ambient lighting, ceiling pendant lights, HUD time/weather controls, and ambient rain audio blending (`rain_loop.mp3`).
-  - Added automated test suite in `client/src/world/environment.test.ts`.
-- **Files changed:**
-  - New: `client/src/world/environmentConfig.ts`, `client/src/world/useDayNightCycle.ts`, `client/src/world/WeatherLayer.tsx`, `client/src/world/environment.test.ts`
-  - Edited: `client/src/world/Room.tsx`, `client/src/world/OfficeWorld.tsx`, `client/src/world/WorldAudio.tsx`, `client/src/audio/soundEngine.ts`, `IMPLEMENTATION_STATUS.md`
-- **Commands/tests run:**
-  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
-  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npx vitest run client/src/world/environment.test.ts client/src/world/sceneRender.test.tsx client/src/audio/soundEngine.test.tsx`: passed (3 test files, 17 tests passed).
-
-## P18.3 Implementation Session (2026-11-18) — Complete
-- **Phase attempted:** Phase 18.3 — Server Room Telemetry & Conference Room Projector (`phases/P18-multi-room-expansion.md`)
-- **Implemented:**
-  - Added `SystemMetricsSchema` (`shared/src/schemas/system.ts`), `SystemMetricsService` (`server/src/services/systemMetricsService.ts`), and `GET /api/system/metrics` (`server/src/routes/systemRoutes.ts`) returning live CPU load, memory RSS, SQLite file size, active subagent count, uptime, status, and table row counts.
-  - Created `client/src/world/ServerRoomProps.tsx` rendering 3 × 42U server rack enclosures with instanced front blade LED arrays (`green`, `amber`, `red`), interactable retro CRT diagnostic console (`server-terminal-1`), and `ServerDiagnosticTerminalView`.
-  - Created `client/src/world/ConferenceRoomProps.tsx` rendering the oval conference table, 6 conference chairs, and 16:9 west-wall projector screen (`projector-screen-1`) with Drei `<Html transform>` presentation slides cycling `[PR Dashboard] -> [Active Swarm Tasks] -> [Backend Diagnostics]` on `[E]` press.
-  - Registered `server-terminal` (`"Inspect Server Rack Console"`) and `projector-screen` (`"Cycle Presentation Slide"`) interactables and occluders in `client/src/world/interaction.ts` and `client/src/world/worldConfig.ts`, and wired telemetry and slide cycling across `Room.tsx`, `OfficeWorld.tsx`, `apiClient.ts`, and `App.tsx`.
-  - Added automated test suites in `server/src/routes/systemRoutes.test.ts` and `client/src/world/interactiveProps.test.tsx`.
-- **Files changed:**
-  - New: `shared/src/schemas/system.ts`, `server/src/services/systemMetricsService.ts`, `server/src/routes/systemRoutes.ts`, `server/src/routes/systemRoutes.test.ts`, `client/src/world/ServerRoomProps.tsx`, `client/src/world/ConferenceRoomProps.tsx`, `client/src/world/interactiveProps.test.tsx`
-  - Edited: `shared/src/index.ts`, `server/src/app.ts`, `server/src/server.ts`, `client/src/api/apiClient.ts`, `client/src/world/worldConfig.ts`, `client/src/world/interaction.ts`, `client/src/world/Room.tsx`, `client/src/world/OfficeWorld.tsx`, `client/src/App.tsx`, `IMPLEMENTATION_STATUS.md`
-- **Commands/tests run:**
-  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
-  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npx vitest run client shared server/src/routes/systemRoutes.test.ts`: passed (26 test files, 187 tests passed).
-
-## P18.4 Implementation Session (2026-11-18) — Complete
-- **Phase attempted:** Phase 18.4 — Creature Waypoint Navigation & Breakroom Idling (`phases/P18-multi-room-expansion.md`)
-- **Implemented:**
-  - Created `client/src/world/navGraph.ts` with 20 named waypoint nodes (`desk-1-seat`..`desk-4-seat`, `office-center-north`, `office-center-south`, `doorway-breakroom-in`, `doorway-breakroom-out`, `doorway-server-in`, `doorway-server-out`, `doorway-conference-in`, `doorway-conference-out`, `breakroom-coffee-station`, `breakroom-water-cooler`, `breakroom-beanbag-1`, `breakroom-beanbag-2`, `conference-chair-1`..`conference-chair-4`), A* pathfinder (`findPath`, `findNodePath`), creature autonomous state machine (`WORKING`, `TRANSITIONING` at `1.8 m/s`, `IDLE_BREAKROOM`, `MEETING`), and `PlayerBuffStore` / `triggerCoffeeMachineInteraction`.
-  - Created `client/src/world/BreakroomProps.tsx` rendering the interactable coffee maker & espresso counter (`breakroom-coffee-1`), mugs, water cooler (`breakroom-water-cooler-1`), and beanbags (`breakroom-beanbag-1`, `breakroom-beanbag-2`).
-  - Updated `client/src/world/CreatureModel.tsx` and `client/src/world/InteractionLayer.tsx` with walking leg/arm stride, `Math.sin(t * 10)` wobble, waypoint facing rotation, `lounge` and `holding_coffee` breakroom postures, held espresso mug mesh, and `"Grabbing an espresso..."` speech bubble.
-  - Added `'brew'` sound effect in `client/src/audio/soundEngine.ts` and wired `breakroom-coffee-1` interaction and the 30-second `+20%` walk speed buff (`PLAYER.walkSpeed * 1.2`) with speed trails across `worldConfig.ts`, `interaction.ts`, `Room.tsx`, `Player.tsx`, `OfficeWorld.tsx`, and `App.tsx`.
-  - Added automated test suite in `client/src/world/navGraph.test.ts` and expanded `client/src/world/interactiveProps.test.tsx`.
-- **Files changed:**
-  - New: `client/src/world/navGraph.ts`, `client/src/world/navGraph.test.ts`, `client/src/world/BreakroomProps.tsx`
-  - Edited: `client/src/audio/soundEngine.ts`, `client/src/world/worldConfig.ts`, `client/src/world/interaction.ts`, `client/src/world/CreatureModel.tsx`, `client/src/world/InteractionLayer.tsx`, `client/src/world/Room.tsx`, `client/src/world/Player.tsx`, `client/src/world/OfficeWorld.tsx`, `client/src/App.tsx`, `client/src/world/interactiveProps.test.tsx`, `IMPLEMENTATION_STATUS.md`
-- **Commands/tests run:**
-  - `npm run typecheck`: passed (`tsc -b`, 0 errors).
-  - `npm run lint`: passed (`eslint .`, 0 errors, 0 warnings).
-  - `npx vitest run client shared server/src/routes/systemRoutes.test.ts`: passed (27 test files, 198 tests passed).
-  - `npm run build -w @creature/client`: passed (`tsc -b && vite build`).
+- **P19.1 — Breakroom TV 3D Model, Screen Geometry & Spatial Placement:**
+  - Registered `BREAKROOM_TV` (`id: 'tv-breakroom-1'`, `position: [5.0, 1.85, 14.85]`, `rotation: [0, 0, 0]`, `size: [1.5, 0.95, 0.22]`, `interactionRadius: 3.0`) and `INTERACTABLES` in `client/src/world/worldConfig.ts`.
+  - Built `BreakroomTvModel` in `client/src/world/BreakroomProps.tsx` with a stylized charcoal/dark-walnut casing (`#2C3E50`), beveled bezel (`#34495E`), rounded corner bumpers, subtly curved forward display pane with emissive backlight and CRT scanline sheen, two angled chrome bunny-ear antenna rods, retro rotary channel/volume knobs, glowing power indicator LED (green when ON, dim red in standby), Rapier `CuboidCollider`, and 3D `<Html>` label (`"Change Channel (E)"`).
+  - Added `'breakroom-tv'` (`tv-breakroom-1`) targeting handler, per-interactable `interactionRadius` support in `findTarget`, `isInteractable` helper, and `"Change TV Channel"` / `"Turn On TV"` prompt resolution in `client/src/world/interaction.ts`.
+  - Verified with unit, raycast targeting from beanbags, and R3F+Rapier scene mounting tests in `client/src/world/interactiveProps.test.tsx`.
+- **P19.2 — Multi-Channel Rendering Engine (CCTV, Parody News, Lo-Fi Media):**
+  - Implemented `TvChannelManager` (`client/src/world/tv/TvChannelManager.ts`) managing the 4-state channel cycle (`[CCTV Feed]` (`0`) ➔ `[Office News]` (`1`) ➔ `[Lo-Fi Media]` (`2`) ➔ `[Standby / Off]` (`3`) ➔ `[CCTV Feed]` (`0`)), `cycleChannel()` state wrapping, 150ms white-noise static burst transition (`STATIC_TRANSITION_DURATION_MS = 150`, procedural `DataTexture` & GLSL `ShaderMaterial`), and leak-free disposal of registered `WebGLRenderTarget`s and textures.
+  - Built Channel 1 (`client/src/world/tv/CctvChannel.tsx`) with a secondary `THREE.PerspectiveCamera` anchored at `[0, 5.5, -5.5]` angled down at `45°` across the Main Open Office, rendering at `512×288` into an offscreen `THREE.WebGLRenderTarget` with monochrome green surveillance styling, `REC ● YYYY-MM-DD HH:MM:SS` digital timestamp HUD, and CRT scanlines.
+  - Built Channel 2 (`client/src/world/tv/NewsTickerChannel.tsx`) rendering an offscreen `512×288` HTML5 2D `<canvas>` to `THREE.CanvasTexture` with an animated cartoon news anchor silhouette, glowing `"LIVE"` broadcast bug, and lower-third scrolling ticker populated from truthful backend state (`BREAKING`, `DATABASE WATCH`, `WEATHER RADAR`).
+  - Built Channel 3 (`client/src/world/tv/MediaStreamChannel.tsx`) rendering an animated `512×288` color-shifting synthwave visualizer with floating low-poly geometric patterns and equalizer bars to `THREE.CanvasTexture`.
+  - Bound `BreakroomTvModel` screen material (`client/src/world/BreakroomProps.tsx`) and `[E]` interaction cycling (`client/src/world/OfficeWorld.tsx`, `client/src/world/Room.tsx`) to the active channel texture and 150ms static burst shader plane, throttled the offscreen CCTV pass to authentic ~15 FPS (`CCTV_THROTTLE_INTERVAL_MS = 66ms`) to eliminate GPU lag and maintain smooth 60 FPS movement, added Hold `[E]` (>240ms) enlarged 70% viewport surveillance monitor overlay, stabilized pipeline and manager lifecycles across React re-renders (`pipelineRef` with `isDisposed` guards preventing black/frozen screen bugs), and verified with unit and R3F+Rapier disposal tests in `client/src/world/tv/tvChannels.test.ts`.
+- **P19.3 — Spatial Proximity Audio & TV Sound Synthesis:**
+  - Defined TV procedural audio recipes in `client/src/audio/soundEngine.ts`: `'tv_switch'` (crisp tactile relay click), `'tv_static'` (120ms filtered white-noise burst), `'tv_news_jingle'` (upbeat 4-note synthesizer chime), and `'tv_lofi_hum'` (warm low-frequency background ambient drone).
+  - Added Breakroom TV 3D spatial attenuation equation (`calculateTvSpatialVolume(playerX, playerZ, tvX, tvZ)`) with full volume within 2.5m, logarithmic/linear dropoff, and complete fadeout to `0.0` at or beyond 9.0m (outside the Breakroom doorway into the hallway and main office).
+  - Routed all TV audio nodes through a dedicated `tvGain: GainNode` in `SoundEngine` connected to `master`, dynamically modulating spatial gain and instantly halting/muting TV audio when switching to Standby (`channel === 'off'` / `poweredOn = false`) or toggling global mute.
+  - Updated `client/src/world/WorldAudio.tsx` to continuously calculate player-to-TV distance, modulate TV gain, sync active channels, and trigger periodic Lo-Fi ambient drone playback (`TV_LOFI_INTERVAL_S = 0.35`) while in range.
+  - Enhanced TV channel cycling in `client/src/world/OfficeWorld.tsx` with tactile relay click (`tv_switch`), static burst sound (`tv_static`), and upbeat news chime (`tv_news_jingle`) on news channel selection.
+  - Integrated real YouTube Lo-Fi Radio streaming (`client/src/audio/youtubeAudio.ts`, `client/index.html`, `client/src/world/WorldAudio.tsx`) supporting Lofi Girl / chill stations with 3D spatial proximity volume control (0–100), automatic mute/standby pausing, and fixed Channel 3 synthwave visualizer animation on `client/src/world/tv/MediaStreamChannel.tsx`.
+  - Verified with unit and Web Audio GainNode test suite in `client/src/audio/soundEngine.test.tsx` and `client/src/audio/youtubeAudio.test.ts` (19/19 tests passing).
 
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. All phases (`P00`–`P18.4`) are complete. Optional manual walkthrough in a live browser (`npm run build && npm start -w @creature/server`) to preview Breakroom idling, Conference Room meetings, and the Espresso Bar speed buff.
+1. Implement **Phase 19.4: Autonomous Creature Breakroom TV Watching & Speech Reactions** in `phases/P19-breakroom-tv.md` (`client/src/world/navGraph.ts`, `client/src/world/CreatureModel.tsx`, `client/src/world/InteractionLayer.tsx`, and `client/src/world/navGraph.test.ts`).

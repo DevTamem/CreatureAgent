@@ -15,7 +15,39 @@ export type SoundKind =
   | 'brew'
   | 'chime-complete'
   | 'chime-waiting'
-  | 'chime-error';
+  | 'chime-error'
+  | 'tv_switch'
+  | 'tv_static'
+  | 'tv_news_jingle'
+  | 'tv_lofi_hum';
+
+export function isTvSound(kind: SoundKind): boolean {
+  return (
+    kind === 'tv_switch' ||
+    kind === 'tv_static' ||
+    kind === 'tv_news_jingle' ||
+    kind === 'tv_lofi_hum'
+  );
+}
+
+export const BREAKROOM_TV_COORDS = { x: 5.0, y: 1.85, z: 14.85 } as const;
+
+/**
+ * Calculates spatial audio volume attenuation (0..1) for the Breakroom TV (P19.3).
+ * Full volume within 2.5m, logarithmic/linear dropoff, completely silent beyond 9m (outside Breakroom doorway).
+ */
+export function calculateTvSpatialVolume(
+  playerXOrDistance: number,
+  playerZ?: number,
+  tvX: number = BREAKROOM_TV_COORDS.x,
+  tvZ: number = BREAKROOM_TV_COORDS.z
+): number {
+  const distance =
+    typeof playerZ === 'number'
+      ? Math.hypot(playerXOrDistance - tvX, playerZ - tvZ)
+      : playerXOrDistance;
+  return Math.max(0, Math.min(1, 1 - (distance - 2.5) / 6.5));
+}
 
 export const RAIN_LOOP_TRACK = 'rain_loop.mp3';
 
@@ -80,6 +112,26 @@ export const SOUND_RECIPES: Record<SoundKind, readonly Tone[]> = {
   ],
   'chime-error': [
     { freq: 300, freqEnd: 200, start: 0, duration: 0.25, type: 'triangle', gain: 0.35 }
+  ],
+  tv_switch: [
+    { freq: 900, freqEnd: 300, start: 0, duration: 0.025, type: 'square', gain: 0.22 },
+    { freq: 1400, freqEnd: 450, start: 0.01, duration: 0.02, type: 'triangle', gain: 0.18 }
+  ],
+  tv_static: [
+    { freq: 160, freqEnd: 840, start: 0, duration: 0.12, type: 'square', gain: 0.09 },
+    { freq: 520, freqEnd: 220, start: 0.02, duration: 0.1, type: 'sawtooth', gain: 0.07 },
+    { freq: 1200, freqEnd: 340, start: 0.04, duration: 0.08, type: 'triangle', gain: 0.06 }
+  ],
+  tv_news_jingle: [
+    { freq: 523, start: 0, duration: 0.09, type: 'sine', gain: 0.25 },
+    { freq: 659, start: 0.08, duration: 0.09, type: 'sine', gain: 0.25 },
+    { freq: 784, start: 0.16, duration: 0.11, type: 'sine', gain: 0.28 },
+    { freq: 1046, start: 0.24, duration: 0.22, type: 'triangle', gain: 0.3 }
+  ],
+  tv_lofi_hum: [
+    { freq: 65, start: 0, duration: 0.28, type: 'sine', gain: 0.18 },
+    { freq: 130, start: 0, duration: 0.28, type: 'triangle', gain: 0.12 },
+    { freq: 196, start: 0, duration: 0.28, type: 'sine', gain: 0.08 }
   ]
 };
 
@@ -93,7 +145,11 @@ export const MIN_INTERVAL_MS: Record<SoundKind, number> = {
   brew: 250,
   'chime-complete': 400,
   'chime-waiting': 400,
-  'chime-error': 400
+  'chime-error': 400,
+  tv_switch: 80,
+  tv_static: 100,
+  tv_news_jingle: 300,
+  tv_lofi_hum: 200
 };
 
 interface MinimalAudioContext {
@@ -140,10 +196,14 @@ function defaultFactory(): MinimalAudioContext | null {
 export class SoundEngine {
   private ctx: MinimalAudioContext | null = null;
   private master: ReturnType<MinimalAudioContext['createGain']> | null = null;
+  private tvGain: ReturnType<MinimalAudioContext['createGain']> | null = null;
   private prefs: AudioPreferences = { soundEnabled: true, soundVolume: DEFAULT_SOUND_VOLUME };
   private lastPlayed = new Map<SoundKind, number>();
   private rainLoopVolume = 0;
   private rainLoopTrack = RAIN_LOOP_TRACK;
+  private tvSpatialVolume = 1;
+  private tvChannel = 'cctv';
+  private tvPoweredOn = true;
   /** Number of oscillators started; exposed for tests. */
   voicesStarted = 0;
 
@@ -155,6 +215,7 @@ export class SoundEngine {
   setPreferences(prefs: AudioPreferences): void {
     this.prefs = { soundEnabled: prefs.soundEnabled, soundVolume: clampVolume(prefs.soundVolume) };
     if (this.master) this.master.gain.value = effectiveGain(this.prefs);
+    if (this.tvGain) this.tvGain.gain.value = this.getEffectiveTvGain();
   }
 
   getPreferences(): AudioPreferences {
@@ -178,6 +239,53 @@ export class SoundEngine {
     return this.rainLoopTrack;
   }
 
+  getEffectiveTvGain(): number {
+    if (!this.prefs.soundEnabled || effectiveGain(this.prefs) <= 0) return 0;
+    if (!this.tvPoweredOn || this.tvChannel === 'off') return 0;
+    return this.tvSpatialVolume;
+  }
+
+  setTvSpatialVolume(volume: number): void {
+    const clamped = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
+    this.tvSpatialVolume = clamped;
+    if (this.tvGain) {
+      this.tvGain.gain.value = this.getEffectiveTvGain();
+    }
+  }
+
+  getTvSpatialVolume(): number {
+    return this.tvSpatialVolume;
+  }
+
+  setTvChannel(channel: string | number, poweredOn = true): void {
+    const channelStr =
+      typeof channel === 'number'
+        ? (channel === 3 ? 'off' : channel === 1 ? 'news' : channel === 2 ? 'lofi' : 'cctv')
+        : channel;
+    this.tvChannel = channelStr;
+    this.tvPoweredOn = channelStr !== 'off' && poweredOn;
+    if (this.tvGain) {
+      this.tvGain.gain.value = this.getEffectiveTvGain();
+    }
+  }
+
+  getTvChannel(): string {
+    return this.tvChannel;
+  }
+
+  isTvPoweredOn(): boolean {
+    return this.tvPoweredOn && this.tvChannel !== 'off';
+  }
+
+  getTvGainNode(): ReturnType<MinimalAudioContext['createGain']> | null {
+    this.ensure();
+    return this.tvGain;
+  }
+
+  calculateTvSpatialVolume(playerX: number, playerZ: number, tvX = 5.0, tvZ = 14.85): number {
+    return calculateTvSpatialVolume(playerX, playerZ, tvX, tvZ);
+  }
+
   private ensure(): boolean {
     if (this.ctx) return true;
     const ctx = this.factory();
@@ -186,12 +294,20 @@ export class SoundEngine {
     this.master = ctx.createGain();
     this.master.gain.value = effectiveGain(this.prefs);
     this.master.connect(ctx.destination);
+
+    this.tvGain = ctx.createGain();
+    this.tvGain.gain.value = this.getEffectiveTvGain();
+    this.tvGain.connect(this.master);
     return true;
   }
 
   /** Plays a sound if audio is enabled; returns whether a sound was actually scheduled. */
-  play(kind: SoundKind): boolean {
+  play(kind: SoundKind, volumeMultiplier = 1): boolean {
     if (effectiveGain(this.prefs) <= 0) return false;
+    const isTv = isTvSound(kind);
+    if (isTv && (!this.tvPoweredOn || this.tvChannel === 'off' || this.tvSpatialVolume <= 0)) {
+      return false;
+    }
     const t = this.now();
     const last = this.lastPlayed.get(kind);
     if (last !== undefined && t - last < MIN_INTERVAL_MS[kind]) return false;
@@ -200,6 +316,7 @@ export class SoundEngine {
     const ctx = this.ctx;
     if (ctx.state === 'suspended') void ctx.resume?.().catch(() => undefined);
     const base = ctx.currentTime;
+    const dest = isTv && this.tvGain ? this.tvGain : this.master;
     for (const tone of SOUND_RECIPES[kind]) {
       const osc = ctx.createOscillator();
       const env = ctx.createGain();
@@ -208,10 +325,10 @@ export class SoundEngine {
       osc.type = tone.type;
       osc.frequency.setValueAtTime(tone.freq, s);
       if (tone.freqEnd) osc.frequency.exponentialRampToValueAtTime(tone.freqEnd, e);
-      env.gain.setValueAtTime(tone.gain, s);
+      env.gain.setValueAtTime(tone.gain * volumeMultiplier, s);
       env.gain.exponentialRampToValueAtTime(0.0001, e);
       osc.connect(env);
-      env.connect(this.master);
+      env.connect(dest);
       osc.start(s);
       osc.stop(e + 0.02);
       this.voicesStarted += 1;
