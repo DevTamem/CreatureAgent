@@ -13,11 +13,13 @@ import {
   BREAKROOM_SPEECH_BUBBLE,
   MEETING_SPEECH_BUBBLE,
   createInitialCreatureNavState,
+  resolveBreakroomTvSpeechBubble,
   resolveCreatureAutonomousGoal,
   stepCreatureNavState,
   type CreatureAutonomousState,
   type CreatureNavMachineState
 } from './navGraph.js';
+import { getTvChannelSpec, type TvChannelId } from './tv/TvChannelManager.js';
 
 /** Labels farther than this (m) from the camera are hidden. */
 const LABEL_MAX_DISTANCE = 9;
@@ -153,14 +155,26 @@ export function WorldCreatures({
   agents = EMPTY_AGENTS,
   tasks = EMPTY_TASKS,
   occluders,
+  tvChannelIndex,
+  tvPoweredOn = true,
   onCreaturePositionsChange
 }: {
   boundWorkstations?: readonly BoundWorkstation[];
   agents?: readonly Agent[];
   tasks?: readonly Task[];
   occluders: readonly Occluder[];
+  tvChannelIndex?: number;
+  tvPoweredOn?: boolean;
   onCreaturePositionsChange?: (positions: ReadonlyMap<string, Vec3>) => void;
 }): React.JSX.Element {
+  const activeTvChannelId: TvChannelId = useMemo(() => {
+    if (!tvPoweredOn) return 'off';
+    if (tvChannelIndex === undefined) return 'off';
+    return getTvChannelSpec(tvChannelIndex).id;
+  }, [tvChannelIndex, tvPoweredOn]);
+
+  const [speechTick, setSpeechTick] = useState(0);
+  const speechClockRef = useRef(0);
   const occupied = useMemo(() => {
     const resolved =
       boundWorkstations ?? bindWorkstationsToBackend(WORKSTATIONS, agents, tasks);
@@ -269,6 +283,12 @@ export function WorldCreatures({
       }
     });
 
+    speechClockRef.current += dt;
+    const nextSpeechTick = Math.floor(speechClockRef.current / 6);
+    if (nextSpeechTick !== speechTick) {
+      setSpeechTick(nextSpeechTick);
+    }
+
     if (stateChanged) {
       setNavStateByAgent(nextStates);
       if (onCreaturePositionsChange) {
@@ -283,7 +303,7 @@ export function WorldCreatures({
 
   return (
     <>
-      {occupied.map((item) => {
+      {occupied.map((item, idx) => {
         const { agent, seatPosition, headPosition, rotationRad, posture, speciesVisuals, presentation } =
           item;
         const liveNav = navMapRef.current.get(agent.id);
@@ -294,7 +314,9 @@ export function WorldCreatures({
 
         const bubbleText =
           autonomousState === 'IDLE_BREAKROOM'
-            ? BREAKROOM_SPEECH_BUBBLE
+            ? activeTvChannelId !== 'off'
+              ? resolveBreakroomTvSpeechBubble(activeTvChannelId, speechTick + idx)
+              : BREAKROOM_SPEECH_BUBBLE
             : autonomousState === 'MEETING'
               ? MEETING_SPEECH_BUBBLE
               : presentation.bubble?.text;
@@ -309,6 +331,7 @@ export function WorldCreatures({
               posture={posture}
               autonomousState={autonomousState}
               breakroomPosture={breakroomPosture}
+              tvChannelId={activeTvChannelId}
               liveNavRef={navMapRef}
             />
             <WorldLabel
@@ -324,6 +347,7 @@ export function WorldCreatures({
                   data-testid={`world-bubble-${agent.id}`}
                   data-tone={presentation.bubble.tone}
                   data-autonomous-state={autonomousState}
+                  data-tv-channel={autonomousState === 'IDLE_BREAKROOM' ? activeTvChannelId : undefined}
                   role="status"
                 >
                   {bubbleText}

@@ -10,22 +10,28 @@ import {
 } from './interaction.js';
 import {
   BREAKROOM_SPEECH_BUBBLE,
+  BREAKROOM_TV_SPEECH_REACTIONS,
   CREATURE_WALK_SPEED,
   NAV_GRAPH,
   NAV_NODES,
+  NODE_COMPANION_SLOTS,
   PlayerBuffStore,
+  computeBreakroomTvHeadOrientation,
   computeCreatureWalkWobble,
   createInitialCreatureNavState,
   distanceVec3,
   findNodePath,
   findPath,
   isSegmentWallAndFurnitureFree,
+  resolveBreakroomTvSpeechBubble,
   resolveCreatureAutonomousGoal,
+  resolveNodeOccupantRestingPose,
   stepCreatureNavState,
   triggerCoffeeMachineInteraction
 } from './navGraph.js';
 import {
   BREAKROOM_COFFEE,
+  BREAKROOM_TV,
   CAFFEINATED_BUFF_DURATION_MS,
   CAFFEINATED_SPEED_MULTIPLIER,
   PLAYER,
@@ -421,5 +427,133 @@ describe('Phase 18.4 — Interactive Coffee Machine & Caffeinated Speed Buff', (
     expect(store.getState().caffeinated).toBe(false);
     expect(store.getState().remainingMs).toBe(0);
     expect(store.getState().effectiveWalkSpeed).toBeCloseTo(PLAYER.walkSpeed);
+  });
+});
+
+describe('Phase 19.4 — Autonomous Creature Breakroom TV Watching & Speech Reactions', () => {
+  it('directs all breakroom beanbag resting poses south within 0.2 rad of Math.PI toward the TV and angles water cooler/counter companions at Math.PI ± 0.3', () => {
+    for (const beanbagNodeId of ['breakroom-beanbag-1', 'breakroom-beanbag-2'] as const) {
+      const slotCount = (NODE_COMPANION_SLOTS[beanbagNodeId]?.length ?? 0) + 1;
+      for (let slot = 0; slot < slotCount; slot++) {
+        const pose = resolveNodeOccupantRestingPose(beanbagNodeId, slot);
+        expect(Math.abs(pose.rotationRad - Math.PI)).toBeLessThanOrEqual(0.2);
+      }
+    }
+
+    // Companion Slot 1 specifically matches Beanbag 1 ([4.4, 0, 11.4]) and Beanbag 2 ([5.6, 0, 11.4]) facing Math.PI
+    const beanbag1Companion = resolveNodeOccupantRestingPose('breakroom-beanbag-1', 1);
+    expect(beanbag1Companion.position).toEqual([4.4, 0, 11.4]);
+    expect(beanbag1Companion.rotationRad).toBeCloseTo(Math.PI, 4);
+
+    const beanbag2Companion = resolveNodeOccupantRestingPose('breakroom-beanbag-2', 1);
+    expect(beanbag2Companion.position).toEqual([5.6, 0, 11.4]);
+    expect(beanbag2Companion.rotationRad).toBeCloseTo(Math.PI, 4);
+
+    // Water cooler and coffee counter companions are angled at Math.PI ± 0.3 toward the TV screen
+    for (const stationNodeId of ['breakroom-coffee-station', 'breakroom-water-cooler'] as const) {
+      const slotCount = NODE_COMPANION_SLOTS[stationNodeId]?.length ?? 0;
+      for (let slot = 1; slot <= slotCount; slot++) {
+        const pose = resolveNodeOccupantRestingPose(stationNodeId, slot);
+        expect(Math.abs(Math.abs(pose.rotationRad - Math.PI) - 0.3)).toBeLessThanOrEqual(0.05);
+      }
+    }
+  });
+
+  it('computes head-tracking orientation towards Breakroom TV coordinate [5.0, 1.85, 14.85] and resolves contextual TV speech reactions', () => {
+    // Creature sitting on beanbag-1 left of TV center X = 5.0 turns head slightly left (+X in world when facing South) and tilts head up
+    const head1 = computeBreakroomTvHeadOrientation([3.2, 0, 12.6], Math.PI, BREAKROOM_TV.position);
+    expect(head1.yawRad).toBeGreaterThan(0);
+    expect(head1.pitchRad).toBeLessThan(0);
+
+    // Creature sitting on beanbag-2 right of TV center X = 5.0 turns head slightly right
+    const head2 = computeBreakroomTvHeadOrientation([6.8, 0, 12.6], Math.PI, BREAKROOM_TV.position);
+    expect(head2.yawRad).toBeLessThan(0);
+    expect(head2.pitchRad).toBeLessThan(0);
+
+    // Contextual speech reactions per channel
+    expect(BREAKROOM_TV_SPEECH_REACTIONS.cctv).toEqual([
+      'Look at the office on the camera!',
+      "Someone's typing at desk 2..."
+    ]);
+    expect(BREAKROOM_TV_SPEECH_REACTIONS.news).toEqual([
+      'Did you see that headline?',
+      'Breaking news about our build!'
+    ]);
+    expect(BREAKROOM_TV_SPEECH_REACTIONS.lofi).toEqual(['Love this breakroom music.', 'Zzz...']);
+
+    expect(resolveBreakroomTvSpeechBubble('cctv', 0)).toBe('Look at the office on the camera!');
+    expect(resolveBreakroomTvSpeechBubble('cctv', 1)).toBe("Someone's typing at desk 2...");
+    expect(resolveBreakroomTvSpeechBubble(1, 0)).toBe('Did you see that headline?');
+    expect(resolveBreakroomTvSpeechBubble(1, 1)).toBe('Breaking news about our build!');
+    expect(resolveBreakroomTvSpeechBubble('lofi', 0)).toBe('Love this breakroom music.');
+    expect(resolveBreakroomTvSpeechBubble('lofi', 1)).toBe('Zzz...');
+    expect(resolveBreakroomTvSpeechBubble('off', 0)).toBe(BREAKROOM_SPEECH_BUBBLE);
+  });
+
+  it('verifies creatures do not collide with the TV wall or each other while transitioning to watch TV', () => {
+    const sixAgents = [
+      makeAgent('a1', 'desk-1', 'idle'),
+      makeAgent('a2', 'desk-2', 'idle'),
+      makeAgent('a3', 'desk-3', 'idle'),
+      makeAgent('a4', 'desk-4', 'idle'),
+      makeAgent('a5', 'desk-5', 'idle'),
+      makeAgent('a6', 'desk-6', 'idle')
+    ];
+    const seatPositions: Record<string, Vec3> = {
+      'desk-1': NAV_GRAPH.get('desk-1-seat')!.position,
+      'desk-2': NAV_GRAPH.get('desk-2-seat')!.position,
+      'desk-3': NAV_GRAPH.get('desk-3-seat')!.position,
+      'desk-4': NAV_GRAPH.get('desk-4-seat')!.position,
+      'desk-5': [0, 0, 2.9],
+      'desk-6': [4, 0, 2.9]
+    };
+    const navStates = sixAgents.map((a) =>
+      createInitialCreatureNavState(a.id, a.deskId!, seatPositions[a.deskId!]!, 0)
+    );
+
+    const tvWallZ = BREAKROOM_TV.position[2] - BREAKROOM_TV.size[2] / 2;
+
+    for (let step = 0; step < 80; step++) {
+      const nodeCounts = new Map<string, number>();
+      sixAgents.forEach((a, idx) => {
+        const startPos = seatPositions[a.deskId!]!;
+        const goal = resolveCreatureAutonomousGoal(
+          a,
+          'idle',
+          a.deskId!,
+          sixAgents,
+          [],
+          idx,
+          startPos
+        );
+        const slot = nodeCounts.get(goal.targetNodeId) ?? 0;
+        nodeCounts.set(goal.targetNodeId, slot + 1);
+        navStates[idx] = stepCreatureNavState(
+          navStates[idx]!,
+          goal,
+          0.25,
+          startPos,
+          0,
+          undefined,
+          slot
+        );
+        // Never collide with the TV or South Breakroom wall (Z = 14.85)
+        expect(navStates[idx]!.position[2]).toBeLessThan(tvWallZ - 0.5);
+        expect(
+          isSegmentWallAndFurnitureFree(navStates[idx]!.position, navStates[idx]!.position, false)
+        ).toBe(true);
+      });
+    }
+
+    for (let i = 0; i < navStates.length; i++) {
+      expect(navStates[i]!.state).toBe('IDLE_BREAKROOM');
+      expect(
+        isSegmentWallAndFurnitureFree(navStates[i]!.position, navStates[i]!.position, true)
+      ).toBe(true);
+      for (let j = i + 1; j < navStates.length; j++) {
+        const dist = distanceVec3(navStates[i]!.position, navStates[j]!.position);
+        expect(dist).toBeGreaterThan(0.9);
+      }
+    }
   });
 });

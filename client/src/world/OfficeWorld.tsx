@@ -491,6 +491,8 @@ export function OfficeWorld({
               agents={agents}
               tasks={tasks}
               occluders={occluders}
+              tvChannelIndex={tvChannelIndex}
+              tvPoweredOn={tvPoweredOn}
               onCreaturePositionsChange={setCreaturePositions}
             />
             <TargetingSystem
