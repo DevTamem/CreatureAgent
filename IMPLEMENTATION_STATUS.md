@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** In progress — `P19` Breakroom Interactive Multi-Channel TV & CCTV System (`phases/P19-breakroom-tv.md`)
-- **Last completed phase:** P19.3 — Spatial Proximity Audio & TV Sound Synthesis (`phases/P19-breakroom-tv.md`) (2026-11-19)
-- **Overall status:** MVP (`P00`–`P17`) and P18 (`P18.1`–`P18.4`) complete; P19 in progress (3/4 sub-phases complete)
+- **Current phase:** Completed `P19` — Breakroom Interactive Multi-Channel TV & CCTV System (`phases/P19-breakroom-tv.md`); ready for `P20` (`phases/P20-facility-expansions-whiteboard.md`)
+- **Last completed phase:** P19.4 — Autonomous Creature Breakroom TV Watching & Speech Reactions (`phases/P19-breakroom-tv.md`) (2026-11-21)
+- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), and P19 (`P19.1`–`P19.4`) complete (4/4 sub-phases complete)
 - **Last verified commit:** `898e19e` — Breakroom TV camera pipeline and channel animation lifecycle fixes verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
@@ -180,10 +180,16 @@
   - Enhanced TV channel cycling in `client/src/world/OfficeWorld.tsx` with tactile relay click (`tv_switch`), static burst sound (`tv_static`), and upbeat news chime (`tv_news_jingle`) on news channel selection.
   - Integrated real YouTube Lo-Fi Radio streaming (`client/src/audio/youtubeAudio.ts`, `client/index.html`, `client/src/world/WorldAudio.tsx`) supporting Lofi Girl / chill stations with 3D spatial proximity volume control (0–100), automatic mute/standby pausing, and fixed Channel 3 synthwave visualizer animation on `client/src/world/tv/MediaStreamChannel.tsx`.
   - Verified with unit and Web Audio GainNode test suite in `client/src/audio/soundEngine.test.tsx` and `client/src/audio/youtubeAudio.test.ts` (19/19 tests passing).
+- **P19.4 — Autonomous Creature Breakroom TV Watching & Speech Reactions:**
+  - Updated `NAV_NODES`, `NODE_COMPANION_SLOTS`, and `resolveNodeOccupantRestingPose` in `client/src/world/navGraph.ts` with TV-directed resting rotations: Breakroom beanbag poses face South (`Math.PI`, within `0.2 rad` of `Math.PI`) directly toward the Breakroom TV (`[5.0, 1.85, 14.85]`), and coffee station / water cooler companion slots angle at `Math.PI ± 0.3` toward the TV screen.
+  - Added `computeBreakroomTvHeadOrientation`, `BREAKROOM_TV_SPEECH_REACTIONS`, and `resolveBreakroomTvSpeechBubble` in `client/src/world/navGraph.ts` for head-tracking orientation towards `[5.0, 1.85, 14.85]` and channel-specific speech reactions (`cctv`: `"Look at the office on the camera!"`, `"Someone's typing at desk 2..."`; `news`: `"Did you see that headline?"`, `"Breaking news about our build!"`; `lofi`: `"Love this breakroom music."`, `"Zzz..."`).
+  - Updated `client/src/world/CreatureModel.tsx` to apply subtle TV head-tracking pitch/yaw orientation, gentle rhythmic head-nodding to Lo-Fi beats, and synchronized blinking while watching TV in `IDLE_BREAKROOM` state.
+  - Updated `client/src/world/InteractionLayer.tsx` and `client/src/world/OfficeWorld.tsx` to trigger contextual TV-watching speech bubbles based on the active Breakroom TV channel.
+  - Verified with automated unit and pathfinding tests in `client/src/world/navGraph.test.ts` asserting all beanbag resting poses point South within `0.2 rad` of `Math.PI` and verifying zero wall or inter-creature collisions during TV-watching transitions.
 
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. Implement **Phase 19.4: Autonomous Creature Breakroom TV Watching & Speech Reactions** in `phases/P19-breakroom-tv.md` (`client/src/world/navGraph.ts`, `client/src/world/CreatureModel.tsx`, `client/src/world/InteractionLayer.tsx`, and `client/src/world/navGraph.test.ts`).
+1. Implement **Phase 20.1** in `phases/P20-facility-expansions-whiteboard.md`.

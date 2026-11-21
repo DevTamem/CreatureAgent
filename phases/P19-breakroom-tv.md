@@ -182,5 +182,5 @@ Update creature breakroom navigation and idling state machines so agents loungin
 - [x] Channel 3 displays relaxing Lo-Fi cartoon media texture.
 - [x] Channel switching features tactile audio click and 150ms scanline static transition.
 - [x] 3D spatial proximity audio attenuates smoothly and fades to zero outside the Breakroom doorway.
-- [ ] Idle creatures in beanbags sit facing the TV and occasionally trigger contextual speech bubbles.
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build`, and all Vitest suites pass with zero regressions.
+- [x] Idle creatures in beanbags sit facing the TV and occasionally trigger contextual speech bubbles.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build`, and all Vitest suites pass with zero regressions.

@@ -8,6 +8,7 @@ import type { Agent, Task } from '@creature/shared';
 import type { VisualAgentStatus } from '../domain/creatures.js';
 import { soundEngine, type SoundEngine } from '../audio/soundEngine.js';
 import {
+  BREAKROOM_TV,
   CAFFEINATED_BUFF_DURATION_MS,
   CAFFEINATED_SPEED_MULTIPLIER,
   PLAYER,
@@ -16,6 +17,7 @@ import {
   type RoomDef,
   type Vec3
 } from './worldConfig.js';
+import { getTvChannelSpec, type TvChannelId } from './tv/TvChannelManager.js';
 
 export type NavNodeId =
   | 'desk-1-seat'
@@ -168,14 +170,14 @@ export const NAV_NODES: readonly NavNode[] = [
     roomId: 'breakroom',
     position: [3.2, 0, 12.6],
     neighbors: ['doorway-breakroom-out', 'breakroom-coffee-station', 'breakroom-beanbag-2'],
-    restingRotationRad: Math.PI - 0.35
+    restingRotationRad: Math.PI
   },
   {
     id: 'breakroom-beanbag-2',
     roomId: 'breakroom',
     position: [6.8, 0, 12.6],
     neighbors: ['doorway-breakroom-out', 'breakroom-water-cooler', 'breakroom-beanbag-1'],
-    restingRotationRad: Math.PI + 0.35
+    restingRotationRad: Math.PI
   },
   {
     id: 'conference-chair-1',
@@ -420,6 +422,64 @@ export const BREAKROOM_SPEECH_BUBBLE = 'Grabbing an espresso...';
 /** Speech bubble text when creature attends a Conference Room multi-agent meeting. */
 export const MEETING_SPEECH_BUBBLE = 'Collaborating in Conference Room...';
 
+/** Contextual Breakroom TV-watching speech reactions by active TV channel (P19.4). */
+export const BREAKROOM_TV_SPEECH_REACTIONS: Readonly<Record<TvChannelId, readonly string[]>> = {
+  cctv: ['Look at the office on the camera!', "Someone's typing at desk 2..."],
+  news: ['Did you see that headline?', 'Breaking news about our build!'],
+  lofi: ['Love this breakroom music.', 'Zzz...'],
+  off: [BREAKROOM_SPEECH_BUBBLE]
+};
+
+/**
+ * Resolves a contextual speech bubble reaction for a creature idling in the Breakroom
+ * watching the TV on the given `channelOrIndex` (P19.4).
+ */
+export function resolveBreakroomTvSpeechBubble(
+  channelOrIndex: TvChannelId | number = 'off',
+  variantIndex = 0
+): string {
+  const channelId: TvChannelId =
+    typeof channelOrIndex === 'number'
+      ? getTvChannelSpec(channelOrIndex).id
+      : channelOrIndex;
+  if (channelId === 'off') {
+    return BREAKROOM_SPEECH_BUBBLE;
+  }
+  const reactions = BREAKROOM_TV_SPEECH_REACTIONS[channelId] ?? [BREAKROOM_SPEECH_BUBBLE];
+  const idx = ((Math.trunc(variantIndex) % reactions.length) + reactions.length) % reactions.length;
+  return reactions[idx] ?? BREAKROOM_SPEECH_BUBBLE;
+}
+
+/**
+ * Computes subtle head-tracking yaw and pitch orientation (radians) in local creature space
+ * pointing toward the Breakroom TV coordinate `[5.0, 1.85, 14.85]` (P19.4).
+ */
+export function computeBreakroomTvHeadOrientation(
+  creaturePos: Vec3,
+  creatureRotationRad: number,
+  tvPos: Vec3 = BREAKROOM_TV.position
+): { yawRad: number; pitchRad: number } {
+  const headY = creaturePos[1] + 1.15;
+  const dx = tvPos[0] - creaturePos[0];
+  const dy = tvPos[1] - headY;
+  const dz = tvPos[2] - creaturePos[2];
+  const horizDist = Math.hypot(dx, dz);
+  if (horizDist < 1e-4) {
+    return { yawRad: 0, pitchRad: 0 };
+  }
+
+  // Creature forward in world space is (-sin(rotY), 0, -cos(rotY)), so facing South (+Z) is rotY = Math.PI
+  const targetWorldYaw = Math.atan2(-dx, -dz);
+  let deltaYaw = targetWorldYaw - creatureRotationRad;
+  while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+  while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+
+  const clampedYaw = Math.max(-0.55, Math.min(0.55, deltaYaw * 0.65));
+  const rawPitchUp = Math.atan2(dy, horizDist);
+  const clampedPitch = -Math.max(-0.25, Math.min(0.35, rawPitchUp * 0.75));
+  return { yawRad: clampedYaw, pitchRad: clampedPitch };
+}
+
 export const BREAKROOM_IDLE_NODES: readonly NavNodeId[] = [
   'breakroom-beanbag-1',
   'breakroom-coffee-station',
@@ -440,7 +500,7 @@ export interface NodeOccupantRestingPose {
   postureOverride: BreakroomActivityPosture | null;
 }
 
-const NODE_COMPANION_SLOTS: Partial<
+export const NODE_COMPANION_SLOTS: Partial<
   Record<
     NavNodeId,
     readonly {
@@ -451,25 +511,25 @@ const NODE_COMPANION_SLOTS: Partial<
   >
 > = {
   'breakroom-coffee-station': [
-    { position: [2.7, 0, 9.6], rotationRad: Math.PI + 0.35, postureOverride: 'holding_coffee' },
-    { position: [0.5, 0, 9.6], rotationRad: Math.PI - 0.35, postureOverride: 'holding_coffee' },
-    { position: [2.2, 0, 10.6], rotationRad: Math.PI + 0.2, postureOverride: 'holding_coffee' },
-    { position: [1.0, 0, 10.6], rotationRad: Math.PI - 0.2, postureOverride: 'holding_coffee' }
+    { position: [2.7, 0, 9.6], rotationRad: Math.PI - 0.3, postureOverride: 'holding_coffee' },
+    { position: [0.5, 0, 9.6], rotationRad: Math.PI - 0.3, postureOverride: 'holding_coffee' },
+    { position: [2.2, 0, 10.6], rotationRad: Math.PI - 0.3, postureOverride: 'holding_coffee' },
+    { position: [1.0, 0, 10.6], rotationRad: Math.PI - 0.3, postureOverride: 'holding_coffee' }
   ],
   'breakroom-beanbag-1': [
-    { position: [4.4, 0, 11.4], rotationRad: Math.PI - 0.15, postureOverride: 'holding_coffee' },
-    { position: [1.9, 0, 11.4], rotationRad: Math.PI - 0.45, postureOverride: 'holding_coffee' },
-    { position: [4.4, 0, 12.8], rotationRad: Math.PI - 0.25, postureOverride: 'holding_coffee' }
+    { position: [4.4, 0, 11.4], rotationRad: Math.PI, postureOverride: 'lounge' },
+    { position: [1.9, 0, 11.4], rotationRad: Math.PI - 0.12, postureOverride: 'lounge' },
+    { position: [4.4, 0, 12.8], rotationRad: Math.PI - 0.08, postureOverride: 'lounge' }
   ],
   'breakroom-beanbag-2': [
-    { position: [5.6, 0, 11.4], rotationRad: Math.PI + 0.15, postureOverride: 'holding_coffee' },
-    { position: [8.1, 0, 11.4], rotationRad: Math.PI + 0.45, postureOverride: 'holding_coffee' },
-    { position: [5.6, 0, 12.8], rotationRad: Math.PI + 0.25, postureOverride: 'holding_coffee' }
+    { position: [5.6, 0, 11.4], rotationRad: Math.PI, postureOverride: 'lounge' },
+    { position: [8.1, 0, 11.4], rotationRad: Math.PI + 0.12, postureOverride: 'lounge' },
+    { position: [5.6, 0, 12.8], rotationRad: Math.PI + 0.08, postureOverride: 'lounge' }
   ],
   'breakroom-water-cooler': [
-    { position: [7.3, 0, 9.6], rotationRad: Math.PI - 0.35, postureOverride: 'holding_coffee' },
-    { position: [9.5, 0, 9.6], rotationRad: Math.PI + 0.35, postureOverride: 'holding_coffee' },
-    { position: [7.9, 0, 10.6], rotationRad: Math.PI - 0.2, postureOverride: 'holding_coffee' }
+    { position: [7.3, 0, 9.6], rotationRad: Math.PI + 0.3, postureOverride: 'holding_coffee' },
+    { position: [9.5, 0, 9.6], rotationRad: Math.PI + 0.3, postureOverride: 'holding_coffee' },
+    { position: [7.9, 0, 10.6], rotationRad: Math.PI + 0.3, postureOverride: 'holding_coffee' }
   ],
   'conference-chair-1': [{ position: [-10.9, 0, -2.0], rotationRad: -Math.PI / 2 }],
   'conference-chair-2': [{ position: [-15.1, 0, -2.0], rotationRad: Math.PI / 2 }],

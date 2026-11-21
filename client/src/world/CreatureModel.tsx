@@ -6,13 +6,16 @@ import type {
   CreatureSpeciesVisualSpec
 } from './workstationBinding.js';
 import type { Vec3 } from './worldConfig.js';
+import { BREAKROOM_TV } from './worldConfig.js';
 import { blinkOpenness, lookAroundYaw, questionPulse, seedFromId } from './feedback.js';
 import {
+  computeBreakroomTvHeadOrientation,
   computeCreatureWalkWobble,
   type BreakroomActivityPosture,
   type CreatureAutonomousState,
   type CreatureNavMachineState
 } from './navGraph.js';
+import type { TvChannelId } from './tv/TvChannelManager.js';
 
 export interface CreatureModelProps {
   agentId: string;
@@ -22,6 +25,7 @@ export interface CreatureModelProps {
   posture: CreaturePostureSpec;
   autonomousState?: CreatureAutonomousState;
   breakroomPosture?: BreakroomActivityPosture | null;
+  tvChannelId?: TvChannelId;
   liveNavRef?: React.MutableRefObject<Map<string, CreatureNavMachineState>>;
 }
 
@@ -39,6 +43,7 @@ export function CreatureModel({
   posture,
   autonomousState = 'WORKING',
   breakroomPosture = null,
+  tvChannelId = 'cctv',
   liveNavRef
 }: CreatureModelProps): React.JSX.Element {
   const rootRef = useRef<THREE.Group>(null);
@@ -79,24 +84,26 @@ export function CreatureModel({
     const isLounge = isBreakroom && activeBreakroomPosture === 'lounge';
     const isHoldingCoffee = isBreakroom && activeBreakroomPosture === 'holding_coffee';
     const wobble = computeCreatureWalkWobble(t);
+    const activePos = liveNav?.position ?? seatPosition;
+    const activeRot = liveNav?.rotationRad ?? rotationRad;
 
     if (root) {
-      const pos = liveNav?.position ?? seatPosition;
-      const rot = liveNav?.rotationRad ?? rotationRad;
-      root.position.set(pos[0], pos[1], pos[2]);
-      root.rotation.y = rot;
+      root.position.set(activePos[0], activePos[1], activePos[2]);
+      root.rotation.y = activeRot;
       root.userData.autonomousState = activeState;
       root.userData.breakroomPosture = activeBreakroomPosture;
       root.userData.isWalking = isWalking;
+      root.userData.tvChannelId = tvChannelId;
     }
 
     if (mug) {
       mug.visible = isBreakroom;
     }
 
-    // Blinking runs in every state (alive, not state-specific); eyes squint slightly when working.
+    // Blinking runs in every state (alive, not state-specific); synchronized when watching TV in the Breakroom.
     if (leftEye && rightEye) {
-      const open = blinkOpenness(t, seed) * (posture.status === 'working' ? 0.85 : 1);
+      const blinkSeed = isBreakroom && tvChannelId !== 'off' ? 0.25 : seed;
+      const open = blinkOpenness(t, blinkSeed) * (posture.status === 'working' ? 0.85 : 1);
       leftEye.scale.y = open;
       rightEye.scale.y = open;
     }
@@ -156,9 +163,22 @@ export function CreatureModel({
     if (head) {
       let extraYaw = 0;
       let extraTiltZ = 0;
+      let targetPitchX = isLounge ? 0.14 : posture.headTiltX;
       if (isWalking) {
         extraYaw = wobble * 0.05;
-      } else if (posture.status === 'idle' || isBreakroom) {
+      } else if (isBreakroom) {
+        const tvHead = computeBreakroomTvHeadOrientation(activePos, activeRot, BREAKROOM_TV.position);
+        const lofiNod =
+          tvChannelId === 'lofi'
+            ? Math.sin(t * 4.2) * 0.09
+            : Math.sin(t * 1.8 + seed * 3) * 0.025;
+        targetPitchX = (isLounge ? 0.12 : 0) + tvHead.pitchRad + lofiNod;
+        extraYaw = tvHead.yawRad + lookAroundYaw(t, seed) * 0.25;
+        head.userData.watchingTv = tvChannelId !== 'off';
+        head.userData.tvTarget = BREAKROOM_TV.position;
+        head.userData.tvHeadYaw = tvHead.yawRad;
+        head.userData.tvHeadPitch = tvHead.pitchRad;
+      } else if (posture.status === 'idle') {
         extraYaw = lookAroundYaw(t, seed);
       } else if (posture.status === 'working') {
         extraYaw = Math.sin(t * 3.2) * 0.06;
@@ -167,7 +187,7 @@ export function CreatureModel({
       } else if (posture.status === 'error') {
         extraYaw = Math.sin(t * 10) * 0.05;
       }
-      head.rotation.x = isLounge ? 0.14 : posture.headTiltX;
+      head.rotation.x = targetPitchX;
       head.rotation.y = posture.headYawY + extraYaw;
       head.rotation.z = posture.headTiltZ + extraTiltZ;
     }
