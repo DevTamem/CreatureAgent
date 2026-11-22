@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** `P20` — Facility Expansions, Interactive Whiteboard & Acoustic Zones (`phases/P20-facility-expansions-whiteboard.md`) — 2/4 sub-phases complete (`P20.1`–`P20.2`)
-- **Last completed phase:** P20.2 — Room-Aware Acoustic Zone Dampening Engine (`phases/P20-facility-expansions-whiteboard.md`) (2026-11-22)
-- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), and P19 (`P19.1`–`P19.4`) complete; P20 in progress (`P20.1`–`P20.2` complete)
+- **Current phase:** `P20` — Facility Expansions, Interactive Whiteboard & Acoustic Zones (`phases/P20-facility-expansions-whiteboard.md`) — 4/4 sub-phases complete (`P20.1`–`P20.4`)
+- **Last completed phase:** P20.4 — Creature Rooftop Navigation, Idling & Break Time (`phases/P20-facility-expansions-whiteboard.md`) (2026-11-22)
+- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), and P20 (`P20.1`–`P20.4`) complete
 - **Last verified commit:** `898e19e` — Breakroom TV camera pipeline and channel animation lifecycle fixes verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
@@ -199,10 +199,20 @@
   - Integrated `[Distance GainNode] -> [BiquadFilterNode (lowpass)] -> [Room Attenuation GainNode] -> [Master Gain]` routing and synthesized procedural room-specific ambient background loops (`ambient_server`, `ambient_breakroom`, `ambient_conference`, `ambient_patio`) with instant global mute and browser tab-visibility (`setTabHidden`) compliance in `client/src/audio/soundEngine.ts`.
   - Updated `client/src/world/WorldAudio.tsx` to stream player spatial coordinates from `useFrame` into `acousticEngine` and `soundEngine`, trigger continuous room ambient loops, and handle `visibilitychange` muting.
   - Verified with unit and Web Audio graph tests in `client/src/audio/acousticEngine.test.ts` and `client/src/audio/soundEngine.test.tsx`.
+- **P20.3 — Outdoor Patio & Rooftop Garden Expansion:**
+  - Added `patio` (`center: [0, 0, -11]`, `size: [12, 8, 3.2]`, `floorColor: '#b08968'`, `floorAccentColor: '#7f5539'`, `wallColor: '#e6ccb2'`) to `ROOMS`, added `door-patio` (`fromRoom: 'main'`, `toRoom: 'patio'`, `position: [0, 0, -6]`, `width: 2.2`, `height: 2.5`, `rotationDeg: 0`) to `DOORWAYS`, expanded `WORLD_BOUNDS.minZ` from `-8` to `-16`, defined `PATIO_RAILING_HEIGHT = 1.1`, `PATIO_PLANTERS`, and `PATIO_PICNIC_TABLES`, and updated `buildMultiRoomColliders` to generate the patio floor collider and `1.1m` perimeter fence colliders while leaving the patio ceiling open to the sky in `client/src/world/worldConfig.ts`.
+  - Built `PatioProps`, `PatioDeckFloor`, `PatioPerimeterRailings`, `PatioPlanterBox`, and `PatioPicnicTable` in `client/src/world/PatioProps.tsx` alongside `OutdoorWeather` and `resolvePatioWeatherMaterialSpec` in `client/src/world/OutdoorWeather.tsx` rendering alternating-tone cedar deck planking, wrought-iron / white wooden perimeter safety railings, 4 corner planter boxes with emerald shrubbery and flowering trees, 2 picnic tables with pastel sun umbrellas (`[-3.5, 0, -11]` and `[3.5, 0, -11]`), wet timber reflection sheen (`roughness: 0.22`, `metalness: 0.35`), animated rain ripple decals, and railing raindrop splashes during rain.
+  - Updated `RoomShell`, `Sky`, and `Room` in `client/src/world/Room.tsx` and `WeatherLayer` in `client/src/world/WeatherLayer.tsx` to render the open-ceiling patio shell, exterior doorway arch `door-patio`, non-overlapping north windows, and `PatioProps`.
+  - Verified with unit, headless Rapier doorway-traversal, and R3F+Rapier scene mounting tests in `client/src/world/worldConfig.test.ts` and `client/src/world/sceneRender.test.tsx`.
+- **P20.4 — Creature Rooftop Navigation, Idling & Break Time:**
+  - Extended `NAV_NODES`, `NAV_GRAPH`, `NAV_NODE_ALIASES`, and `NODE_COMPANION_SLOTS` in `client/src/world/navGraph.ts` with Outdoor Patio waypoints (`patio-entrance`: `[0, 0, -6.8]`, `patio-center`: `[0, 0, -10.5]`, `patio-table-west`: `[-3.2, 0, -11.0]`, `patio-table-east`: `[3.2, 0, -11.0]`, `patio-railing-north`: `[0, 0, -14.2]`), bi-directional corridor edges from the Main Office through `door-patio`, companion slots (`patio-table-1` / `patio-table-west` facing Southeast `0.8 rad`, `patio-table-2` / `patio-table-east` facing Southwest `-0.8 rad`, and `patio-railing-1` / `patio-railing-north` facing North `0 rad`), `>= 0.8m` obstacle clearance validation (`hasPatioWaypointClearance`), and contextual outdoor dialogue (`PATIO_OUTDOOR_DIALOGUE`, `resolvePatioOutdoorSpeechBubble`).
+  - Updated `client/src/world/CreatureModel.tsx` with the coffee/tea mug hand accessory (including ceramic mug side handle) and relaxed `'leaning'` posture when occupying patio railing/table slots.
+  - Updated `client/src/world/InteractionLayer.tsx` to display contextual outdoor speech bubbles when creatures take patio breaks.
+  - Verified with unit and pathfinding tests in `client/src/world/navGraph.test.ts`.
 
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. Implement **Phase 20.3** in `phases/P20-facility-expansions-whiteboard.md`.
+1. All sub-phases of **Phase 20** (`P20.1`–`P20.4`) are complete and verified.

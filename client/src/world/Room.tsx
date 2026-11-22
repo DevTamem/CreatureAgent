@@ -9,12 +9,14 @@ import {
   DOORWAYS,
   LAYER,
   PALETTE,
+  PATIO_RAILING_HEIGHT,
   PLANTERS,
   ROOM,
   ROOMS,
   TASK_BOARD,
   WINDOWS,
   WORKSTATIONS,
+  WORLD_BOUNDS,
   buildMultiRoomColliders,
   computeWallSegments,
   getRoomWallDoorwayOpenings
@@ -38,6 +40,7 @@ import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import { ServerRoomProps } from './ServerRoomProps.js';
 import { ConferenceRoomProps } from './ConferenceRoomProps.js';
 import { BreakroomProps } from './BreakroomProps.js';
+import { PatioProps } from './PatioProps.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -150,20 +153,40 @@ export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
   const [cx, , cz] = room.center;
   const [W, D, H] = room.size;
   const T = ROOM.wallThickness;
+  const isPatio = room.id === 'patio';
+  const wallHeight = isPatio ? PATIO_RAILING_HEIGHT : H;
+
+  const northDoorOpenings = useMemo(
+    () => getRoomWallDoorwayOpenings(room, 'north', DOORWAYS),
+    [room]
+  );
+
+  // Exclude any window center that overlaps a north-wall doorway (e.g. door-patio at cx = 0)
+  const mainNorthWindowsX = useMemo(
+    () =>
+      room.id === 'main'
+        ? WINDOWS.centersX.filter(
+            (wx) =>
+              !northDoorOpenings.some(
+                (d) => Math.abs(wx - d.cx) < (WINDOWS.width + d.w) / 2
+              )
+          )
+        : [],
+    [room.id, northDoorOpenings]
+  );
 
   const northOpenings = useMemo(() => {
-    const base = getRoomWallDoorwayOpenings(room, 'north', DOORWAYS);
     if (room.id === 'main') {
-      const wins: WallOpening[] = WINDOWS.centersX.map((wx) => ({
+      const wins: WallOpening[] = mainNorthWindowsX.map((wx) => ({
         cx: wx,
         w: WINDOWS.width,
         bottom: WINDOWS.sillHeight,
         top: WINDOWS.sillHeight + WINDOWS.height
       }));
-      return [...base, ...wins];
+      return [...northDoorOpenings, ...wins];
     }
-    return base;
-  }, [room]);
+    return northDoorOpenings;
+  }, [room.id, northDoorOpenings, mainNorthWindowsX]);
 
   const southOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'south', DOORWAYS), [room]);
   const westOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'west', DOORWAYS), [room]);
@@ -173,7 +196,12 @@ export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
     <group
       position={[cx, 0, cz]}
       name={`world-room-${room.id}`}
-      userData={{ testId: `world-room-${room.id}`, roomId: room.id, roomName: room.name }}
+      userData={{
+        testId: `world-room-${room.id}`,
+        roomId: room.id,
+        roomName: room.name,
+        openCeiling: isPatio
+      }}
     >
       {/* Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -187,46 +215,63 @@ export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
         </mesh>
       )}
 
-      {/* Ceiling (castShadow disabled so directional sunlight still illuminates the interior) */}
-      <group name="world-room-ceiling">
-        <Box
-          size={[W + 2 * T, 0.12, D + 2 * T]}
-          position={[0, H + 0.06, 0]}
-          color={PALETTE.trim}
-          shadow={false}
+      {/* Ceiling (indoor rooms have a ceiling lid; patio is open to the sky) */}
+      {isPatio ? (
+        <group
+          name="world-room-open-ceiling"
+          userData={{ testId: 'world-room-open-ceiling', roomId: room.id, openSky: true }}
+        />
+      ) : (
+        <group name="world-room-ceiling">
+          <Box
+            size={[W + 2 * T, 0.12, D + 2 * T]}
+            position={[0, H + 0.06, 0]}
+            color={PALETTE.trim}
+            shadow={false}
+          />
+        </group>
+      )}
+
+      {/* North wall / perimeter curbing */}
+      <group position={[0, 0, -D / 2 - T / 2]}>
+        <WallVisual
+          length={W + 2 * T}
+          height={wallHeight}
+          color={room.wallColor}
+          openings={northOpenings}
+        />
+        {room.id === 'main' &&
+          mainNorthWindowsX.map((wx) => <Window key={wx} cx={wx} />)}
+      </group>
+
+      {/* South wall / perimeter curbing */}
+      <group position={[0, 0, D / 2 + T / 2]}>
+        <WallVisual
+          length={W + 2 * T}
+          height={wallHeight}
+          color={room.wallColor}
+          openings={southOpenings}
         />
       </group>
 
-      {/* North wall */}
-      <group position={[0, 0, -D / 2 - T / 2]}>
-        <WallVisual length={W + 2 * T} height={H} color={room.wallColor} openings={northOpenings} />
-        {room.id === 'main' &&
-          WINDOWS.centersX.map((wx) => <Window key={wx} cx={wx} />)}
-      </group>
-
-      {/* South wall */}
-      <group position={[0, 0, D / 2 + T / 2]}>
-        <WallVisual length={W + 2 * T} height={H} color={room.wallColor} openings={southOpenings} />
-      </group>
-
-      {/* West wall */}
+      {/* West wall / perimeter curbing */}
       <group position={[-W / 2 - T / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <WallVisual length={D} height={H} color={room.wallColor} openings={westOpenings} />
+        <WallVisual length={D} height={wallHeight} color={room.wallColor} openings={westOpenings} />
       </group>
 
-      {/* East wall */}
+      {/* East wall / perimeter curbing */}
       <group position={[W / 2 + T / 2, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <WallVisual length={D} height={H} color={room.wallColor} openings={eastOpenings} />
+        <WallVisual length={D} height={wallHeight} color={room.wallColor} openings={eastOpenings} />
       </group>
     </group>
   );
 }
 
 function Sky({ atmosphere }: { atmosphere: AtmosphereSample }): React.JSX.Element {
-  // Stylized sky backdrop visible through the north windows, responding dynamically to time-of-day.
+  // Stylized sky backdrop positioned north of the Outdoor Patio, responding dynamically to time-of-day.
   return (
     <group
-      position={[0, 0, -ROOM.depth / 2 - 6]}
+      position={[0, 0, WORLD_BOUNDS.minZ - 4]}
       name="world-sky"
       userData={{
         testId: 'world-sky',
@@ -783,6 +828,7 @@ export function Room({
         weather={weather}
         tvCctvExpanded={tvCctvExpanded}
       />
+      <PatioProps weather={weather} atmosphere={atmosphere} />
 
       {effectiveBounds.map((bound) => (
         <React.Fragment key={bound.ws.deskId}>

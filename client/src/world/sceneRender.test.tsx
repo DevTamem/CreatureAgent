@@ -137,8 +137,8 @@ describe('P12 3D Scene R3F + Rapier Mount & Backend Synchronization', () => {
     });
 
     expect(errors).toEqual([]);
-    // Verify all 4 multi-room shells and 3 doorways are mounted in the 3D scene (P18.1)
-    for (const roomId of ['main', 'conference', 'server', 'breakroom']) {
+    // Verify all 5 multi-room shells and 4 doorways are mounted in the 3D scene (P18.1 + P20.3)
+    for (const roomId of ['main', 'conference', 'server', 'breakroom', 'patio']) {
       const roomNode = scene.getObjectByName(`world-room-${roomId}`);
       expect(roomNode).toBeDefined();
       expect(roomNode?.userData).toMatchObject({
@@ -146,7 +146,7 @@ describe('P12 3D Scene R3F + Rapier Mount & Backend Synchronization', () => {
         roomId
       });
     }
-    for (const doorwayId of ['door-conference', 'door-server', 'door-breakroom']) {
+    for (const doorwayId of ['door-conference', 'door-server', 'door-breakroom', 'door-patio']) {
       const doorNode = scene.getObjectByName(`world-doorway-${doorwayId}`);
       expect(doorNode).toBeDefined();
       expect(doorNode?.userData).toMatchObject({
@@ -154,6 +154,40 @@ describe('P12 3D Scene R3F + Rapier Mount & Backend Synchronization', () => {
         doorwayId
       });
     }
+
+    // Verify Outdoor Patio & Rooftop Garden deck, open ceiling, railings, planters, and picnic tables (P20.3)
+    expect(scene.getObjectByName('world-room-patio')?.userData).toMatchObject({
+      roomId: 'patio',
+      openCeiling: true
+    });
+    expect(scene.getObjectByName('world-room-open-ceiling')?.userData).toMatchObject({
+      roomId: 'patio',
+      openSky: true
+    });
+    expect(scene.getObjectByName('world-patio-deck')?.userData).toMatchObject({
+      weather: 'clear',
+      wetSheen: false,
+      roughness: 0.78,
+      plankCount: 16
+    });
+    expect(scene.getObjectByName('world-patio-railings')?.userData).toMatchObject({
+      height: 1.1,
+      edges: ['north', 'west', 'east', 'south']
+    });
+    for (const planterId of [
+      'patio-planter-nw',
+      'patio-planter-ne',
+      'patio-planter-sw',
+      'patio-planter-se'
+    ]) {
+      expect(scene.getObjectByName(planterId)).toBeDefined();
+    }
+    expect(scene.getObjectByName('patio-table-1')).toBeDefined();
+    expect(scene.getObjectByName('patio-table-2')).toBeDefined();
+    expect(scene.getObjectByName('world-outdoor-weather')?.userData).toMatchObject({
+      weather: 'clear',
+      wetSheen: false
+    });
 
     const monitor1Vacant = scene.getObjectByName('world-monitor-desk-1');
     expect(monitor1Vacant).toBeDefined();
@@ -256,6 +290,35 @@ describe('P12 3D Scene R3F + Rapier Mount & Backend Synchronization', () => {
     });
     expect(scene.getObjectByName('world-creature-indicator-a5')?.userData).toMatchObject({
       indicator: 'warning_bang'
+    });
+
+    // 3. Verify Outdoor Patio weather reactivity (rainy wet timber sheen + rain ripple decals + railing splashes)
+    await act(async () => {
+      root.render(
+        <SceneErrorCatcher>
+          <Suspense fallback={null}>
+            <Physics gravity={[0, -12, 0]} debug={false} timeStep="vary">
+              <Room boundWorkstations={hydratedBound} weather="rainy" />
+            </Physics>
+          </Suspense>
+        </SceneErrorCatcher>
+      );
+    });
+    await act(async () => {
+      advance(performance.now() + 48);
+    });
+    expect(errors).toEqual([]);
+    expect(scene.getObjectByName('world-patio-deck')?.userData).toMatchObject({
+      weather: 'rainy',
+      wetSheen: true,
+      roughness: 0.22,
+      metalness: 0.35
+    });
+    expect(scene.getObjectByName('world-patio-rain-ripples')?.userData).toMatchObject({
+      active: true
+    });
+    expect(scene.getObjectByName('world-patio-railing-splashes')?.userData).toMatchObject({
+      active: true
     });
 
     root.unmount();

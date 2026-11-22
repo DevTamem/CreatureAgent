@@ -5,11 +5,15 @@ import {
   DOORWAYS,
   LAYER,
   NO_KEYS,
+  PATIO_PICNIC_TABLES,
+  PATIO_PLANTERS,
+  PATIO_RAILING_HEIGHT,
   PLAYER,
   PLANTERS,
   ROOM,
   ROOMS,
   WORKSTATIONS,
+  WORLD_BOUNDS,
   applyMouseLook,
   buildMultiRoomColliders,
   clampPitch,
@@ -75,8 +79,8 @@ describe('worldConfig movement logic', () => {
 });
 
 describe('Phase 18.1 multi-room spatial architecture & doorway alignment', () => {
-  it('defines all 4 connected rooms (main, conference, server, breakroom)', () => {
-    expect(ROOMS.map((r) => r.id)).toEqual(['main', 'conference', 'server', 'breakroom']);
+  it('defines all 5 connected rooms (main, conference, server, breakroom, patio)', () => {
+    expect(ROOMS.map((r) => r.id)).toEqual(['main', 'conference', 'server', 'breakroom', 'patio']);
   });
 
   it('matches doorway opening width and height on both connecting wall sides', () => {
@@ -271,6 +275,14 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
     const brkPos = ctx.player.translation();
     expect(brkPos.z).toBeGreaterThan(7.5);
     expect(isOutOfBounds(brkPos)).toBe(false);
+
+    // 4. Walk North through door-patio ([0, 0, -6]) into Outdoor Patio & stop at North safety railing
+    ctx.player.setTranslation({ x: 0, y: 0.92, z: -4.8 }, true);
+    drive(ctx, { x: 0, z: -1 }, 5);
+    const patioPos = ctx.player.translation();
+    expect(patioPos.z).toBeLessThan(-8.5);
+    expect(patioPos.z).toBeGreaterThan(-15);
+    expect(isOutOfBounds(patioPos)).toBe(false);
   });
 
   it('keeps doorway frame colliders flush with room walls so they never stick out or block movement along walls', async () => {
@@ -344,5 +356,87 @@ describe('P16 bookshelf', () => {
     }
     // Must stay inside the room with the wall behind it.
     expect(BOOKSHELF.position[0] + BOOKSHELF.size[0] / 2).toBeLessThanOrEqual(ROOM.width / 2);
+  });
+});
+
+describe('Phase 20.3 — Outdoor Patio & Rooftop Garden Expansion', () => {
+  it('contains patio bounds within WORLD_BOUNDS and connects main and patio via door-patio', () => {
+    const patio = ROOMS.find((r) => r.id === 'patio');
+    expect(patio).toBeDefined();
+    expect(patio).toEqual({
+      id: 'patio',
+      name: 'Outdoor Patio & Rooftop Garden',
+      center: [0, 0, -11],
+      size: [12, 8, 3.2],
+      floorColor: '#b08968',
+      floorAccentColor: '#7f5539',
+      wallColor: '#e6ccb2'
+    });
+
+    const [cx, , cz] = patio!.center;
+    const [w, d] = patio!.size;
+    expect(cx - w / 2).toBeGreaterThanOrEqual(WORLD_BOUNDS.minX);
+    expect(cx + w / 2).toBeLessThanOrEqual(WORLD_BOUNDS.maxX);
+    expect(cz - d / 2).toBeGreaterThanOrEqual(WORLD_BOUNDS.minZ);
+    expect(cz + d / 2).toBeLessThanOrEqual(WORLD_BOUNDS.maxZ);
+    expect(WORLD_BOUNDS.minZ).toBe(-16);
+
+    const doorPatio = DOORWAYS.find((door) => door.id === 'door-patio');
+    expect(doorPatio).toEqual({
+      id: 'door-patio',
+      fromRoom: 'main',
+      toRoom: 'patio',
+      position: [0, 0, -6],
+      width: 2.2,
+      height: 2.5,
+      rotationDeg: 0
+    });
+
+    expect(PATIO_PLANTERS).toHaveLength(4);
+    expect(PATIO_PICNIC_TABLES).toHaveLength(2);
+    expect(PATIO_PICNIC_TABLES.map((t) => t.position)).toEqual([
+      [-3.5, 0, -11],
+      [3.5, 0, -11]
+    ]);
+  });
+
+  it('generates floor and 1.1m perimeter fence colliders for the patio with an open sky ceiling', () => {
+    const colliders = buildMultiRoomColliders(ROOMS, DOORWAYS);
+    const patioFloor = colliders.find((c) => c.id === 'patio-floor');
+    expect(patioFloor).toBeDefined();
+    expect(patioFloor?.position).toEqual([0, -0.5, -11]);
+
+    // Patio has an open sky (no solid ceiling collider lid)
+    expect(colliders.find((c) => c.id === 'patio-ceiling')).toBeUndefined();
+
+    const fenceColliders = colliders.filter((c) => c.id.startsWith('patio-fence-'));
+    expect(fenceColliders.map((c) => c.id)).toEqual([
+      'patio-fence-north-0',
+      'patio-fence-south-0',
+      'patio-fence-south-1',
+      'patio-fence-west-0',
+      'patio-fence-east-0'
+    ]);
+    for (const fence of fenceColliders) {
+      expect(fence.halfExtents[1]).toBeCloseTo(PATIO_RAILING_HEIGHT / 2, 4);
+      expect(fence.position[1]).toBeCloseTo(PATIO_RAILING_HEIGHT / 2, 4);
+    }
+
+    // Door-patio jambs stay flush between patio south edge (-7.0) and main north edge (-6.0)
+    const patioJambs = colliders.filter((c) => c.id.startsWith('door-patio-jamb-'));
+    expect(patioJambs).toHaveLength(2);
+    for (const jamb of patioJambs) {
+      expect(jamb.position[2] - jamb.halfExtents[2]).toBeGreaterThanOrEqual(-7.0 - 1e-4);
+      expect(jamb.position[2] + jamb.halfExtents[2]).toBeLessThanOrEqual(-6.0 + 1e-4);
+    }
+  });
+
+  it('returns false for isOutOfBounds inside the patio ([0, 1.6, -11]) and true outside the perimeter ([0, 1.6, -17])', () => {
+    expect(isOutOfBounds({ x: 0, y: 1.6, z: -11 })).toBe(false);
+    expect(isOutOfBounds({ x: -5.5, y: 1.6, z: -14.5 })).toBe(false);
+    expect(isOutOfBounds({ x: 0, y: 1.6, z: -6.5 })).toBe(false);
+    expect(isOutOfBounds({ x: 0, y: 1.6, z: -17 })).toBe(true);
+    expect(isOutOfBounds({ x: -10, y: 1.6, z: -11 })).toBe(true);
+    expect(isOutOfBounds({ x: 10, y: 1.6, z: -11 })).toBe(true);
   });
 });

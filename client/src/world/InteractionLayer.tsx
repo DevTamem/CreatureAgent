@@ -13,11 +13,15 @@ import {
   BREAKROOM_SPEECH_BUBBLE,
   MEETING_SPEECH_BUBBLE,
   createInitialCreatureNavState,
+  isPatioNodeId,
   resolveBreakroomTvSpeechBubble,
   resolveCreatureAutonomousGoal,
+  resolvePatioOutdoorSpeechBubble,
   stepCreatureNavState,
+  type BreakroomActivityPosture,
   type CreatureAutonomousState,
-  type CreatureNavMachineState
+  type CreatureNavMachineState,
+  type NavNodeId
 } from './navGraph.js';
 import { getTvChannelSpec, type TvChannelId } from './tv/TvChannelManager.js';
 
@@ -201,7 +205,14 @@ export function WorldCreatures({
 
   const navMapRef = useRef<Map<string, CreatureNavMachineState>>(new Map());
   const [navStateByAgent, setNavStateByAgent] = useState<
-    Record<string, { state: CreatureAutonomousState; breakroomPosture: 'lounge' | 'holding_coffee' | null }>
+    Record<
+      string,
+      {
+        state: CreatureAutonomousState;
+        breakroomPosture: BreakroomActivityPosture | null;
+        targetNodeId: NavNodeId;
+      }
+    >
   >({});
 
   // Ensure every active occupied creature has an initialized nav state entry
@@ -229,7 +240,11 @@ export function WorldCreatures({
     let stateChanged = false;
     const nextStates: Record<
       string,
-      { state: CreatureAutonomousState; breakroomPosture: 'lounge' | 'holding_coffee' | null }
+      {
+        state: CreatureAutonomousState;
+        breakroomPosture: BreakroomActivityPosture | null;
+        targetNodeId: NavNodeId;
+      }
     > = {};
     const nodeOccupantCounts = new Map<string, number>();
 
@@ -270,14 +285,16 @@ export function WorldCreatures({
       navMapRef.current.set(agent.id, updatedNav);
       nextStates[agent.id] = {
         state: updatedNav.state,
-        breakroomPosture: updatedNav.breakroomPosture
+        breakroomPosture: updatedNav.breakroomPosture,
+        targetNodeId: updatedNav.targetNodeId
       };
 
       const prevTracked = navStateByAgent[agent.id];
       if (
         !prevTracked ||
         prevTracked.state !== updatedNav.state ||
-        prevTracked.breakroomPosture !== updatedNav.breakroomPosture
+        prevTracked.breakroomPosture !== updatedNav.breakroomPosture ||
+        prevTracked.targetNodeId !== updatedNav.targetNodeId
       ) {
         stateChanged = true;
       }
@@ -311,12 +328,19 @@ export function WorldCreatures({
           navStateByAgent[agent.id]?.state ?? liveNav?.state ?? 'WORKING';
         const breakroomPosture =
           navStateByAgent[agent.id]?.breakroomPosture ?? liveNav?.breakroomPosture ?? null;
+        const targetNodeId =
+          navStateByAgent[agent.id]?.targetNodeId ??
+          liveNav?.currentNodeId ??
+          liveNav?.targetNodeId;
+        const onPatio = isPatioNodeId(targetNodeId);
 
         const bubbleText =
           autonomousState === 'IDLE_BREAKROOM'
-            ? activeTvChannelId !== 'off'
-              ? resolveBreakroomTvSpeechBubble(activeTvChannelId, speechTick + idx)
-              : BREAKROOM_SPEECH_BUBBLE
+            ? onPatio
+              ? resolvePatioOutdoorSpeechBubble(targetNodeId, speechTick + idx)
+              : activeTvChannelId !== 'off'
+                ? resolveBreakroomTvSpeechBubble(activeTvChannelId, speechTick + idx)
+                : BREAKROOM_SPEECH_BUBBLE
             : autonomousState === 'MEETING'
               ? MEETING_SPEECH_BUBBLE
               : presentation.bubble?.text;
@@ -331,6 +355,7 @@ export function WorldCreatures({
               posture={posture}
               autonomousState={autonomousState}
               breakroomPosture={breakroomPosture}
+              targetNodeId={targetNodeId}
               tvChannelId={activeTvChannelId}
               liveNavRef={navMapRef}
             />
@@ -347,7 +372,10 @@ export function WorldCreatures({
                   data-testid={`world-bubble-${agent.id}`}
                   data-tone={presentation.bubble.tone}
                   data-autonomous-state={autonomousState}
-                  data-tv-channel={autonomousState === 'IDLE_BREAKROOM' ? activeTvChannelId : undefined}
+                  data-patio-node={onPatio ? targetNodeId : undefined}
+                  data-tv-channel={
+                    autonomousState === 'IDLE_BREAKROOM' && !onPatio ? activeTvChannelId : undefined
+                  }
                   role="status"
                 >
                   {bubbleText}
