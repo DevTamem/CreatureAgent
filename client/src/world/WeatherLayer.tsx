@@ -38,7 +38,7 @@ export function buildRainStreakSeeds(count = RAIN_STREAK_COUNT): RainStreakSeed[
     seeds.push({
       x: -7 + fx * 14,
       yOffset: fy * RAIN_SPAN_Y,
-      z: -ROOM.depth / 2 - 0.38 - fz * 3.2,
+      z: -ROOM.depth / 2 - 0.38 - fz * 8.4,
       speed: 4.8 + fs * 3.0,
       lengthScale: 0.75 + fs * 0.55
     });
@@ -196,10 +196,12 @@ export function WeatherLayer({
         active: isRainy
       }}
     >
-      {/* Procedural window glass shaders on the 3 north windows */}
-      {WINDOWS.centersX.map((cx) => (
-        <WindowGlassPane key={cx} cx={cx} atmosphere={atmosphere} weather={weather} />
-      ))}
+      {/* Procedural window glass shaders on the north windows flanking door-patio */}
+      {WINDOWS.centersX
+        .filter((cx) => cx !== 0)
+        .map((cx) => (
+          <WindowGlassPane key={cx} cx={cx} atmosphere={atmosphere} weather={weather} />
+        ))}
 
       {/* Instanced rain streaks falling outside the north windows */}
       <instancedMesh

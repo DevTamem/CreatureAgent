@@ -15,6 +15,8 @@ import {
   NAV_GRAPH,
   NAV_NODES,
   NODE_COMPANION_SLOTS,
+  PATIO_IDLE_NODES,
+  PATIO_OUTDOOR_DIALOGUE,
   PlayerBuffStore,
   computeBreakroomTvHeadOrientation,
   computeCreatureWalkWobble,
@@ -22,10 +24,14 @@ import {
   distanceVec3,
   findNodePath,
   findPath,
+  hasPatioWaypointClearance,
+  isPatioNodeId,
   isSegmentWallAndFurnitureFree,
   resolveBreakroomTvSpeechBubble,
   resolveCreatureAutonomousGoal,
   resolveNodeOccupantRestingPose,
+  resolvePatioOutdoorSpeechBubble,
+  selectPatioNodeForAgent,
   stepCreatureNavState,
   triggerCoffeeMachineInteraction
 } from './navGraph.js';
@@ -92,8 +98,8 @@ function makeTask(
 }
 
 describe('Phase 18.4 — Waypoint NavGraph & A* Pathfinder', () => {
-  it('defines a 20-node pure-data waypoint graph with all required room nodes and symmetric valid edges', () => {
-    expect(NAV_NODES).toHaveLength(20);
+  it('defines a 25-node pure-data waypoint graph with all required room and patio nodes and symmetric valid edges', () => {
+    expect(NAV_NODES).toHaveLength(25);
     const requiredIds = [
       'desk-1-seat',
       'desk-2-seat',
@@ -111,7 +117,12 @@ describe('Phase 18.4 — Waypoint NavGraph & A* Pathfinder', () => {
       'conference-chair-1',
       'conference-chair-2',
       'conference-chair-3',
-      'conference-chair-4'
+      'conference-chair-4',
+      'patio-entrance',
+      'patio-center',
+      'patio-table-west',
+      'patio-table-east',
+      'patio-railing-north'
     ];
     for (const id of requiredIds) {
       expect(NAV_GRAPH.has(id)).toBe(true);
@@ -555,5 +566,140 @@ describe('Phase 19.4 — Autonomous Creature Breakroom TV Watching & Speech Reac
         expect(dist).toBeGreaterThan(0.9);
       }
     }
+  });
+});
+
+describe('Phase 20.4 — Creature Rooftop Navigation, Idling & Break Time', () => {
+  it('calculates valid path from desk-1 to patio-railing-north and all patio companion slots with positive distance and valid waypoints', () => {
+    // Verify exact patio waypoint coordinates from Phase 20.4 spec
+    expect(NAV_GRAPH.get('patio-entrance')?.position).toEqual([0, 0, -6.8]);
+    expect(NAV_GRAPH.get('patio-center')?.position).toEqual([0, 0, -10.5]);
+    expect(NAV_GRAPH.get('patio-table-west')?.position).toEqual([-3.2, 0, -11.0]);
+    expect(NAV_GRAPH.get('patio-table-east')?.position).toEqual([3.2, 0, -11.0]);
+    expect(NAV_GRAPH.get('patio-railing-north')?.position).toEqual([0, 0, -14.2]);
+
+    // Calculate path from desk-1 (and desk-1-seat) to patio-railing-north
+    const nodePath = findNodePath('desk-1', 'patio-railing-north');
+    const vecPath = findPath('desk-1', 'patio-railing-north');
+    expect(nodePath[0]).toBe('desk-1-seat');
+    expect(nodePath).toContain('patio-entrance');
+    expect(nodePath).toContain('patio-center');
+    expect(nodePath[nodePath.length - 1]).toBe('patio-railing-north');
+    expect(vecPath.length).toBeGreaterThanOrEqual(4);
+
+    let totalDist = 0;
+    for (let i = 0; i < vecPath.length - 1; i++) {
+      totalDist += distanceVec3(vecPath[i]!, vecPath[i + 1]!);
+      expect(isSegmentWallAndFurnitureFree(vecPath[i]!, vecPath[i + 1]!, true)).toBe(true);
+    }
+    expect(totalDist).toBeGreaterThan(10);
+
+    // Verify routes from every desk to every patio node and companion slot alias
+    for (const deskId of ['desk-1-seat', 'desk-2-seat', 'desk-3-seat', 'desk-4-seat']) {
+      for (const patioTarget of [
+        ...PATIO_IDLE_NODES,
+        'patio-table-1',
+        'patio-table-2',
+        'patio-railing-1'
+      ]) {
+        const path = findPath(deskId, patioTarget);
+        expect(path.length).toBeGreaterThanOrEqual(3);
+        for (let i = 0; i < path.length - 1; i++) {
+          expect(isSegmentWallAndFurnitureFree(path[i]!, path[i + 1]!, true)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('verifies all patio resting poses have valid rotation angles, >= 0.8m clearance from obstacles, and do not overlap colliders', () => {
+    // 1. Primary resting angles match Phase 20.4 specification:
+    // patio-table-west: Southeast (0.8 rad)
+    // patio-table-east: Southwest (-0.8 rad)
+    // patio-railing-north: North (0 rad)
+    const westPose = resolveNodeOccupantRestingPose('patio-table-west', 0);
+    expect(westPose.rotationRad).toBeCloseTo(0.8, 4);
+    expect(westPose.postureOverride).toBe('holding_coffee');
+
+    const eastPose = resolveNodeOccupantRestingPose('patio-table-east', 0);
+    expect(eastPose.rotationRad).toBeCloseTo(-0.8, 4);
+    expect(eastPose.postureOverride).toBe('holding_coffee');
+
+    const northPose = resolveNodeOccupantRestingPose('patio-railing-north', 0);
+    expect(northPose.rotationRad).toBeCloseTo(0, 4);
+    expect(northPose.postureOverride).toBe('leaning');
+
+    // Companion slot aliases patio-table-1, patio-table-2, patio-railing-1 resolve identically
+    expect(NODE_COMPANION_SLOTS['patio-table-1']).toBeDefined();
+    expect(NODE_COMPANION_SLOTS['patio-table-2']).toBeDefined();
+    expect(NODE_COMPANION_SLOTS['patio-railing-1']).toBeDefined();
+    expect(resolveNodeOccupantRestingPose('patio-table-1', 1).rotationRad).toBeCloseTo(0.8, 4);
+    expect(resolveNodeOccupantRestingPose('patio-table-2', 1).rotationRad).toBeCloseTo(-0.8, 4);
+    expect(resolveNodeOccupantRestingPose('patio-railing-1', 1).rotationRad).toBeCloseTo(0, 4);
+
+    // 2. All patio waypoints maintain >= 0.8m clearance from planters, railings, and tabletops
+    for (const patioNodeId of [
+      'patio-entrance',
+      'patio-center',
+      'patio-table-west',
+      'patio-table-east',
+      'patio-railing-north'
+    ] as const) {
+      const node = NAV_GRAPH.get(patioNodeId)!;
+      expect(hasPatioWaypointClearance(node.position, 0.8)).toBe(true);
+      expect(isSegmentWallAndFurnitureFree(node.position, node.position, true)).toBe(true);
+
+      const companionCount = NODE_COMPANION_SLOTS[patioNodeId]?.length ?? 0;
+      for (let slot = 0; slot <= companionCount; slot++) {
+        const pose = resolveNodeOccupantRestingPose(patioNodeId, slot);
+        expect(Number.isFinite(pose.rotationRad)).toBe(true);
+        expect(hasPatioWaypointClearance(pose.position, 0.8)).toBe(true);
+        expect(isSegmentWallAndFurnitureFree(pose.position, pose.position, true)).toBe(true);
+      }
+    }
+  });
+
+  it('selects outdoor dialogue strings and transitions creatures cleanly to patio companion slots', () => {
+    expect(PATIO_OUTDOOR_DIALOGUE).toEqual([
+      'The fresh air really clears my memory cache.',
+      'Taking a quick breather before the next sprint!',
+      'Nice view from the rooftop garden today.',
+      'Can we do our daily standup out here?',
+      'Basking in the low-poly sunshine.'
+    ]);
+
+    expect(isPatioNodeId('patio-table-west')).toBe(true);
+    expect(isPatioNodeId('patio-table-1')).toBe(true);
+    expect(isPatioNodeId('patio-railing-north')).toBe(true);
+    expect(isPatioNodeId('breakroom-beanbag-1')).toBe(false);
+
+    for (let i = 0; i < PATIO_OUTDOOR_DIALOGUE.length; i++) {
+      const bubble = resolvePatioOutdoorSpeechBubble('patio-table-west', i);
+      expect(PATIO_OUTDOOR_DIALOGUE).toContain(bubble);
+    }
+
+    // Verify creature walking from desk-1 to a patio companion slot and resting in leaning/holding_coffee pose
+    const startPos = NAV_GRAPH.get('desk-1-seat')!.position;
+    let nav = createInitialCreatureNavState('a1', 'desk-1', startPos, 0);
+    const patioSelection = selectPatioNodeForAgent('desk-3', 2);
+    expect(patioSelection).toEqual({
+      nodeId: 'patio-railing-north',
+      posture: 'leaning'
+    });
+
+    const patioGoal = {
+      targetState: 'IDLE_BREAKROOM' as const,
+      targetNodeId: patioSelection.nodeId,
+      breakroomPosture: patioSelection.posture
+    };
+
+    for (let step = 0; step < 60; step++) {
+      nav = stepCreatureNavState(nav, patioGoal, 0.25, startPos, 0);
+    }
+
+    expect(nav.state).toBe('IDLE_BREAKROOM');
+    expect(nav.currentNodeId).toBe('patio-railing-north');
+    expect(nav.breakroomPosture).toBe('leaning');
+    expect(nav.position).toEqual([0, 0, -14.2]);
+    expect(nav.rotationRad).toBeCloseTo(0, 4);
   });
 });

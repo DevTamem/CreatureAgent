@@ -266,17 +266,17 @@ Extend the pathfinding navigation graph (`navGraph.ts`) to connect the Main Offi
 
 ## 🏁 Phase 20 Acceptance Criteria Checklist
 
-- [ ] Conference Room East wall features 3D dry-erase whiteboard model at `[-8.15, 1.6, 0.8]` with aluminum frame and marker tray.
-- [ ] Whiteboard raycast interaction prompts `[E] Draw on Whiteboard` within `2.5m` radius.
-- [ ] Pressing `[E]` opens full-screen 2D drawing overlay with markers (black, blue, green, red), eraser, sticky notes, undo/redo, and clear board.
-- [ ] Whiteboard edits immediately mirror to the 3D wall mesh via offscreen `CanvasTexture`.
-- [ ] Whiteboard strokes and sticky notes persist in browser `localStorage` across page reloads.
-- [ ] Web Audio acoustic propagation engine tracks player room coordinates across `ROOMS` bounding boxes.
-- [ ] Sounds originating in other rooms pass through a `BiquadFilterNode` (~500 Hz low-pass cutoff) and volume attenuation, opening to 20kHz when entering the room.
-- [ ] Procedural ambient loops implemented for Server Room (fan drone/HDD), Breakroom (fridge/coffee), Conference Room (room resonance/projector), and Patio (breeze/birds).
-- [ ] Outdoor Patio & Rooftop Garden wing added at `[0, 0, -11]` with cedar wood deck, perimeter railings, planters, and picnic tables.
-- [ ] Exterior doorway `door-patio` seamlessly connects Main Office to Outdoor Patio without teleports or loading screens.
-- [ ] Patio deck reacts to weather (wet reflection sheen during rain).
-- [ ] Navigation graph connects Main Office to patio waypoints with companion slots at picnic tables and railing lookout.
-- [ ] Idle creatures walk to patio companion slots, sit or lean, and trigger outdoor speech bubbles.
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build`, and all Vitest test suites pass with zero regressions.
+- [x] Conference Room East wall features 3D dry-erase whiteboard model at `[-8.15, 1.6, 0.8]` with aluminum frame and marker tray.
+- [x] Whiteboard raycast interaction prompts `[E] Draw on Whiteboard` within `2.5m` radius.
+- [x] Pressing `[E]` opens full-screen 2D drawing overlay with markers (black, blue, green, red), eraser, sticky notes, undo/redo, and clear board.
+- [x] Whiteboard edits immediately mirror to the 3D wall mesh via offscreen `CanvasTexture`.
+- [x] Whiteboard strokes and sticky notes persist in browser `localStorage` across page reloads.
+- [x] Web Audio acoustic propagation engine tracks player room coordinates across `ROOMS` bounding boxes.
+- [x] Sounds originating in other rooms pass through a `BiquadFilterNode` (~500 Hz low-pass cutoff) and volume attenuation, opening to 20kHz when entering the room.
+- [x] Procedural ambient loops implemented for Server Room (fan drone/HDD), Breakroom (fridge/coffee), Conference Room (room resonance/projector), and Patio (breeze/birds).
+- [x] Outdoor Patio & Rooftop Garden wing added at `[0, 0, -11]` with cedar wood deck, perimeter railings, planters, and picnic tables.
+- [x] Exterior doorway `door-patio` seamlessly connects Main Office to Outdoor Patio without teleports or loading screens.
+- [x] Patio deck reacts to weather (wet reflection sheen during rain).
+- [x] Navigation graph connects Main Office to patio waypoints with companion slots at picnic tables and railing lookout.
+- [x] Idle creatures walk to patio companion slots, sit or lean, and trigger outdoor speech bubbles.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build`, and all Vitest test suites pass with zero regressions.

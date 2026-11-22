@@ -11,7 +11,10 @@ import {
   BREAKROOM_TV,
   CAFFEINATED_BUFF_DURATION_MS,
   CAFFEINATED_SPEED_MULTIPLIER,
+  PATIO_PICNIC_TABLES,
+  PATIO_PLANTERS,
   PLAYER,
+  ROOMS,
   isPointInAnyRoom,
   pointInsideFurniture,
   type RoomDef,
@@ -39,7 +42,16 @@ export type NavNodeId =
   | 'conference-chair-1'
   | 'conference-chair-2'
   | 'conference-chair-3'
-  | 'conference-chair-4';
+  | 'conference-chair-4'
+  | 'patio-entrance'
+  | 'patio-center'
+  | 'patio-table-west'
+  | 'patio-table-east'
+  | 'patio-railing-north';
+
+export type PatioCompanionSlotAlias = 'patio-table-1' | 'patio-table-2' | 'patio-railing-1';
+
+export type NavNodeOrAliasId = NavNodeId | 'desk-1' | 'desk-2' | 'desk-3' | 'desk-4' | 'office-center' | PatioCompanionSlotAlias;
 
 export interface NavNode {
   id: NavNodeId;
@@ -51,29 +63,30 @@ export interface NavNode {
 }
 
 /**
- * Pure-data graph of 20 named waypoints spanning Main Office, Breakroom, Conference Room,
- * and Server Room doorways. Every connected edge is verified free of wall and furniture clipping.
+ * Pure-data graph of named waypoints spanning Main Office, Breakroom, Conference Room,
+ * Server Room doorways, and the Outdoor Patio & Rooftop Garden (P18.4 + P20.4).
+ * Every connected edge is verified free of wall and furniture clipping.
  */
 export const NAV_NODES: readonly NavNode[] = [
   {
     id: 'desk-1-seat',
     roomId: 'main',
     position: [-4, 0, -3.9],
-    neighbors: ['desk-2-seat', 'office-center-north'],
+    neighbors: ['desk-2-seat', 'office-center-north', 'patio-entrance'],
     restingRotationRad: 0
   },
   {
     id: 'desk-2-seat',
     roomId: 'main',
     position: [0, 0, -3.9],
-    neighbors: ['desk-1-seat', 'desk-3-seat'],
+    neighbors: ['desk-1-seat', 'desk-3-seat', 'patio-entrance'],
     restingRotationRad: 0
   },
   {
     id: 'desk-3-seat',
     roomId: 'main',
     position: [4, 0, -3.9],
-    neighbors: ['desk-2-seat', 'office-center-north'],
+    neighbors: ['desk-2-seat', 'office-center-north', 'patio-entrance'],
     restingRotationRad: 0
   },
   {
@@ -206,8 +219,63 @@ export const NAV_NODES: readonly NavNode[] = [
     position: [-12.0, 0, -0.75],
     neighbors: ['doorway-conference-out', 'conference-chair-3'],
     restingRotationRad: Math.PI
+  },
+  {
+    id: 'patio-entrance',
+    roomId: 'patio',
+    position: [0, 0, -6.8],
+    neighbors: ['desk-1-seat', 'desk-2-seat', 'desk-3-seat', 'patio-center'],
+    restingRotationRad: 0
+  },
+  {
+    id: 'patio-center',
+    roomId: 'patio',
+    position: [0, 0, -10.5],
+    neighbors: [
+      'patio-entrance',
+      'patio-table-west',
+      'patio-table-east',
+      'patio-railing-north'
+    ],
+    restingRotationRad: 0
+  },
+  {
+    id: 'patio-table-west',
+    roomId: 'patio',
+    position: [-3.2, 0, -11.0],
+    neighbors: ['patio-center'],
+    restingRotationRad: 0.8
+  },
+  {
+    id: 'patio-table-east',
+    roomId: 'patio',
+    position: [3.2, 0, -11.0],
+    neighbors: ['patio-center'],
+    restingRotationRad: -0.8
+  },
+  {
+    id: 'patio-railing-north',
+    roomId: 'patio',
+    position: [0, 0, -14.2],
+    neighbors: ['patio-center'],
+    restingRotationRad: 0
   }
 ];
+
+export const NAV_NODE_ALIASES: Readonly<Record<string, NavNodeId>> = {
+  'desk-1': 'desk-1-seat',
+  'desk-2': 'desk-2-seat',
+  'desk-3': 'desk-3-seat',
+  'desk-4': 'desk-4-seat',
+  'office-center': 'office-center-north',
+  'patio-table-1': 'patio-table-west',
+  'patio-table-2': 'patio-table-east',
+  'patio-railing-1': 'patio-railing-north'
+};
+
+export function normalizeNavNodeId(id: string): NavNodeId | string {
+  return NAV_NODE_ALIASES[id] ?? id;
+}
 
 export const NAV_GRAPH: ReadonlyMap<string, NavNode> = new Map(
   NAV_NODES.map((node) => [node.id, node])
@@ -268,17 +336,24 @@ export function findNodePath(
   endNodeId: string,
   options?: FindPathOptions
 ): NavNodeId[] {
-  const startNode = NAV_GRAPH.get(startNodeId);
-  const endNode = NAV_GRAPH.get(endNodeId);
+  const normalizedStart = normalizeNavNodeId(startNodeId);
+  const normalizedEnd = normalizeNavNodeId(endNodeId);
+  const startNode = NAV_GRAPH.get(normalizedStart);
+  const endNode = NAV_GRAPH.get(normalizedEnd);
   if (!startNode) {
     return [];
   }
-  if (startNodeId === endNodeId || !endNode) {
+  if (normalizedStart === normalizedEnd || !endNode) {
     return [startNode.id];
   }
 
-  const blocked = toBlockedSet(options?.blockedNodeIds);
-  if (blocked.has(endNodeId)) {
+  const rawBlocked = toBlockedSet(options?.blockedNodeIds);
+  const blocked = new Set<string>();
+  for (const id of rawBlocked) {
+    blocked.add(id);
+    blocked.add(normalizeNavNodeId(id));
+  }
+  if (blocked.has(normalizedEnd)) {
     return [startNode.id];
   }
 
@@ -411,7 +486,7 @@ export type CreatureAutonomousState =
   | 'IDLE_BREAKROOM'
   | 'MEETING';
 
-export type BreakroomActivityPosture = 'lounge' | 'holding_coffee';
+export type BreakroomActivityPosture = 'lounge' | 'holding_coffee' | 'leaning';
 
 /** Creature walking speed along path vectors (m/s). */
 export const CREATURE_WALK_SPEED = 1.8;
@@ -421,6 +496,103 @@ export const BREAKROOM_SPEECH_BUBBLE = 'Grabbing an espresso...';
 
 /** Speech bubble text when creature attends a Conference Room multi-agent meeting. */
 export const MEETING_SPEECH_BUBBLE = 'Collaborating in Conference Room...';
+
+/** Contextual outdoor dialogue strings displayed when creatures lounge on the Outdoor Patio (P20.4). */
+export const PATIO_OUTDOOR_DIALOGUE: readonly string[] = [
+  'The fresh air really clears my memory cache.',
+  'Taking a quick breather before the next sprint!',
+  'Nice view from the rooftop garden today.',
+  'Can we do our daily standup out here?',
+  'Basking in the low-poly sunshine.'
+] as const;
+
+export const PATIO_IDLE_NODES: readonly NavNodeId[] = [
+  'patio-table-west',
+  'patio-table-east',
+  'patio-railing-north'
+];
+
+export const PATIO_COMPANION_SLOT_ALIASES: readonly PatioCompanionSlotAlias[] = [
+  'patio-table-1',
+  'patio-table-2',
+  'patio-railing-1'
+];
+
+export function isPatioNodeId(nodeId: string | null | undefined): boolean {
+  if (!nodeId) return false;
+  const normalized = normalizeNavNodeId(nodeId);
+  const node = NAV_GRAPH.get(normalized);
+  if (node?.roomId === 'patio') return true;
+  return normalized.startsWith('patio-');
+}
+
+/**
+ * Resolves a contextual outdoor speech bubble when a creature is lounging on an Outdoor Patio node (P20.4).
+ */
+export function resolvePatioOutdoorSpeechBubble(
+  nodeId?: string | null,
+  variantIndex = 0
+): string {
+  const count = PATIO_OUTDOOR_DIALOGUE.length;
+  const nodeOffset =
+    nodeId === 'patio-table-east' || nodeId === 'patio-table-2'
+      ? 1
+      : nodeId === 'patio-railing-north' || nodeId === 'patio-railing-1'
+        ? 2
+        : 0;
+  const idx = (((Math.trunc(variantIndex) + nodeOffset) % count) + count) % count;
+  return PATIO_OUTDOOR_DIALOGUE[idx] ?? PATIO_OUTDOOR_DIALOGUE[0]!;
+}
+
+/**
+ * Verifies that a patio waypoint or companion resting coordinate maintains at least
+ * `minClearanceM` (`0.8m` default for waypoints) clearance from patio planters and perimeter railings.
+ */
+export function hasPatioWaypointClearance(
+  position: Vec3,
+  minClearanceM = 0.8
+): boolean {
+  const patioRoom = ROOMS.find((r) => r.id === 'patio');
+  if (!patioRoom) return false;
+  const [cx, , cz] = patioRoom.center;
+  const [W, D] = patioRoom.size;
+  const [x, , z] = position;
+
+  // Check distance to West, East, and North perimeter railings
+  const distWest = x - (cx - W / 2);
+  const distEast = cx + W / 2 - x;
+  const distNorth = z - (cz - D / 2);
+  if (distWest < minClearanceM - 1e-4 || distEast < minClearanceM - 1e-4 || distNorth < minClearanceM - 1e-4) {
+    return false;
+  }
+
+  // Check center-to-center and AABB clearance from all 4 corner planter boxes
+  for (const planter of PATIO_PLANTERS) {
+    const centerDist = Math.hypot(x - planter.position[0], z - planter.position[2]);
+    if (centerDist < minClearanceM - 1e-4) {
+      return false;
+    }
+    const dx = Math.max(0, Math.abs(x - planter.position[0]) - planter.size[0] / 2);
+    const dz = Math.max(0, Math.abs(z - planter.position[2]) - planter.size[2] / 2);
+    if (Math.hypot(dx, dz) < minClearanceM - 1e-4) {
+      return false;
+    }
+  }
+
+  // Ensure waypoint is not inside picnic table tabletop collider
+  for (const table of PATIO_PICNIC_TABLES) {
+    const tableTopHalfW = 0.43;
+    const tableTopHalfD = table.size[2] / 2;
+    if (
+      Math.abs(x - table.position[0]) < tableTopHalfW - 0.15 &&
+      Math.abs(z - table.position[2]) < tableTopHalfD - 0.15
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
 
 /** Contextual Breakroom TV-watching speech reactions by active TV channel (P19.4). */
 export const BREAKROOM_TV_SPEECH_REACTIONS: Readonly<Record<TvChannelId, readonly string[]>> = {
@@ -500,9 +672,39 @@ export interface NodeOccupantRestingPose {
   postureOverride: BreakroomActivityPosture | null;
 }
 
+const PATIO_TABLE_WEST_SLOTS: readonly {
+  position: Vec3;
+  rotationRad: number;
+  postureOverride?: BreakroomActivityPosture;
+}[] = [
+  { position: [-2.55, 0, -10.85], rotationRad: 0.8, postureOverride: 'holding_coffee' },
+  { position: [-4.45, 0, -11.15], rotationRad: 0.8, postureOverride: 'holding_coffee' },
+  { position: [-2.55, 0, -11.45], rotationRad: 0.8, postureOverride: 'holding_coffee' }
+];
+
+const PATIO_TABLE_EAST_SLOTS: readonly {
+  position: Vec3;
+  rotationRad: number;
+  postureOverride?: BreakroomActivityPosture;
+}[] = [
+  { position: [2.55, 0, -10.85], rotationRad: -0.8, postureOverride: 'holding_coffee' },
+  { position: [4.45, 0, -11.15], rotationRad: -0.8, postureOverride: 'holding_coffee' },
+  { position: [2.55, 0, -11.45], rotationRad: -0.8, postureOverride: 'holding_coffee' }
+];
+
+const PATIO_RAILING_NORTH_SLOTS: readonly {
+  position: Vec3;
+  rotationRad: number;
+  postureOverride?: BreakroomActivityPosture;
+}[] = [
+  { position: [-1.4, 0, -14.1], rotationRad: 0, postureOverride: 'leaning' },
+  { position: [1.4, 0, -14.1], rotationRad: 0, postureOverride: 'leaning' },
+  { position: [-2.6, 0, -14.0], rotationRad: 0, postureOverride: 'leaning' }
+];
+
 export const NODE_COMPANION_SLOTS: Partial<
   Record<
-    NavNodeId,
+    NavNodeId | PatioCompanionSlotAlias,
     readonly {
       position: Vec3;
       rotationRad: number;
@@ -534,7 +736,13 @@ export const NODE_COMPANION_SLOTS: Partial<
   'conference-chair-1': [{ position: [-10.9, 0, -2.0], rotationRad: -Math.PI / 2 }],
   'conference-chair-2': [{ position: [-15.1, 0, -2.0], rotationRad: Math.PI / 2 }],
   'conference-chair-3': [{ position: [-13.0, 0, -3.25], rotationRad: 0 }],
-  'conference-chair-4': [{ position: [-13.0, 0, -0.75], rotationRad: Math.PI }]
+  'conference-chair-4': [{ position: [-13.0, 0, -0.75], rotationRad: Math.PI }],
+  'patio-table-west': PATIO_TABLE_WEST_SLOTS,
+  'patio-table-east': PATIO_TABLE_EAST_SLOTS,
+  'patio-railing-north': PATIO_RAILING_NORTH_SLOTS,
+  'patio-table-1': PATIO_TABLE_WEST_SLOTS,
+  'patio-table-2': PATIO_TABLE_EAST_SLOTS,
+  'patio-railing-1': PATIO_RAILING_NORTH_SLOTS
 };
 
 /**
@@ -543,26 +751,33 @@ export const NODE_COMPANION_SLOTS: Partial<
  * well-spaced companion spots so creatures never stack or overlap on the same coordinates.
  */
 export function resolveNodeOccupantRestingPose(
-  nodeId: NavNodeId,
+  nodeId: NavNodeId | PatioCompanionSlotAlias,
   occupantSlot = 0
 ): NodeOccupantRestingPose {
-  const node = NAV_GRAPH.get(nodeId);
+  const normalizedId = normalizeNavNodeId(nodeId) as NavNodeId;
+  const node = NAV_GRAPH.get(normalizedId);
   const basePos: Vec3 = node?.position ?? [0, 0, 0];
   const baseRot = node?.restingRotationRad ?? 0;
+  const defaultPatioPosture: BreakroomActivityPosture | null =
+    normalizedId === 'patio-railing-north'
+      ? 'leaning'
+      : normalizedId === 'patio-table-west' || normalizedId === 'patio-table-east'
+        ? 'holding_coffee'
+        : null;
   if (occupantSlot <= 0) {
     return {
       position: basePos,
       rotationRad: baseRot,
-      postureOverride: null
+      postureOverride: defaultPatioPosture
     };
   }
-  const companions = NODE_COMPANION_SLOTS[nodeId];
+  const companions = NODE_COMPANION_SLOTS[nodeId] ?? NODE_COMPANION_SLOTS[normalizedId];
   if (companions && occupantSlot - 1 < companions.length) {
     const slot = companions[occupantSlot - 1]!;
     return {
       position: slot.position,
       rotationRad: slot.rotationRad,
-      postureOverride: slot.postureOverride ?? null
+      postureOverride: slot.postureOverride ?? defaultPatioPosture
     };
   }
   // Fallback radial spacing for additional occupants beyond predefined companion slots
@@ -576,8 +791,25 @@ export function resolveNodeOccupantRestingPose(
   return {
     position: candidate,
     rotationRad: baseRot,
-    postureOverride: node?.roomId === 'breakroom' ? 'holding_coffee' : null
+    postureOverride:
+      defaultPatioPosture ?? (node?.roomId === 'breakroom' ? 'holding_coffee' : null)
   };
+}
+
+/**
+ * Selects which Outdoor Patio waypoint (`patio-table-west`, `patio-table-east`, or
+ * `patio-railing-north`) an outdoor-break creature prefers (P20.4).
+ */
+export function selectPatioNodeForAgent(
+  deskId: string,
+  agentIndex = 0
+): { nodeId: NavNodeId; posture: BreakroomActivityPosture } {
+  const deskMatch = /^desk-(\d+)$/.exec(deskId);
+  const slot = deskMatch ? Math.max(0, Number(deskMatch[1]) - 1) : agentIndex;
+  const nodeId = PATIO_IDLE_NODES[slot % PATIO_IDLE_NODES.length] ?? 'patio-table-west';
+  const posture: BreakroomActivityPosture =
+    nodeId === 'patio-railing-north' ? 'leaning' : 'holding_coffee';
+  return { nodeId, posture };
 }
 
 export interface CreatureAutonomousGoal {
@@ -731,7 +963,7 @@ function selectDistributedBreakroomNodeForAgent(
 }
 
 /**
- * Resolves the target autonomous goal (`WORKING` at desk, `IDLE_BREAKROOM` in Breakroom,
+ * Resolves the target autonomous goal (`WORKING` at desk, `IDLE_BREAKROOM` in Breakroom or Outdoor Patio,
  * or `MEETING` in Conference Room) from authoritative backend agent/task state.
  */
 export function resolveCreatureAutonomousGoal(
@@ -741,7 +973,8 @@ export function resolveCreatureAutonomousGoal(
   allAgents: readonly Agent[] = [],
   tasks: readonly Task[] = [],
   agentIndex = 0,
-  seatPosition?: Vec3
+  seatPosition?: Vec3,
+  options?: { preferPatio?: boolean }
 ): CreatureAutonomousGoal {
   const deskNodeId = resolveDeskSeatNodeId(deskId, seatPosition);
 
@@ -774,6 +1007,24 @@ export function resolveCreatureAutonomousGoal(
       targetState: 'WORKING',
       targetNodeId: deskNodeId,
       breakroomPosture: null
+    };
+  }
+
+  // If an idle/completed creature has at least one completed task and prefers outdoor breaks
+  // (or when `options.preferPatio` is set, or when overflow idle creatures spill onto the rooftop garden),
+  // route to the Outdoor Patio!
+  const completedTaskForAgent = tasks.some(
+    (t) =>
+      t.status === 'completed' &&
+      (t.assignedAgentId === agent.id || t.id === agent.currentTaskId) &&
+      /\b(patio|rooftop|outdoor|garden|sunshine)\b/i.test(`${t.title} ${t.description}`)
+  );
+  if (options?.preferPatio || completedTaskForAgent || agentIndex >= BREAKROOM_IDLE_NODES.length * 4) {
+    const patioTarget = selectPatioNodeForAgent(deskId, agentIndex);
+    return {
+      targetState: 'IDLE_BREAKROOM',
+      targetNodeId: patioTarget.nodeId,
+      breakroomPosture: patioTarget.posture
     };
   }
 

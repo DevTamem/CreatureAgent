@@ -11,7 +11,10 @@ import {
   DEFAULT_SOUND_VOLUME,
   calculateTvSpatialVolume,
   BREAKROOM_TV_COORDS,
-  isTvSound
+  isTvSound,
+  AMBIENT_SOUND_KINDS,
+  AMBIENT_SOUND_ROOM,
+  isAmbientSound
 } from './soundEngine.js';
 import type { AudioContextFactory } from './soundEngine.js';
 import {
@@ -22,29 +25,53 @@ import {
 } from '../components/settings/SettingsView.js';
 import { WorldFallback } from '../world/OfficeWorld.js';
 
-function fakeFactory(log: { oscillators: number }): AudioContextFactory {
+function fakeFactory(log: { oscillators: number; filters?: number; suspended?: number }): AudioContextFactory {
   return () => {
-    const param = () => ({
-      value: 0,
-      setValueAtTime: () => undefined,
-      exponentialRampToValueAtTime: () => undefined
-    });
-    return {
+    const param = (initial = 0) => {
+      const p = {
+        value: initial,
+        setValueAtTime: (v: number) => {
+          p.value = v;
+        },
+        exponentialRampToValueAtTime: (v: number) => {
+          p.value = v;
+        }
+      };
+      return p;
+    };
+    const ctx = {
       currentTime: 0,
       state: 'running',
       destination: {},
+      suspend: async () => {
+        ctx.state = 'suspended';
+        if (log.suspended !== undefined) log.suspended += 1;
+      },
+      resume: async () => {
+        ctx.state = 'running';
+      },
       createOscillator: () => {
         log.oscillators += 1;
         return {
           type: 'sine',
-          frequency: param(),
+          frequency: param(440),
           connect: () => undefined,
           start: () => undefined,
           stop: () => undefined
         };
       },
-      createGain: () => ({ gain: param(), connect: () => undefined })
+      createGain: () => ({ gain: param(0), connect: () => undefined }),
+      createBiquadFilter: () => {
+        if (log.filters !== undefined) log.filters += 1;
+        return {
+          type: 'lowpass',
+          frequency: param(20_000),
+          Q: param(0.707),
+          connect: () => undefined
+        };
+      }
     };
+    return ctx;
   };
 }
 
@@ -303,4 +330,104 @@ describe('2D fallback when WebGL is unavailable', () => {
     container.remove();
   });
 });
+
+describe('Phase 20.2: Room-Specific Ambient Loops, BiquadFilterNode Routing & Global Mute Compliance', () => {
+  it('defines procedural recipes for all 4 room-specific ambient loops', () => {
+    expect(AMBIENT_SOUND_KINDS).toEqual([
+      'ambient_server',
+      'ambient_breakroom',
+      'ambient_conference',
+      'ambient_patio'
+    ]);
+    for (const kind of AMBIENT_SOUND_KINDS) {
+      expect(isAmbientSound(kind)).toBe(true);
+      expect(SOUND_RECIPES[kind].length).toBeGreaterThanOrEqual(2);
+    }
+    expect(isAmbientSound('footstep')).toBe(false);
+    expect(AMBIENT_SOUND_ROOM.ambient_server).toBe('server');
+    expect(AMBIENT_SOUND_ROOM.ambient_breakroom).toBe('breakroom');
+    expect(AMBIENT_SOUND_ROOM.ambient_conference).toBe('conference');
+    expect(AMBIENT_SOUND_ROOM.ambient_patio).toBe('patio');
+
+    // Server Room includes deep 60 Hz transformer hum
+    expect(SOUND_RECIPES.ambient_server.some((t) => t.freq === 60)).toBe(true);
+  });
+
+  it('creates BiquadFilterNode low-pass chains for each room and modulates cutoff across room boundaries', () => {
+    const log = { oscillators: 0, filters: 0, suspended: 0 };
+    const t = 1000;
+    const engine = new SoundEngine(fakeFactory(log), () => t);
+
+    // Trigger node creation and start in Main Office [0, 0]
+    expect(engine.updatePlayerPosition(0, 0)).toBe('main');
+    const serverFilter = engine.getRoomFilterNode('server');
+    const mainFilter = engine.getRoomFilterNode('main');
+    expect(serverFilter).not.toBeNull();
+    expect(mainFilter).not.toBeNull();
+    expect(log.filters).toBe(5);
+
+    // While player is in Main Office: main filter is 20,000 Hz, server filter is < 600 Hz (500 Hz)
+    expect(mainFilter!.frequency.value).toBe(20_000);
+    expect(serverFilter!.frequency.value).toBe(500);
+    expect(serverFilter!.frequency.value).toBeLessThan(600);
+
+    // Move player into Server Room [13, 0, -3]: server filter opens to 20,000 Hz, main drops to 500 Hz
+    expect(engine.updatePlayerPosition(13, 0, -3)).toBe('server');
+    expect(serverFilter!.frequency.value).toBe(20_000);
+    expect(mainFilter!.frequency.value).toBe(500);
+    expect(engine.getRoomAttenuationDb('server')).toBe(0);
+    expect(engine.getRoomAttenuationDb('main')).toBe(-10);
+    expect(engine.getRoomAttenuationDb('conference')).toBe(-14);
+  });
+
+  it('starts ambient loops and silences all ambient loop and room gain nodes instantly on global mute or tab hide', () => {
+    const log = { oscillators: 0, filters: 0, suspended: 0 };
+    let t = 1000;
+    const engine = new SoundEngine(fakeFactory(log), () => t);
+
+    expect(engine.startAmbientLoops()).toBe(true);
+    expect(engine.isAmbientLoopsActive()).toBe(true);
+    expect(log.oscillators).toBeGreaterThan(0);
+
+    for (const kind of AMBIENT_SOUND_KINDS) {
+      const loopGain = engine.getAmbientLoopGainNode(kind);
+      expect(loopGain).not.toBeNull();
+      expect(loopGain!.gain.value).toBe(1);
+    }
+
+    // Global mute silences all ambient loop gain nodes and room attenuation gain nodes immediately
+    engine.setPreferences({ soundEnabled: false, soundVolume: 0.8 });
+    expect(engine.isAmbientLoopsActive()).toBe(false);
+    for (const kind of AMBIENT_SOUND_KINDS) {
+      const loopGain = engine.getAmbientLoopGainNode(kind);
+      expect(loopGain!.gain.value).toBe(0);
+    }
+    const serverNodes = engine.getRoomAcousticNodes('server');
+    expect(serverNodes!.attenuationGain.gain.value).toBe(0);
+    expect(serverNodes!.distanceGain.gain.value).toBe(0);
+
+    // Unmute restores ambient loop gains
+    t += 500;
+    engine.setPreferences({ soundEnabled: true, soundVolume: 0.8 });
+    for (const kind of AMBIENT_SOUND_KINDS) {
+      const loopGain = engine.getAmbientLoopGainNode(kind);
+      expect(loopGain!.gain.value).toBe(1);
+    }
+
+    // Switching browser tabs (tabHidden = true) halts and mutes immediately
+    engine.setTabHidden(true);
+    expect(engine.isTabHidden()).toBe(true);
+    for (const kind of AMBIENT_SOUND_KINDS) {
+      const loopGain = engine.getAmbientLoopGainNode(kind);
+      expect(loopGain!.gain.value).toBe(0);
+    }
+    expect( engine.play('ambient_server') ).toBe(false);
+
+    // Returning to tab restores playback
+    t += 500;
+    engine.setTabHidden(false);
+    expect(engine.play('ambient_server')).toBe(true);
+  });
+});
+
 

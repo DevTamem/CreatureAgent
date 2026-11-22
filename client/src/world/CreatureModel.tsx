@@ -11,9 +11,11 @@ import { blinkOpenness, lookAroundYaw, questionPulse, seedFromId } from './feedb
 import {
   computeBreakroomTvHeadOrientation,
   computeCreatureWalkWobble,
+  isPatioNodeId,
   type BreakroomActivityPosture,
   type CreatureAutonomousState,
-  type CreatureNavMachineState
+  type CreatureNavMachineState,
+  type NavNodeId
 } from './navGraph.js';
 import type { TvChannelId } from './tv/TvChannelManager.js';
 
@@ -25,6 +27,7 @@ export interface CreatureModelProps {
   posture: CreaturePostureSpec;
   autonomousState?: CreatureAutonomousState;
   breakroomPosture?: BreakroomActivityPosture | null;
+  targetNodeId?: NavNodeId;
   tvChannelId?: TvChannelId;
   liveNavRef?: React.MutableRefObject<Map<string, CreatureNavMachineState>>;
 }
@@ -43,6 +46,7 @@ export function CreatureModel({
   posture,
   autonomousState = 'WORKING',
   breakroomPosture = null,
+  targetNodeId,
   tvChannelId = 'cctv',
   liveNavRef
 }: CreatureModelProps): React.JSX.Element {
@@ -78,11 +82,15 @@ export function CreatureModel({
 
     const liveNav = liveNavRef?.current.get(agentId);
     const activeState = liveNav?.state ?? autonomousState;
+    const activeNodeId = liveNav?.currentNodeId ?? liveNav?.targetNodeId ?? targetNodeId;
+    const isOnPatio = isPatioNodeId(activeNodeId);
     const activeBreakroomPosture = liveNav?.breakroomPosture ?? breakroomPosture;
     const isWalking = activeState === 'TRANSITIONING';
     const isBreakroom = activeState === 'IDLE_BREAKROOM';
     const isLounge = isBreakroom && activeBreakroomPosture === 'lounge';
-    const isHoldingCoffee = isBreakroom && activeBreakroomPosture === 'holding_coffee';
+    const isLeaning = isBreakroom && activeBreakroomPosture === 'leaning';
+    const isHoldingCoffee =
+      isBreakroom && (activeBreakroomPosture === 'holding_coffee' || isOnPatio);
     const wobble = computeCreatureWalkWobble(t);
     const activePos = liveNav?.position ?? seatPosition;
     const activeRot = liveNav?.rotationRad ?? rotationRad;
@@ -92,17 +100,20 @@ export function CreatureModel({
       root.rotation.y = activeRot;
       root.userData.autonomousState = activeState;
       root.userData.breakroomPosture = activeBreakroomPosture;
+      root.userData.isOnPatio = isOnPatio;
+      root.userData.isLeaning = isLeaning;
+      root.userData.hasCoffeeMug = isBreakroom || isOnPatio;
       root.userData.isWalking = isWalking;
       root.userData.tvChannelId = tvChannelId;
     }
 
     if (mug) {
-      mug.visible = isBreakroom;
+      mug.visible = isBreakroom || isOnPatio;
     }
 
     // Blinking runs in every state (alive, not state-specific); synchronized when watching TV in the Breakroom.
     if (leftEye && rightEye) {
-      const blinkSeed = isBreakroom && tvChannelId !== 'off' ? 0.25 : seed;
+      const blinkSeed = isBreakroom && !isOnPatio && tvChannelId !== 'off' ? 0.25 : seed;
       const open = blinkOpenness(t, blinkSeed) * (posture.status === 'working' ? 0.85 : 1);
       leftEye.scale.y = open;
       rightEye.scale.y = open;
@@ -119,6 +130,11 @@ export function CreatureModel({
         rightLeg.position.set(0.12, 0.36, 0.18);
         leftLeg.rotation.x = -0.25;
         rightLeg.rotation.x = -0.25;
+      } else if (isLeaning) {
+        leftLeg.position.set(-0.12, 0.48, 0.06);
+        rightLeg.position.set(0.12, 0.48, 0.14);
+        leftLeg.rotation.x = 0.08;
+        rightLeg.rotation.x = -0.12;
       } else {
         leftLeg.position.set(-0.11, 0.5, 0.12);
         rightLeg.position.set(0.11, 0.5, 0.12);
@@ -139,6 +155,11 @@ export function CreatureModel({
         torso.position.y = 0.48 + bobY;
         torso.rotation.x = -0.28;
         torso.rotation.z = 0;
+      } else if (isLeaning) {
+        bobY = Math.sin(t * 1.4) * 0.012;
+        torso.position.y = 0.61 + bobY;
+        torso.rotation.x = 0.18;
+        torso.rotation.z = 0.05;
       } else if (isHoldingCoffee) {
         bobY = Math.sin(t * 2.0) * 0.012;
         torso.position.y = 0.64 + bobY;
@@ -163,9 +184,14 @@ export function CreatureModel({
     if (head) {
       let extraYaw = 0;
       let extraTiltZ = 0;
-      let targetPitchX = isLounge ? 0.14 : posture.headTiltX;
+      let targetPitchX = isLounge ? 0.14 : isLeaning ? -0.1 : posture.headTiltX;
       if (isWalking) {
         extraYaw = wobble * 0.05;
+      } else if (isOnPatio) {
+        extraYaw = lookAroundYaw(t, seed) * 0.45;
+        targetPitchX = isLeaning ? -0.12 + Math.sin(t * 1.2) * 0.03 : 0.04;
+        head.userData.watchingTv = false;
+        head.userData.lookingOutPatio = true;
       } else if (isBreakroom) {
         const tvHead = computeBreakroomTvHeadOrientation(activePos, activeRot, BREAKROOM_TV.position);
         const lofiNod =
@@ -198,6 +224,11 @@ export function CreatureModel({
         leftArm.rotation.z = 0.1;
         rightArm.rotation.x = -0.35 + wobble * 0.35;
         rightArm.rotation.z = -0.1;
+      } else if (isLeaning) {
+        leftArm.rotation.x = -0.78;
+        leftArm.rotation.z = 0.18;
+        rightArm.rotation.x = -1.05 + Math.sin(t * 1.8) * 0.06;
+        rightArm.rotation.z = -0.12;
       } else if (isHoldingCoffee) {
         leftArm.rotation.x = -0.25;
         leftArm.rotation.z = 0.12;
@@ -252,6 +283,9 @@ export function CreatureModel({
         visualStatus: posture.status,
         autonomousState,
         breakroomPosture,
+        isOnPatio: isPatioNodeId(targetNodeId),
+        isLeaning: breakroomPosture === 'leaning',
+        hasCoffeeMug: autonomousState === 'IDLE_BREAKROOM' || isPatioNodeId(targetNodeId),
         isWalking: autonomousState === 'TRANSITIONING'
       }}
     >
@@ -371,17 +405,26 @@ export function CreatureModel({
             <sphereGeometry args={[0.055, 6, 5]} />
             <meshStandardMaterial color={surfaceColor} flatShading />
           </mesh>
-          {/* Held Breakroom Espresso Mug */}
+          {/* Held Breakroom Espresso / Patio Tea Mug */}
           <group
             ref={coffeeMugRef}
             position={[0, -0.24, 0.055]}
             rotation={[Math.PI / 2, 0, 0]}
-            visible={autonomousState === 'IDLE_BREAKROOM'}
+            visible={autonomousState === 'IDLE_BREAKROOM' || isPatioNodeId(targetNodeId)}
             name={`world-creature-mug-${agentId}`}
+            userData={{
+              testId: `world-creature-mug-${agentId}`,
+              accessory: 'coffee_tea_mug'
+            }}
           >
             <mesh castShadow>
               <cylinderGeometry args={[0.042, 0.036, 0.095, 8]} />
               <meshStandardMaterial color="#ffd166" flatShading />
+            </mesh>
+            {/* Ceramic Mug Side Handle */}
+            <mesh position={[0.044, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
+              <torusGeometry args={[0.022, 0.007, 6, 10, Math.PI]} />
+              <meshStandardMaterial color="#f4a261" flatShading />
             </mesh>
           </group>
         </group>

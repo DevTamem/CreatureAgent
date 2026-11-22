@@ -28,7 +28,7 @@ export const ROOM = {
 } as const;
 
 export interface RoomDef {
-  id: 'main' | 'server' | 'breakroom' | 'conference';
+  id: 'main' | 'server' | 'breakroom' | 'conference' | 'patio';
   name: string;
   center: [number, number, number];
   size: [width: number, depth: number, height: number];
@@ -46,6 +46,8 @@ export interface DoorwayDef {
   height: number;
   rotationDeg: number;
 }
+
+export const PATIO_RAILING_HEIGHT = 1.1;
 
 export const ROOMS: readonly RoomDef[] = [
   {
@@ -83,6 +85,15 @@ export const ROOMS: readonly RoomDef[] = [
     floorColor: '#ffdfd3',
     floorAccentColor: '#fec89a',
     wallColor: '#ffe5d9'
+  },
+  {
+    id: 'patio',
+    name: 'Outdoor Patio & Rooftop Garden',
+    center: [0, 0, -11],
+    size: [12, 8, 3.2],
+    floorColor: '#b08968', // Warm cedar wood planking
+    floorAccentColor: '#7f5539',
+    wallColor: '#e6ccb2'
   }
 ];
 
@@ -112,6 +123,15 @@ export const DOORWAYS: readonly DoorwayDef[] = [
     position: [5, 0, 6],
     width: 1.8,
     height: 2.4,
+    rotationDeg: 0
+  },
+  {
+    id: 'door-patio',
+    fromRoom: 'main',
+    toRoom: 'patio',
+    position: [0, 0, -6],
+    width: 2.2,
+    height: 2.5,
     rotationDeg: 0
   }
 ];
@@ -236,58 +256,65 @@ export function buildMultiRoomColliders(
   for (const room of rooms) {
     const [cx, , cz] = room.center;
     const [W, D, H] = room.size;
+    const isPatio = room.id === 'patio';
+    const wallHeight = isPatio ? PATIO_RAILING_HEIGHT : H;
+    const wallKind = isPatio ? 'fence' : 'wall';
 
-    // Floor & ceiling lid for this room
+    // Floor collider for this room
     specs.push({
       id: `${room.id}-floor`,
       halfExtents: [W / 2 + 1.2, 0.5, D / 2 + 1.2],
       position: [cx, -0.5, cz]
     });
-    specs.push({
-      id: `${room.id}-ceiling`,
-      halfExtents: [W / 2 + T, 0.25, D / 2 + T],
-      position: [cx, H + 1.5, cz]
-    });
 
-    // North wall (along X at Z = cz - D/2 - T/2)
+    // Solid ceiling lid for indoor rooms only (patio is open to the sky)
+    if (!isPatio) {
+      specs.push({
+        id: `${room.id}-ceiling`,
+        halfExtents: [W / 2 + T, 0.25, D / 2 + T],
+        position: [cx, H + 1.5, cz]
+      });
+    }
+
+    // North wall / perimeter fence (along X at Z = cz - D/2 - T/2)
     const northOpenings = getRoomWallDoorwayOpenings(room, 'north', doorways);
-    const northSegs = computeWallSegments(W + 2 * T, H, T, northOpenings);
+    const northSegs = computeWallSegments(W + 2 * T, wallHeight, T, northOpenings);
     northSegs.forEach((seg, idx) => {
       specs.push({
-        id: `${room.id}-wall-north-${idx}`,
+        id: `${room.id}-${wallKind}-north-${idx}`,
         halfExtents: [seg.size[0] / 2, seg.size[1] / 2, seg.size[2] / 2],
         position: [cx + seg.position[0], seg.position[1], cz - D / 2 - T / 2]
       });
     });
 
-    // South wall (along X at Z = cz + D/2 + T/2)
+    // South wall / perimeter fence (along X at Z = cz + D/2 + T/2)
     const southOpenings = getRoomWallDoorwayOpenings(room, 'south', doorways);
-    const southSegs = computeWallSegments(W + 2 * T, H, T, southOpenings);
+    const southSegs = computeWallSegments(W + 2 * T, wallHeight, T, southOpenings);
     southSegs.forEach((seg, idx) => {
       specs.push({
-        id: `${room.id}-wall-south-${idx}`,
+        id: `${room.id}-${wallKind}-south-${idx}`,
         halfExtents: [seg.size[0] / 2, seg.size[1] / 2, seg.size[2] / 2],
         position: [cx + seg.position[0], seg.position[1], cz + D / 2 + T / 2]
       });
     });
 
-    // West wall (along Z at X = cx - W/2 - T/2; local +X maps to world -Z)
+    // West wall / perimeter fence (along Z at X = cx - W/2 - T/2; local +X maps to world -Z)
     const westOpenings = getRoomWallDoorwayOpenings(room, 'west', doorways);
-    const westSegs = computeWallSegments(D, H, T, westOpenings);
+    const westSegs = computeWallSegments(D, wallHeight, T, westOpenings);
     westSegs.forEach((seg, idx) => {
       specs.push({
-        id: `${room.id}-wall-west-${idx}`,
+        id: `${room.id}-${wallKind}-west-${idx}`,
         halfExtents: [seg.size[2] / 2, seg.size[1] / 2, seg.size[0] / 2],
         position: [cx - W / 2 - T / 2, seg.position[1], cz - seg.position[0]]
       });
     });
 
-    // East wall (along Z at X = cx + W/2 + T/2; local +X maps to world -Z)
+    // East wall / perimeter fence (along Z at X = cx + W/2 + T/2; local +X maps to world -Z)
     const eastOpenings = getRoomWallDoorwayOpenings(room, 'east', doorways);
-    const eastSegs = computeWallSegments(D, H, T, eastOpenings);
+    const eastSegs = computeWallSegments(D, wallHeight, T, eastOpenings);
     eastSegs.forEach((seg, idx) => {
       specs.push({
-        id: `${room.id}-wall-east-${idx}`,
+        id: `${room.id}-${wallKind}-east-${idx}`,
         halfExtents: [seg.size[2] / 2, seg.size[1] / 2, seg.size[0] / 2],
         position: [cx + W / 2 + T / 2, seg.position[1], cz - seg.position[0]]
       });
@@ -364,7 +391,7 @@ export function buildMultiRoomColliders(
 export const WORLD_BOUNDS = {
   minX: -19,
   maxX: 19,
-  minZ: -8,
+  minZ: -16,
   maxZ: 16,
   minY: -2,
   maxY: 6
@@ -682,6 +709,77 @@ export const BREAKROOM_TV = {
   interactionRadius: 3.0
 } as const;
 
+/* ---------------- Outdoor Patio & Rooftop Garden Props (P20.3) ---------------- */
+
+export interface PatioPlanterBoxDef {
+  id: string;
+  position: Vec3;
+  size: Vec3;
+  foliageColor: string;
+  blossomColor: string;
+}
+
+/** 4 corner and edge planter boxes on the Outdoor Patio containing shrubbery and miniature flowering trees. */
+export const PATIO_PLANTERS: readonly PatioPlanterBoxDef[] = [
+  {
+    id: 'patio-planter-nw',
+    position: [-5.1, 0, -14.1],
+    size: [1.1, 0.65, 1.1],
+    foliageColor: '#10b981',
+    blossomColor: '#fbcfe8'
+  },
+  {
+    id: 'patio-planter-ne',
+    position: [5.1, 0, -14.1],
+    size: [1.1, 0.65, 1.1],
+    foliageColor: '#059669',
+    blossomColor: '#fde047'
+  },
+  {
+    id: 'patio-planter-sw',
+    position: [-5.1, 0, -7.9],
+    size: [1.1, 0.65, 1.1],
+    foliageColor: '#34d399',
+    blossomColor: '#bae6fd'
+  },
+  {
+    id: 'patio-planter-se',
+    position: [5.1, 0, -7.9],
+    size: [1.1, 0.65, 1.1],
+    foliageColor: '#10b981',
+    blossomColor: '#fbcfe8'
+  }
+];
+
+export interface PatioPicnicTableDef {
+  id: string;
+  position: Vec3;
+  size: Vec3;
+  umbrellaColor: string;
+  umbrellaAccentColor: string;
+  rotationDeg: number;
+}
+
+/** 2 wooden outdoor picnic tables with attached benches and pastel canvas sun umbrellas. */
+export const PATIO_PICNIC_TABLES: readonly PatioPicnicTableDef[] = [
+  {
+    id: 'patio-table-1',
+    position: [-3.5, 0, -11],
+    size: [1.6, 0.76, 1.5],
+    umbrellaColor: '#ff8fab',
+    umbrellaAccentColor: '#ffe5ec',
+    rotationDeg: 0
+  },
+  {
+    id: 'patio-table-2',
+    position: [3.5, 0, -11],
+    size: [1.6, 0.76, 1.5],
+    umbrellaColor: '#7bdff2',
+    umbrellaAccentColor: '#e0fbfc',
+    rotationDeg: 0
+  }
+];
+
 /** Static interactable prop registry across all office rooms. */
 export const INTERACTABLES = {
   TASK_BOARD,
@@ -859,6 +957,14 @@ export function pointInsideFurniture(
     Math.abs(z - BREAKROOM_WATER_COOLER.position[2]) <= BREAKROOM_WATER_COOLER.size[2] / 2 + margin
   ) {
     return true;
+  }
+  for (const planter of PATIO_PLANTERS) {
+    if (
+      Math.abs(x - planter.position[0]) <= planter.size[0] / 2 + margin &&
+      Math.abs(z - planter.position[2]) <= planter.size[2] / 2 + margin
+    ) {
+      return true;
+    }
   }
   return false;
 }
