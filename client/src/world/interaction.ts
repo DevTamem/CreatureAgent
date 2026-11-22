@@ -9,6 +9,7 @@ import {
   BREAKROOM_TV,
   BREAKROOM_WATER_COOLER,
   CONFERENCE_TABLE,
+  CONFERENCE_WHITEBOARD,
   DESK_DIMENSIONS,
   INTERACTION_RANGE,
   PLANTERS,
@@ -31,7 +32,8 @@ export type InteractableType =
   | 'server-terminal'
   | 'projector-screen'
   | 'breakroom-coffee'
-  | 'breakroom-tv';
+  | 'breakroom-tv'
+  | 'conference-whiteboard';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
 export interface Obb {
@@ -335,6 +337,23 @@ export function buildInteractables(
     ignoreOccluderId: null,
     interactionRadius: BREAKROOM_TV.interactionRadius
   });
+  list.push({
+    id: CONFERENCE_WHITEBOARD.id,
+    type: 'conference-whiteboard',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: CONFERENCE_WHITEBOARD.position,
+      half: [
+        CONFERENCE_WHITEBOARD.size[0] / 2,
+        CONFERENCE_WHITEBOARD.size[1] / 2,
+        CONFERENCE_WHITEBOARD.size[2] / 2
+      ],
+      rotY: CONFERENCE_WHITEBOARD.rotation[1]
+    },
+    ignoreOccluderId: null,
+    interactionRadius: CONFERENCE_WHITEBOARD.interactionRadius
+  });
   return list;
 }
 
@@ -427,7 +446,8 @@ export type InteractionPanelKind =
   | 'server_terminal'
   | 'projector_cycle'
   | 'coffee_brew'
-  | 'tv_channel';
+  | 'tv_channel'
+  | 'conference_whiteboard';
 
 export interface InteractionRequest {
   kind: InteractionPanelKind;
@@ -480,6 +500,10 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
   'breakroom-tv': {
     prompt: ({ tvPoweredOn }) => (tvPoweredOn === false ? 'Turn On TV' : 'Change TV Channel'),
     panel: () => 'tv_channel'
+  },
+  'conference-whiteboard': {
+    prompt: () => 'Draw on Whiteboard',
+    panel: () => 'conference_whiteboard'
   }
 };
 

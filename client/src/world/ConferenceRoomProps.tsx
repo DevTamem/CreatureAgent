@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapier';
 import { Html } from '@react-three/drei';
@@ -6,6 +6,7 @@ import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import {
   CONFERENCE_CHAIRS,
   CONFERENCE_TABLE,
+  CONFERENCE_WHITEBOARD,
   DOORWAYS,
   LAYER,
   PALETTE,
@@ -17,6 +18,10 @@ import {
   type Vec3
 } from './worldConfig.js';
 import { formatBytesHuman } from './ServerRoomProps.js';
+import {
+  getSharedConferenceWhiteboardCanvas,
+  type WhiteboardCanvas
+} from './whiteboard/WhiteboardCanvas.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -339,12 +344,196 @@ export function ProjectorSlideContent({
   );
 }
 
+const TRAY_MARKERS = [
+  { id: 'blue', color: '#2563eb', xOffset: -0.45 },
+  { id: 'green', color: '#059669', xOffset: -0.18 },
+  { id: 'red', color: '#dc2626', xOffset: 0.09 }
+] as const;
+
+export interface ConferenceWhiteboardModelProps {
+  whiteboardCanvas?: WhiteboardCanvas;
+}
+
+/**
+ * Interactive Conference Room East wall dry-erase whiteboard (`whiteboard-conference-1`)
+ * at `[-8.15, 1.6, 0.8]` facing West (`[0, -Math.PI / 2, 0]`) with brushed silver aluminum frame
+ * (`#94a3b8`), rounded cartoon corners, lower aluminum marker tray (`#64748b`) with 3 colorful
+ * dry-erase markers + felt block eraser, and a glossy writing plane (`#f8fafc`) bound to a live
+ * `THREE.CanvasTexture` (P20.1).
+ */
+export function ConferenceWhiteboardModel({
+  whiteboardCanvas: externalCanvas
+}: ConferenceWhiteboardModelProps = {}): React.JSX.Element {
+  const [w, h, d] = CONFERENCE_WHITEBOARD.size;
+  const cornerRadius = 0.04;
+  const engine = useMemo(
+    () => externalCanvas ?? getSharedConferenceWhiteboardCanvas(),
+    [externalCanvas]
+  );
+
+  return (
+    <RigidBody
+      type="fixed"
+      position={CONFERENCE_WHITEBOARD.position}
+      rotation={CONFERENCE_WHITEBOARD.rotation}
+      colliders={false}
+      name={CONFERENCE_WHITEBOARD.id}
+      userData={{
+        testId: `world-${CONFERENCE_WHITEBOARD.id}`,
+        interactableId: CONFERENCE_WHITEBOARD.id,
+        position: CONFERENCE_WHITEBOARD.position,
+        rotation: CONFERENCE_WHITEBOARD.rotation,
+        size: CONFERENCE_WHITEBOARD.size
+      }}
+    >
+      <CuboidCollider
+        args={[w / 2, h / 2, d / 2]}
+        position={[0, 0, 0]}
+        collisionGroups={WORLD_GROUPS}
+      />
+
+      {/* Brushed silver aluminum outer frame (#94a3b8) */}
+      <mesh
+        position={[0, 0, 0]}
+        castShadow
+        receiveShadow
+        name="world-whiteboard-frame"
+        userData={{
+          testId: 'world-whiteboard-frame',
+          color: '#94a3b8',
+          size: [w, h, d]
+        }}
+      >
+        <boxGeometry args={[w - cornerRadius, h - cornerRadius, d]} />
+        <meshStandardMaterial color="#94a3b8" metalness={0.55} roughness={0.35} flatShading />
+      </mesh>
+
+      {/* Rounded cartoon corners along the four edges */}
+      {(
+        [
+          [-w / 2 + cornerRadius / 2, -h / 2 + cornerRadius / 2],
+          [w / 2 - cornerRadius / 2, -h / 2 + cornerRadius / 2],
+          [-w / 2 + cornerRadius / 2, h / 2 - cornerRadius / 2],
+          [w / 2 - cornerRadius / 2, h / 2 - cornerRadius / 2]
+        ] as const
+      ).map(([cx, cy], idx) => (
+        <mesh
+          key={`wb-corner-${idx}`}
+          position={[cx, cy, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          name={`world-whiteboard-corner-${idx}`}
+          castShadow
+        >
+          <cylinderGeometry args={[cornerRadius, cornerRadius, d, 10]} />
+          <meshStandardMaterial color="#94a3b8" metalness={0.6} roughness={0.3} flatShading />
+        </mesh>
+      ))}
+
+      {/* Glossy white writing plane (#f8fafc) bound to dynamic Three.js CanvasTexture */}
+      <mesh
+        position={[0, 0, d / 2 + 0.003]}
+        receiveShadow
+        name="world-whiteboard-surface"
+        userData={{
+          testId: 'world-whiteboard-surface',
+          color: '#f8fafc',
+          hasTexture: Boolean(engine.texture),
+          width: w - 0.12,
+          height: h - 0.12
+        }}
+      >
+        <planeGeometry args={[w - 0.12, h - 0.12]} />
+        <meshStandardMaterial
+          map={engine.texture}
+          color="#f8fafc"
+          roughness={0.14}
+          metalness={0.05}
+        />
+      </mesh>
+
+      {/* Lower aluminum marker tray (#64748b) holding 3 markers and a felt block eraser */}
+      <group
+        position={[0, -h / 2 - 0.03, d / 2 + 0.045]}
+        name="world-whiteboard-tray"
+        userData={{
+          testId: 'world-whiteboard-tray',
+          color: '#64748b',
+          markerCount: TRAY_MARKERS.length,
+          hasEraser: true
+        }}
+      >
+        <mesh castShadow receiveShadow name="world-whiteboard-tray-ledge">
+          <boxGeometry args={[w * 0.72, 0.04, 0.1]} />
+          <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.4} flatShading />
+        </mesh>
+        {/* Front lip on marker tray */}
+        <mesh position={[0, 0.025, 0.042]} castShadow>
+          <boxGeometry args={[w * 0.72, 0.03, 0.016]} />
+          <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.4} flatShading />
+        </mesh>
+
+        {/* 3 colorful dry-erase marker pens (blue, green, red) resting horizontally in tray */}
+        {TRAY_MARKERS.map((marker) => (
+          <group
+            key={marker.id}
+            position={[marker.xOffset, 0.034, 0.005]}
+            rotation={[0, 0, Math.PI / 2]}
+            name={`world-whiteboard-marker-${marker.id}`}
+            userData={{
+              testId: `world-whiteboard-marker-${marker.id}`,
+              color: marker.color
+            }}
+          >
+            {/* White marker barrel */}
+            <mesh castShadow>
+              <cylinderGeometry args={[0.014, 0.014, 0.14, 8]} />
+              <meshStandardMaterial color="#f8fafc" flatShading />
+            </mesh>
+            {/* Colored cap */}
+            <mesh position={[0, 0.06, 0]} castShadow>
+              <cylinderGeometry args={[0.016, 0.016, 0.045, 8]} />
+              <meshStandardMaterial color={marker.color} flatShading />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Felt block eraser */}
+        <group
+          position={[0.45, 0.04, 0.005]}
+          name="world-whiteboard-eraser"
+          userData={{ testId: 'world-whiteboard-eraser' }}
+        >
+          <mesh position={[0, 0.01, 0]} castShadow>
+            <boxGeometry args={[0.13, 0.032, 0.055]} />
+            <meshStandardMaterial color="#334155" flatShading />
+          </mesh>
+          <mesh position={[0, -0.01, 0]}>
+            <boxGeometry args={[0.13, 0.014, 0.055]} />
+            <meshStandardMaterial color="#cbd5e1" flatShading />
+          </mesh>
+        </group>
+      </group>
+
+      <Html position={[0, h / 2 + 0.24, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
+        <div
+          className="world-desk-label"
+          data-testid="world-label-conference-whiteboard"
+        >
+          <span>🖍️ Conference Whiteboard</span>
+          <small> · Draw on Whiteboard (E)</small>
+        </div>
+      </Html>
+    </RigidBody>
+  );
+}
+
 export interface ConferenceRoomPropsProps {
   slideIndex?: number;
   agents?: readonly Agent[];
   tasks?: readonly Task[];
   metrics?: SystemMetrics | null;
   onCycleSlide?: () => void;
+  whiteboardCanvas?: WhiteboardCanvas;
 }
 
 export function ConferenceRoomProps({
@@ -352,7 +541,8 @@ export function ConferenceRoomProps({
   agents = [],
   tasks = [],
   metrics = null,
-  onCycleSlide
+  onCycleSlide,
+  whiteboardCanvas
 }: ConferenceRoomPropsProps): React.JSX.Element {
   const [tx, ty, tz] = PROJECTOR_SCREEN.size;
   const safeIndex =
@@ -391,6 +581,7 @@ export function ConferenceRoomProps({
       {CONFERENCE_CHAIRS.map((chair) => (
         <ConferenceChairModel key={chair.id} def={chair} />
       ))}
+      <ConferenceWhiteboardModel whiteboardCanvas={whiteboardCanvas} />
 
       {/* 16:9 Cartoon Low-Poly Wall Projector Screen mounted on the Conference Room west wall, facing +X */}
       <group

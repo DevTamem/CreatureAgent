@@ -18,6 +18,7 @@ import {
   BREAKROOM_COFFEE,
   BREAKROOM_TV,
   BREAKROOM_WATER_COOLER,
+  CONFERENCE_WHITEBOARD,
   INTERACTABLES,
   PROJECTOR_SCREEN,
   PROJECTOR_SLIDES,
@@ -35,6 +36,7 @@ import {
 } from './ServerRoomProps.js';
 import {
   ConferenceRoomProps,
+  ConferenceWhiteboardModel,
   ProjectorSlideContent,
   getProjectorSlideTitle,
   isProjectorScreenVisibleFrom,
@@ -522,6 +524,102 @@ describe('Phase 19.1 — Breakroom TV 3D Model, Screen Geometry & Spatial Placem
       ledState: 'standby',
       color: '#991b1b'
     });
+
+    root.unmount();
+  });
+});
+
+describe('Phase 20.1 — Interactive Conference Whiteboard & Canvas Mirroring', () => {
+  const occluders = buildOccluders();
+  const interactables = buildInteractables(new Map());
+
+  it('registers CONFERENCE_WHITEBOARD in worldConfig INTERACTABLES at [-8.15, 1.6, 0.8] with 2.8m × 1.4m × 0.08m dimensions', () => {
+    expect(CONFERENCE_WHITEBOARD.id).toBe('whiteboard-conference-1');
+    expect(CONFERENCE_WHITEBOARD.position).toEqual([-8.15, 1.6, 0.8]);
+    expect(CONFERENCE_WHITEBOARD.rotation).toEqual([0, -Math.PI / 2, 0]);
+    expect(CONFERENCE_WHITEBOARD.size).toEqual([2.8, 1.4, 0.08]);
+    expect(CONFERENCE_WHITEBOARD.interactionRadius).toBe(2.5);
+    expect(INTERACTABLES.CONFERENCE_WHITEBOARD).toEqual(CONFERENCE_WHITEBOARD);
+  });
+
+  it('targets whiteboard-conference-1 within 2.5m radius in Conference Room with prompt "Draw on Whiteboard"', () => {
+    const eye: Vec3 = [-10.0, 1.65, 0.8];
+    const dir: Vec3 = [1, -0.02, 0];
+
+    expect(isInteractable(eye, 'whiteboard-conference-1', interactables, occluders)).toBe(true);
+    const hit = findTarget(eye, dir, interactables, occluders);
+    expect(hit).not.toBeNull();
+    expect(hit?.interactable.id).toBe('whiteboard-conference-1');
+    expect(hit?.interactable.type).toBe('conference-whiteboard');
+    expect(hit!.distance).toBeLessThanOrEqual(2.5);
+    expect(interactionPrompt(hit!.interactable)).toBe('Draw on Whiteboard');
+    expect(resolveInteraction(hit!.interactable)).toMatchObject({
+      kind: 'conference_whiteboard',
+      interactableId: 'whiteboard-conference-1'
+    });
+  });
+
+  it('mounts ConferenceWhiteboardModel in R3F + Rapier with aluminum frame, marker tray, 3 markers, eraser, and dynamic CanvasTexture surface', async () => {
+    const canvas = document.createElement('canvas');
+    const root = createRoot(canvas);
+    const scene = new THREE.Scene();
+
+    await root.configure({
+      gl: makeMockRenderer(canvas),
+      scene,
+      size: { width: 800, height: 600, top: 0, left: 0 },
+      frameloop: 'never'
+    });
+
+    await act(async () => {
+      root.render(
+        <Suspense fallback={null}>
+          <Physics gravity={[0, -12, 0]} debug={false} timeStep="vary">
+            <ConferenceWhiteboardModel />
+          </Physics>
+        </Suspense>
+      );
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 200));
+    });
+    await act(async () => {
+      advance(performance.now());
+    });
+
+    const wbNode = scene.getObjectByName(CONFERENCE_WHITEBOARD.id);
+    expect(wbNode).toBeDefined();
+    expect(wbNode?.position.x).toBeCloseTo(-8.15, 4);
+    expect(wbNode?.position.y).toBeCloseTo(1.6, 4);
+    expect(wbNode?.position.z).toBeCloseTo(0.8, 4);
+    expect(wbNode?.userData).toMatchObject({
+      testId: 'world-whiteboard-conference-1',
+      interactableId: 'whiteboard-conference-1',
+      size: [2.8, 1.4, 0.08]
+    });
+
+    const frameMesh = scene.getObjectByName('world-whiteboard-frame') as THREE.Mesh | undefined;
+    expect(frameMesh).toBeDefined();
+    expect((frameMesh?.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('94a3b8');
+
+    const surfaceMesh = scene.getObjectByName('world-whiteboard-surface') as THREE.Mesh | undefined;
+    expect(surfaceMesh).toBeDefined();
+    expect(surfaceMesh?.userData.hasTexture).toBe(true);
+    expect((surfaceMesh?.material as THREE.MeshStandardMaterial).map).toBeInstanceOf(
+      THREE.CanvasTexture
+    );
+
+    const trayGroup = scene.getObjectByName('world-whiteboard-tray');
+    expect(trayGroup).toBeDefined();
+    expect(trayGroup?.userData).toMatchObject({
+      color: '#64748b',
+      markerCount: 3,
+      hasEraser: true
+    });
+    expect(scene.getObjectByName('world-whiteboard-marker-blue')).toBeDefined();
+    expect(scene.getObjectByName('world-whiteboard-marker-green')).toBeDefined();
+    expect(scene.getObjectByName('world-whiteboard-marker-red')).toBeDefined();
+    expect(scene.getObjectByName('world-whiteboard-eraser')).toBeDefined();
 
     root.unmount();
   });
