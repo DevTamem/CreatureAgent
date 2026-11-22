@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
+  AMBIENT_SOUND_KINDS,
+  AMBIENT_SOUND_ROOM,
   RAIN_LOOP_TRACK,
   calculateTvSpatialVolume,
   soundEngine
 } from '../audio/soundEngine.js';
 import type { AudioPreferences } from '../audio/soundEngine.js';
+import { acousticEngine } from '../audio/acousticEngine.js';
 import {
   initYouTubeAudio,
   playYouTubeAudio,
@@ -23,12 +26,15 @@ export const TYPING_AUDIBLE_RADIUS = 4;
 const TYPING_INTERVAL_S = 0.16;
 const RAIN_INTERVAL_S = 0.22;
 export const TV_LOFI_INTERVAL_S = 0.35;
+export const AMBIENT_ROOM_LOOP_INTERVAL_S = 0.42;
 
 /**
  * Renders no geometry. Syncs audio preferences to the shared engine and plays footsteps (from the
  * camera's measured horizontal speed), positional typing ambience at working workstations,
- * smoothly fades in `rain_loop.mp3` ambient rain audio when weather is toggled to `rainy`, and
- * modulates Breakroom TV 3D spatial proximity audio across broadcast channels (P19.3).
+ * smoothly fades in `rain_loop.mp3` ambient rain audio when weather is toggled to `rainy`,
+ * modulates Breakroom TV 3D spatial proximity audio across broadcast channels (P19.3), and
+ * feeds player spatial coordinates into `acousticEngine` / `soundEngine` for room-aware
+ * low-pass filter dampening and zone ambient loops (P20.2).
  * Allocation-free inside `useFrame`.
  */
 export function WorldAudio({
@@ -54,14 +60,33 @@ export function WorldAudio({
   const acc = useRef(0);
   const typingClock = useRef(0);
   const rainClock = useRef(0);
+  const ambientClock = useRef(0);
   const rainBlendRef = useRef(weather === 'rainy' ? 1 : 0);
 
   useEffect(() => {
     soundEngine.setPreferences(audio);
+    acousticEngine.setMuted(!audio.soundEnabled || audio.soundVolume <= 0);
   }, [audio]);
 
   useEffect(() => {
     initYouTubeAudio('lofi-yt-player', DEFAULT_LOFI_VIDEO_ID);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibilityChange = () => {
+      const hidden = Boolean(document.hidden);
+      soundEngine.setTabHidden(hidden);
+      acousticEngine.setTabHidden(hidden);
+      if (hidden) {
+        setYouTubeAudioVolume(0);
+        pauseYouTubeAudio();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -98,6 +123,11 @@ export function WorldAudio({
     const l = last.current;
     const cx = camera.position.x;
     const cz = camera.position.z;
+
+    // Feed player coordinates into the room-aware acoustic dampening engine (P20.2)
+    acousticEngine.updatePlayerPosition(cx, cz);
+    soundEngine.updatePlayerPosition(cx, cz);
+
     if (!l.init) {
       l.x = cx;
       l.z = cz;
@@ -123,8 +153,24 @@ export function WorldAudio({
       for (let i = 0; i < spots.length; i++) {
         const s = spots[i]!;
         if (Math.hypot(s.x - cx, s.z - cz) <= TYPING_AUDIBLE_RADIUS) {
-          soundEngine.play('typing');
+          soundEngine.play('typing', 1, 'main');
           break;
+        }
+      }
+    }
+
+    // Trigger continuous room-specific ambient background loops routed through BiquadFilterNodes (P20.2)
+    if (audio.soundEnabled && !soundEngine.isTabHidden()) {
+      ambientClock.current += dt;
+      if (ambientClock.current >= AMBIENT_ROOM_LOOP_INTERVAL_S) {
+        ambientClock.current = 0;
+        for (let i = 0; i < AMBIENT_SOUND_KINDS.length; i++) {
+          const kind = AMBIENT_SOUND_KINDS[i]!;
+          const originRoom = AMBIENT_SOUND_ROOM[kind];
+          const zone = acousticEngine.getZoneState(originRoom);
+          if (zone.distanceVolume > 0.05) {
+            soundEngine.play(kind, 1, originRoom);
+          }
         }
       }
     }
@@ -136,13 +182,16 @@ export function WorldAudio({
 
     // Sync real YouTube Lo-Fi Radio stream with 3D TV spatial proximity & mute
     const isLofiActive = tvChannelIndex === 2 && !tvIsStatic && tvPoweredOn;
-    if (isLofiActive && audio.soundEnabled && tvSpatialVol > 0.001) {
-      const targetVolume = Math.round(tvSpatialVol * audio.soundVolume * 100);
+    if (isLofiActive && audio.soundEnabled && !soundEngine.isTabHidden() && tvSpatialVol > 0.001) {
+      const breakroomAttenuation = acousticEngine.getZoneState('breakroom').attenuationGain;
+      const targetVolume = Math.round(
+        tvSpatialVol * breakroomAttenuation * audio.soundVolume * 100
+      );
       setYouTubeAudioVolume(targetVolume);
       playYouTubeAudio();
     } else {
       setYouTubeAudioVolume(0);
-      if (!isLofiActive || !audio.soundEnabled) {
+      if (!isLofiActive || !audio.soundEnabled || soundEngine.isTabHidden()) {
         pauseYouTubeAudio();
       }
     }
@@ -150,4 +199,3 @@ export function WorldAudio({
 
   return null;
 }
-
