@@ -34,6 +34,7 @@ import {
   getTvChannelSpec,
   type TvChannelIndex
 } from './tv/TvChannelManager.js';
+import { WhiteboardOverlay } from './whiteboard/WhiteboardOverlay.js';
 
 export function isWebGLAvailable(): boolean {
   try {
@@ -143,7 +144,9 @@ function isEditableOrOverlayTarget(target: EventTarget | null): boolean {
     return true;
   }
   return Boolean(
-    target.closest('.terminal-panel, .slide-over-drawer, .game-modal, .dashboard-overlay-open')
+    target.closest(
+      '.terminal-panel, .slide-over-drawer, .game-modal, .dashboard-overlay-open, .whiteboard-overlay'
+    )
   );
 }
 
@@ -171,6 +174,8 @@ export function OfficeWorld({
   const [tvChannelIndex, setTvChannelIndex] = useState<TvChannelIndex>(0);
   const [tvIsStatic, setTvIsStatic] = useState(false);
   const [tvCctvExpanded, setTvCctvExpanded] = useState(false);
+  const [whiteboardOpen, setWhiteboardOpen] = useState(false);
+  const effectiveOverlayOpen = overlayOpen || whiteboardOpen;
   const tvStaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isEHoldingRef = useRef(false);
@@ -270,7 +275,7 @@ export function OfficeWorld({
     return buildInteractables(byDesk, workstations, creaturePositions);
   }, [boundWorkstations, creaturePositions, workstations]);
 
-  const interactActive = locked && !overlayOpen;
+  const interactActive = locked && !effectiveOverlayOpen;
   const target = interactActive ? (interactables.find((i) => i.id === targetId) ?? null) : null;
   const targetAgentName = target?.agentId
     ? (agents.find((a) => a.id === target.agentId)?.name ?? null)
@@ -297,6 +302,9 @@ export function OfficeWorld({
     }
     if (resolved.kind === 'tv_channel') {
       cycleTvChannel();
+    } else if (resolved.kind === 'conference_whiteboard') {
+      soundEngine.play('activate');
+      setWhiteboardOpen(true);
     } else {
       soundEngine.play('activate');
       if (resolved.kind === 'projector_cycle') {
@@ -332,7 +340,7 @@ export function OfficeWorld({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (overlayOpen || isEditableOrOverlayTarget(e.target)) {
+      if (effectiveOverlayOpen || isEditableOrOverlayTarget(e.target)) {
         return;
       }
       if (e.code === 'F3') {
@@ -405,7 +413,7 @@ export function OfficeWorld({
         clearTimeout(eHoldTimerRef.current);
       }
     };
-  }, [activate, overlayOpen]);
+  }, [activate, effectiveOverlayOpen]);
 
   if (!webgl) {
     return (
@@ -480,7 +488,7 @@ export function OfficeWorld({
               />
               <Player
                 sensitivity={sensitivity}
-                overlayOpen={overlayOpen}
+                overlayOpen={effectiveOverlayOpen}
                 onLockChange={handleLock}
                 pointTrigger={pointTrigger}
                 caffeinated={buffState.caffeinated}
@@ -604,7 +612,7 @@ export function OfficeWorld({
             </div>
           </div>
         )}
-        {!locked && !overlayOpen && (
+        {!locked && !effectiveOverlayOpen && (
           <button
             type="button"
             className="world-click-prompt"
@@ -710,6 +718,7 @@ export function OfficeWorld({
           )}
         </div>
       </div>
+      <WhiteboardOverlay isOpen={whiteboardOpen} onClose={() => setWhiteboardOpen(false)} />
     </div>
   );
 }

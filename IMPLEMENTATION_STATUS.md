@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** Completed `P19` — Breakroom Interactive Multi-Channel TV & CCTV System (`phases/P19-breakroom-tv.md`); ready for `P20` (`phases/P20-facility-expansions-whiteboard.md`)
-- **Last completed phase:** P19.4 — Autonomous Creature Breakroom TV Watching & Speech Reactions (`phases/P19-breakroom-tv.md`) (2026-11-21)
-- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), and P19 (`P19.1`–`P19.4`) complete (4/4 sub-phases complete)
+- **Current phase:** `P20` — Facility Expansions, Interactive Whiteboard & Acoustic Zones (`phases/P20-facility-expansions-whiteboard.md`) — 1/4 sub-phases complete (`P20.1`)
+- **Last completed phase:** P20.1 — Interactive Conference Whiteboard & Canvas Mirroring (`phases/P20-facility-expansions-whiteboard.md`) (2026-11-22)
+- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), and P19 (`P19.1`–`P19.4`) complete; P20 in progress (`P20.1` complete)
 - **Last verified commit:** `898e19e` — Breakroom TV camera pipeline and channel animation lifecycle fixes verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
@@ -186,10 +186,18 @@
   - Updated `client/src/world/CreatureModel.tsx` to apply subtle TV head-tracking pitch/yaw orientation, gentle rhythmic head-nodding to Lo-Fi beats, and synchronized blinking while watching TV in `IDLE_BREAKROOM` state.
   - Updated `client/src/world/InteractionLayer.tsx` and `client/src/world/OfficeWorld.tsx` to trigger contextual TV-watching speech bubbles based on the active Breakroom TV channel.
   - Verified with automated unit and pathfinding tests in `client/src/world/navGraph.test.ts` asserting all beanbag resting poses point South within `0.2 rad` of `Math.PI` and verifying zero wall or inter-creature collisions during TV-watching transitions.
+- **P20.1 — Interactive Conference Whiteboard & Canvas Mirroring:**
+  - Defined whiteboard data models (`WhiteboardStroke`, `WhiteboardSticky`, `WhiteboardMindMapNode`, `WhiteboardSnapshot`, marker palettes `#1e293b`/`#2563eb`/`#059669`/`#dc2626`, stroke widths `3px`/`6px`/`12px`, felt eraser `24px`, and pastel sticky note colors `#fef08a`/`#bae6fd`/`#fbcfe8`) in `client/src/world/whiteboard/whiteboardTypes.ts`.
+  - Built `localStorage` persistence manager (`creature_whiteboard_conference_v1`) with Zod schema validation (`WhiteboardSnapshotSchema`), corruption recovery fallback, and stroke/sticky CRUD helpers in `client/src/world/whiteboard/whiteboardStorage.ts`.
+  - Implemented offscreen `1024×512` 2D canvas drawing engine (`WhiteboardCanvas`, `renderWhiteboardToContext`) in `client/src/world/whiteboard/WhiteboardCanvas.ts` producing real-time `THREE.CanvasTexture` updates (`needsUpdate = true` throttled via `requestAnimationFrame`) and a 50-action undo/redo history buffer.
+  - Built full-screen cartoon HUD drawing interface (`WhiteboardOverlay.tsx`) with marker color and width selectors, radius-based felt eraser, draggable editable sticky notes, undo/redo (`Ctrl+Z`/`Ctrl+Y`), clear confirmation modal, pointer lock release, and `[Escape]`-to-close.
+  - Added `CONFERENCE_WHITEBOARD` (`id: 'whiteboard-conference-1'`, `position: [-8.15, 1.6, 0.8]`, `rotation: [0, -Math.PI / 2, 0]`, `size: [2.8, 1.4, 0.08]`, `interactionRadius: 2.5`) in `client/src/world/worldConfig.ts` and registered `'conference-whiteboard'` (`"Draw on Whiteboard"`) in `client/src/world/interaction.ts`.
+  - Added `ConferenceWhiteboardModel` in `client/src/world/ConferenceRoomProps.tsx` (re-exported in `client/src/world/ConferenceProps.tsx`) with brushed silver aluminum frame (`#94a3b8`), rounded corners, lower marker tray (`#64748b`) holding 3 markers and a felt eraser, and glossy writing plane (`#f8fafc`) bound to the live `CanvasTexture`, wired to open `WhiteboardOverlay` on `[E]` press in `client/src/world/OfficeWorld.tsx`.
+  - Verified with unit, component, and R3F+Rapier scene mounting tests in `client/src/world/whiteboard/whiteboardStorage.test.ts`, `client/src/world/whiteboard/WhiteboardOverlay.test.tsx`, and `client/src/world/interactiveProps.test.tsx`.
 
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. Implement **Phase 20.1** in `phases/P20-facility-expansions-whiteboard.md`.
+1. Implement **Phase 20.2** in `phases/P20-facility-expansions-whiteboard.md`.
