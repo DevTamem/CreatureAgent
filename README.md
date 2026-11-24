@@ -15,8 +15,8 @@
 
 <!-- Quality, Build & License Badges -->
 [![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen?style=flat-square&logo=github-actions&logoColor=white)](#-verification--quality-gates)
-[![Tests Status](https://img.shields.io/badge/Vitest-59%20Suites%20%2F%20426%20Passed-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
-[![Phase Status](https://img.shields.io/badge/Phases%2000--18%20Complete-P19%20in%20Progress-brightgreen?style=flat-square&logo=target)](#-project-status--future-evolution-notice)
+[![Tests Status](https://img.shields.io/badge/Vitest-62%20Suites%20%2F%20455%20Passed-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
+[![Phase Status](https://img.shields.io/badge/Phases%2000--20%20Complete-100%25%20Verified-brightgreen?style=flat-square&logo=target)](#-project-status--future-evolution-notice)
 [![Security Hardened](https://img.shields.io/badge/Security-Hardened%20(Localhost%20Only)-blue?style=flat-square&logo=shield)](#-security-boundaries--hardening)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen.svg?style=flat-square)](#-future-improvements--roadmap)
@@ -24,7 +24,7 @@
 <br/>
 
 **A local-first, playable full-screen 3D AI office with animated first-person cartoon hands and a vibrant low-poly aesthetic.**<br/>
-*Explore an expanded 4-room office, walk up to AI creatures at their desks, interact with contextual pointing animations, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and monitor live ConPTY terminal execution in real time.*
+*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and monitor live ConPTY terminal execution in real time.*
 
 <br/>
 
@@ -41,9 +41,9 @@
 
 > [!NOTE]
 > ### 🔮 Project Status & Evolution Notice
-> **All core MVP and expansion phases (P00 through P18) are 100% implemented, tested, and verified.**
+> **All core MVP and facility expansion phases (P00 through P20) are 100% implemented, tested, and verified.**
 > 
-> **Phase 19 (Breakroom Interactive Multi-Channel TV & CCTV System)** is in active implementation with retro TV screen modeling, live 15 FPS CCTV rendering, 2D parody news ticker canvas, Lo-Fi synthwave/YouTube radio streaming, and 3D spatial proximity audio fully complete and tested.
+> **Phase 19 (Breakroom Interactive Multi-Channel TV & CCTV System)** and **Phase 20 (Facility Expansions, Interactive Whiteboard & Acoustic Zones)** are fully delivered, featuring an interactive conference whiteboard with dynamic texture mirroring, room-aware acoustic low-pass dampening, outdoor rooftop patio garden with weather reactivity, and autonomous creature break-time lounging.
 > 
 > Check out the [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap) section to see upcoming ideas such as multi-agent team swarms, additional CLI profiles (Claude Code, Codex), persistent replay scrubbers, and customized creature accessories. Feedback, ideas, and contributions are warmly welcomed!
 
@@ -69,6 +69,10 @@
   - [13. Server Room Telemetry & Conference Room Projector](#13-server-room-telemetry--conference-room-projector)
   - [14. Creature Waypoint Navigation & Breakroom Idling](#14-creature-waypoint-navigation--breakroom-idling)
   - [15. Breakroom Multi-Channel TV & CCTV Surveillance](#15-breakroom-multi-channel-tv--cctv-surveillance)
+  - [16. Interactive Conference Whiteboard & Canvas Mirroring](#16-interactive-conference-whiteboard--canvas-mirroring)
+  - [17. Room-Aware Acoustic Zone Dampening Engine](#17-room-aware-acoustic-zone-dampening-engine)
+  - [18. Outdoor Patio & Rooftop Garden Expansion](#18-outdoor-patio--rooftop-garden-expansion)
+  - [19. Creature Rooftop Navigation & Break Time](#19-creature-rooftop-navigation--break-time)
 - [🎮 Controls Quick Reference](#-controls-quick-reference)
 - [🏗️ Architecture & Data Flow](#️-architecture--data-flow)
 - [🛠️ Complete Tech Stack](#️-complete-tech-stack)
@@ -285,8 +289,8 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 | Expansion Feature | Architecture & Physics Mechanics |
 |---|---|
-| **Interconnected 4-Room Layout** | Seamlessly connects 4 dedicated functional zones: **Main Open Office**, **Conference Room**, **Server Room**, and **Breakroom & Cafe**. |
-| **Physical Doorway Portals** | 3 non-teleporting walk-through doorways (`door-conference`, `door-server`, `door-breakroom`) with detailed wooden arch trim. |
+| **Interconnected 5-Zone Layout** | Seamlessly connects 5 dedicated functional zones: **Main Open Office**, **Conference Room**, **Server Room**, **Breakroom & Cafe**, and **Outdoor Patio & Rooftop Garden**. |
+| **Physical Doorway Portals** | 4 non-teleporting walk-through doorways (`door-conference`, `door-server`, `door-breakroom`, `door-patio`) with detailed wooden arch trim. |
 | **Segmented Rapier Wall Colliders** | Procedural wall segment generator (`buildMultiRoomColliders`) replaces single-room outer box colliders with segmented wall pieces and corridor doorjambs, preventing player clipping or wall trapping. |
 | **Multi-Room Occlusion & Bounds** | Composite bounds checking (`isPointInAnyRoom`) and door-aware line-of-sight raycasting (`insideRoom`) ensuring interaction crosshair accurately targets props across thresholds. |
 
@@ -347,6 +351,59 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 </details>
 
+<details>
+<summary><b>16. Interactive Conference Whiteboard & Canvas Mirroring</b> <i>(Click to expand)</i></summary>
+<br/>
+
+| Whiteboard System | Technical Architecture & Features |
+|---|---|
+| **Stylized 3D Model & Placement** | Mounted on Conference Room East wall (`[-8.15, 1.6, 0.8]`, `2.8m × 1.4m × 0.08m`) facing West with brushed aluminum frame (`#94a3b8`), lower marker tray holding 3 colorful dry-erase pens and felt eraser block, and glossy dry-erase plane (`#f8fafc`). |
+| **Interactive Drawing Overlay** | Press `[E]` to slide open the full-screen cartoon HUD drawing interface (`WhiteboardOverlay.tsx`). Features 4 marker colors (Charcoal `#1e293b`, Blueprint Blue `#2563eb`, Emerald Green `#059669`, Coral Red `#dc2626`), 3 stroke widths (Fine `3px`, Medium `6px`, Bold `12px`), and radius-based felt eraser (`24px`). |
+| **Pastel Sticky Notes & Mind-Maps** | Draggable pastel sticky notes (Yellow `#fef08a`, Cyan `#bae6fd`, Pink `#fbcfe8`) with inline editable text for agile planning, sprint tasks, and architectural notes. |
+| **Dynamic Three.js Texture Mirroring** | Offscreen `1024×512` HTML5 2D `<canvas>` bound to Three.js `CanvasTexture` with `needsUpdate = true` throttled via `requestAnimationFrame` (capped at 60 FPS), updating the 3D in-game wall texture in real time. |
+| **Client-Side Persistence & Undo/Redo** | Serialized into browser `localStorage` (`creature_whiteboard_conference_v1`) with Zod schema validation (`WhiteboardSnapshotSchema`), corruption fallback, full 50-action undo/redo stack (`Ctrl+Z` / `Ctrl+Y`), and clear-board confirmation dialog. |
+
+</details>
+
+<details>
+<summary><b>17. Room-Aware Acoustic Zone Dampening Engine</b> <i>(Click to expand)</i></summary>
+<br/>
+
+| Acoustic Engine Feature | Web Audio Architecture & Mechanics |
+|---|---|
+| **Spatial Room Determination** | Spatial acoustic manager (`acousticEngine.ts`) evaluates player position against room bounding boxes across all 5 zones (`main`, `conference`, `server`, `breakroom`, `patio`) with a `0.6m` doorway hysteresis margin preventing seam flutter. |
+| **Low-Pass Filter Topology** | Sound pipeline routes through `[Source] ➔ [Distance GainNode] ➔ [BiquadFilterNode (lowpass)] ➔ [Room Attenuation GainNode] ➔ [Master Gain]`. Preserves full `20,000 Hz` frequency in the player's current room while dropping cutoff to `450 Hz`–`600 Hz` across doorway openings. |
+| **Smooth Frequency Crossfading** | Crossing doorway arches modulates filter frequency via `exponentialRampToValueAtTime` over `0.35s`, delivering an authentic transition from open-air acoustic clarity to muffled interior reverberation. |
+| **Procedural Room Ambience Loops** | Synthesizes continuous room-specific background loops: Server Room (60 Hz transformer drone, fan whirr, random disk seek chirps), Breakroom (refrigerator hum and coffee bubbling), Conference Room (subtle room resonance and projector cooling hum), and Outdoor Patio (open breeze and gentle songbird chitter). |
+| **Tab-Visibility & Mute Safeguards** | Sound graphs halt and mute immediately on browser tab blur (`visibilitychange` / `setTabHidden`) and respect global mute settings. |
+
+</details>
+
+<details>
+<summary><b>18. Outdoor Patio & Rooftop Garden Expansion</b> <i>(Click to expand)</i></summary>
+<br/>
+
+| Patio System | 3D Environment & Atmospheric Mechanics |
+|---|---|
+| **Open-Air Rooftop Wing** | Located north of the Main Open Office at `center: [0, 0, -11]` (`12m × 8m`), accessible via exterior walk-through doorway arch (`door-patio` at `[0, 0, -6]`). Expands world bounds northward to `Z = -16`. |
+| **Stylized Low-Poly Props** | Warm cedar wood deck planking, white / wrought-iron perimeter safety railings (`1.1m` Rapier colliders), 4 corner planter boxes with lush emerald shrubbery and flowering miniature trees, and 2 wooden picnic tables with pastel sun umbrellas (`[-3.5, 0, -11]` and `[3.5, 0, -11]`). |
+| **Dynamic Weather Reactivity** | Deck wood planking reacts dynamically to weather state: increases timber surface reflection and specular sheen (`roughness: 0.22`, `metalness: 0.35`), projects animated rain ripple decals, and displays raindrop splashing effects along railings when rain is active. |
+| **Open-Ceiling Architecture** | `RoomShell` renders an open sky ceiling over the patio deck, providing unobstructed views of the procedural skybox, sun/moon trajectory, and instanced rain streak shaders. |
+
+</details>
+
+<details>
+<summary><b>19. Creature Rooftop Navigation & Break Time</b> <i>(Click to expand)</i></summary>
+<br/>
+
+| Navigation & Behavior | In-World Interaction & AI Mechanics |
+|---|---|
+| **Expanded Outdoor Nav Graph** | 20-node A* navigation graph extended with patio waypoints (`patio-entrance`, `patio-center`, `patio-table-west`, `patio-table-east`, `patio-railing-north`), complete with obstacle collision verification (`>= 0.8m` clearance) and smooth doorway corridor traversal. |
+| **Patio Break-Time Companion Slots** | Idle creatures walk out through `door-patio` to take breaks at outdoor companion slots (`patio-table-1`, `patio-table-2`, `patio-railing-1`) with relaxed leaning postures and animated coffee/tea mug accessories. |
+| **Contextual Outdoor Speech** | Creatures share situational dialogue bubbles while enjoying the rooftop ("Enjoying the fresh air...", "Nice day for an outdoor sprint review!", "The garden looks thriving today."). |
+
+</details>
+
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
 ---
@@ -358,7 +415,9 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 |---|---|---|
 | **Move Around** | `W`, `A`, `S`, `D` / Arrow Keys | Walks with procedural audio footsteps and natural hand bob/sway |
 | **Look Around** | Mouse Move | Engages pointer lock |
-| **Interact & Point** | `E` or Left Click | Raycasts up to 2.5m at desks, creatures, coffee machine, server console, projector, or TV; triggers hand pointing |
+| **Interact & Point** | `E` or Left Click | Raycasts up to 2.5m at desks, creatures, coffee machine, server console, projector, TV, or whiteboard; triggers hand pointing |
+| **Draw on Whiteboard** | `E` at Conference Whiteboard | Opens interactive 1024×512 whiteboard drawing overlay with markers, sticky notes, eraser, and undo/redo |
+| **Whiteboard Canvas Tools** | Mouse Drag, Click, `Ctrl+Z`/`Ctrl+Y` | Draw architectural sketches, place draggable stickies, undo/redo, and press `Escape` to close and persist |
 | **Cycle TV Channel / Power** | `E` at Breakroom TV | Cycles channels (`[CCTV]` ➔ `[News]` ➔ `[Lo-Fi]` ➔ `[Standby]`) with 150ms static burst and tactile switch click |
 | **Tactical CCTV Monitor View** | Hold `E` (>240ms) at Breakroom TV | Opens enlarged 70% viewport security camera surveillance overlay |
 | **Brew Espresso (Speed Buff)** | `E` at Breakroom Coffee Bar | Triggers brewing sound and grants a 30-second `+20%` walk speed boost with 3D speed trails |
@@ -388,7 +447,7 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 | `server/` | Express REST API, SQLite database (WAL), Socket.IO server, process adapters |
 | `client/` | React 19 + Vite, Three.js / R3F / Rapier 3D world, xterm.js, Web Audio engine |
 | `docs/` | Backend reference, 3D conventions, CLI profiles, acceptance tests, demo script |
-| `phases/` | Comprehensive specifications for Phases 00 through 19 |
+| `phases/` | Comprehensive specifications for Phases 00 through 20 |
 
 <br/>
 
@@ -402,12 +461,15 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 │  ┌───────────────────────────────────┐    ┌───────────────────────────────────┐  │
 │  │    Full-Screen 3D World (R3F)     │    │   Toggleable Dashboard Overlay    │  │
 │  │ • 100vw/100vh Immersive Canvas    │    │ • Overview HUD & Office Metrics   │  │
-│  │ • 4 Interconnected Office Rooms   │    │ • Task Kanban Board & Preview     │  │
-│  │ • A* Waypoint Navigation Graph    │    │ • Creature Hiring & Customization │  │
-│  │ • Dynamic Day/Night & Weather     │    │ • GitHub Issues & Pull Requests   │  │
-│  │ • Animated 1st-Person Hands (E)   │    │ • Retro CRT Telemetry View        │  │
-│  │ • Rapier 3D Physics Character     │◄──►│ • Quick Toggle (Tab / Esc)        │  │
-│  │ • Workstation Desks & Creatures   │    │ • Automatic Pointer Lock Mgmt     │  │
+│  │ • 5 Interconnected Office Zones   │    │ • Task Kanban Board & Preview     │  │
+│  │ • Outdoor Patio & Rooftop Garden  │    │ • Creature Hiring & Customization │  │
+│  │ • Interactive Whiteboard (1024x)  │    │ • GitHub Issues & Pull Requests   │  │
+│  │ • Room-Aware Acoustic Audio Engine│    │ • Retro CRT Telemetry View        │  │
+│  │ • A* Waypoint Navigation Graph    │    │ • Quick Toggle (Tab / Esc)        │  │
+│  │ • Dynamic Day/Night & Weather     │    │ • Automatic Pointer Lock Mgmt     │  │
+│  │ • Animated 1st-Person Hands (E)   │    │                                   │  │
+│  │ • Rapier 3D Physics Character     │◄──►│                                   │  │
+│  │ • Workstation Desks & Creatures   │    │                                   │  │
 │  │ • Interactive Props, Espresso & TV│    │                                   │  │
 │  │ • Slide-Over xterm.js Terminal    │    │                                   │  │
 │  └─────────────────┬─────────────────┘    └─────────────────┬─────────────────┘  │
@@ -662,7 +724,7 @@ AI Creature Office is engineered with defense-in-depth safety controls for runni
 <a id="future-improvements--roadmap"></a>
 ## 🔮 Future Improvements & Roadmap
 
-While all core and expansion phases (P00 through P18) are 100% complete and fully verified, the project has an exciting roadmap of potential improvements and changes planned for future iterations.
+While all core and expansion phases (P00 through P20) are 100% complete and fully verified, the project has an exciting roadmap of potential improvements and changes planned for future iterations.
 
 <details open>
 <summary><b>🌟 Planned & Exploratory Future Features</b> <i>(Click to collapse/expand)</i></summary>
@@ -672,10 +734,9 @@ While all core and expansion phases (P00 through P18) are 100% complete and full
 - **Pair Programming Creatures:** Enable two creatures to sit at adjacent workstations and collaborate on the same repository (e.g. one implementing code while the other runs tests and reviews PRs).
 - **Meeting Table & Huddle Mode:** Creatures walk over to a central conference table when a multi-agent task or group code review is triggered.
 
-### 🏢 2. Facility Expansions & Interactive Whiteboards
-- **Interactive Conference Whiteboard:** Collaborative canvas whiteboard on the conference room east wall for real-time architectural diagrams and task mind-maps.
-- **Outdoor Patio & Rooftop Garden:** Additional outdoor recreation areas for idle creatures between sprints.
-- **Acoustic Zone Dampening:** Room-specific audio attenuation so server room fan whirr or breakroom chatter fades naturally as the player steps through doorway arches.
+### 📊 2. Interactive Analytics, Dashboards & Metric Visualizers
+- **Automated Sprint Velocity & Burndown:** Real-time visual burndown chart and completed task velocity projected on the conference room projector screen.
+- **SQLite Database Visualizer:** In-world terminal viewer displaying interactive SQLite table schemas, row counts, and migration history.
 
 ### 🤖 3. Additional Real Coding Agent CLI Profiles
 - **Claude Code & Codex CLI Profiles:** Expand beyond Google Antigravity (`agy`) to natively support `claude-code`, OpenAI CLI agents, and custom local LLM tools (e.g. Ollama/Llama.cpp) through standardized profile adapters.
@@ -705,7 +766,7 @@ AI Creature Office enforces a comprehensive testing regime across all workspaces
 
 ### Test Suite Commands
 ```bash
-# Run all unit and integration test suites (59 standalone test files, 426 tests passed)
+# Run all unit and integration test suites (62 standalone test files, 455 tests passed)
 npm test
 
 # Run client tests (including 3D scene, character, and Web Audio synthesizer tests)
@@ -757,13 +818,13 @@ All 12 edge cases and failure modes are automatically verified in `server/src/ha
 | Document Title | File Link | Focus & Contents |
 |---|---|---|
 | **Master Architecture Plan** | [`PLAN.md`](./PLAN.md) | Master architectural plan, phase boundaries, and quality requirements. |
-| **Implementation Status** | [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) | Checkpoint verification record across all project phases (P00–P19). |
+| **Implementation Status** | [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) | Checkpoint verification record across all project phases (P00–P20). |
 | **Acceptance Test Report** | [`docs/acceptance-test.md`](./docs/acceptance-test.md) | Comprehensive Phase 17 clean-checkout and 12-scenario acceptance report. |
 | **Live Demo Walkthrough Script** | [`docs/demo-script.md`](./docs/demo-script.md) | Step-by-step 5–7 minute live presentation and walkthrough guide. |
 | **Backend Reference Guide** | [`docs/backend.md`](./docs/backend.md) | Deep dive into backend architecture, SQLite WAL operations, and ConPTY mechanics. |
 | **3D World Conventions** | [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) | Coordinate systems, Rapier physics collision layers, and 3D art direction rules. |
 | **Antigravity Profile Specification**| [`docs/profiles/antigravity.md`](./docs/profiles/antigravity.md) | Real Google Antigravity CLI profile configuration and argument specification. |
-| **Phase Milestone Specifications** | [`phases/`](./phases/) | Granular phase specifications and checklists from P00 to P19. |
+| **Phase Milestone Specifications** | [`phases/`](./phases/) | Granular phase specifications and checklists from P00 to P20. |
 
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
