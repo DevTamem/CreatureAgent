@@ -63,7 +63,7 @@ export function CreatureHeadwearSlot({
     >
       {/* Propeller Cap */}
       {headwear === 'propeller_cap' && (
-        <group>
+        <group position={[0, -0.17, 0]}>
           {/* Cap dome */}
           <mesh castShadow>
             <sphereGeometry args={[0.23, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
@@ -113,17 +113,17 @@ export function CreatureHeadwearSlot({
 
       {/* Studio Headphones */}
       {headwear === 'studio_headphones' && (
-        <group>
+        <group position={[0, -0.15, 0]}>
           {/* Overhead Torus Band arching over head */}
           <mesh position={[0, 0.02, 0]} rotation={[0, 0, 0]}>
-            <torusGeometry args={[0.24, 0.018, 6, 16, Math.PI]} />
+            <torusGeometry args={[0.22, 0.018, 6, 16, Math.PI]} />
             <meshStandardMaterial
               color={WEARABLE_PALETTES.headphones.headband}
               flatShading
             />
           </mesh>
           {/* Left Earcup */}
-          <group position={[-0.24, 0.02, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <group position={[-0.22, 0.02, 0]} rotation={[0, 0, Math.PI / 2]}>
             <mesh castShadow>
               <cylinderGeometry args={[0.08, 0.08, 0.05, 8]} />
               <meshStandardMaterial
@@ -148,7 +148,7 @@ export function CreatureHeadwearSlot({
             </mesh>
           </group>
           {/* Right Earcup */}
-          <group position={[0.24, 0.02, 0]} rotation={[0, 0, -Math.PI / 2]}>
+          <group position={[0.22, 0.02, 0]} rotation={[0, 0, -Math.PI / 2]}>
             <mesh castShadow>
               <cylinderGeometry args={[0.08, 0.08, 0.05, 8]} />
               <meshStandardMaterial
@@ -177,7 +177,7 @@ export function CreatureHeadwearSlot({
 
       {/* Wizard Hat */}
       {headwear === 'wizard_hat' && (
-        <group position={[0, 0, -0.02]} rotation={[-0.14, 0, 0]}>
+        <group position={[0, -0.08, -0.02]} rotation={[-0.14, 0, 0]}>
           {/* Wide Circular Brim Disc */}
           <mesh position={[0, 0.01, 0]} castShadow>
             <cylinderGeometry args={[0.34, 0.34, 0.02, 12]} />
@@ -216,7 +216,7 @@ export function CreatureHeadwearSlot({
 
       {/* Beanie */}
       {headwear === 'beanie' && (
-        <group>
+        <group position={[0, -0.13, 0]}>
           {/* Snug Cap Dome */}
           <mesh position={[0, 0.06, 0]} castShadow>
             <sphereGeometry args={[0.225, 8, 6, 0, Math.PI * 2, 0, Math.PI / 1.7]} />
@@ -246,7 +246,7 @@ export function CreatureHeadwearSlot({
 
       {/* Top Hat */}
       {headwear === 'top_hat' && (
-        <group>
+        <group position={[0, -0.06, 0]}>
           {/* Flat Brim Disc */}
           <mesh position={[0, 0.01, 0]} castShadow>
             <cylinderGeometry args={[0.26, 0.26, 0.015, 12]} />

@@ -567,7 +567,7 @@ export function WorkstationModel({
       </group>
 
       {/* Keyboard & desktop PC tower */}
-      <DeskAccessoriesModel accessories={accessories} />
+      <DeskAccessoriesModel accessories={accessories} ws={ws} />
       {/* PC Tower Case on side, facing creature side (-Z) */}
       <group position={[-w / 2 + 0.25, h + 0.2, 0]}>
         <Box size={[0.2, 0.4, 0.4]} position={[0, 0, 0]} color="#adb5bd" />
