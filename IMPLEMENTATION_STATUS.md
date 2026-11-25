@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** `P21` — Creature Personalization & Desk Accessories (`phases/P21-creature-personalization-desk-accessories.md`) — 1/4 sub-phases complete (`P21.1`)
-- **Last completed phase:** P21.1 — Shared Schemas, Finite Catalogs & Backend Persistence (`phases/P21-creature-personalization-desk-accessories.md`) (2026-11-24)
-- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), P20 (`P20.1`–`P20.4`), and P21.1 complete
+- **Current phase:** `P21` — Creature Personalization & Desk Accessories (`phases/P21-creature-personalization-desk-accessories.md`) — 2/4 sub-phases complete (`P21.1`, `P21.2`)
+- **Last completed phase:** P21.2 — Procedural 3D Creature Wearables & Character Rig Sockets (`phases/P21-creature-personalization-desk-accessories.md`) (2026-11-25)
+- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), P20 (`P20.1`–`P20.4`), P21.1, and P21.2 complete
 - **Last verified commit:** `898e19e` — Breakroom TV camera pipeline and channel animation lifecycle fixes verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
@@ -217,10 +217,21 @@
   - Updated `IAgentRepository`, `IDeskRepository`, `SqliteAgentRepository`, and `SqliteDeskRepository` for safe persistence and retrieval.
   - Implemented `PATCH /api/agents/:id/wearables` and `PATCH /api/desks/:id/accessories` REST routes, domain events, and Socket.IO real-time event broadcasting (`agent:wearables_updated` and `desk:accessories_updated`).
   - Verified with schema, repository, migration, route, and full unit test suites.
+- **P21.2 — Procedural 3D Creature Wearables & Character Rig Sockets:**
+  - Created shared procedural geometry primitives, anchor coordinates (`headwear: [0, 0.22, 0]`, `eyewear: [0, 0.04, 0.21]`, `neckwear: [0, 0.42, 0]`, `handheld: [0, -0.24, 0.055]`), color palettes, and species ear offset resolution (`resolveHeadwearTransform`) in `client/src/world/personalization/wearableGeometries.ts`.
+  - Built zero-leak declarative R3F procedural components (`CreatureHeadwearSlot`, `CreatureEyewearSlot`, `CreatureNeckwearSlot`, `CreatureHandheldSlot`, and composite `CreatureWearables`) in `client/src/world/personalization/CreatureWearables.tsx` covering all catalog items:
+    - Headwear: `propeller_cap` (hemispherical dome, forward visor, useFrame spinning propeller blades), `studio_headphones` (overhead torus band, padded cylindrical earcups at X = ±0.24, cyan accent rings), `wizard_hat` (backward-tilted cone, circular brim disc, star emblem), `beanie` (ribbed dome, rolled cuff torus, top pom-pom), and `top_hat` (stovepipe crown, circular flat brim, crimson ribbon).
+    - Eyewear: `nerd_glasses` (black square wireframes, bridge, snout temples, transparent blue tinted lenses), `cyber_visor` (emissive neon cyan visor strip with dark side mounts), `sunglasses` (golden metallic browline bar with aviator dark lenses), and `monocle` (brass rim, shiny lens, draping cord).
+    - Neckwear: `winter_scarf` (chunky torus ring around collar, useFrame swaying rectangular tails with stripe accents), `dev_lanyard` (strap loop, clip, laminated ID badge with photo area), and `bowtie` (symmetrical butterfly bow polygons and center knot).
+    - Handhelds: `rubber_duck` (miniature yellow duck with orange beak and dark eyes), `stylus_pen` (digitizer pen with grip ring and tapered nib angled for typing), and `coffee_mug` (customizable ceramic mug with side handle and coffee surface).
+  - Extended `workstationBinding.ts` with `DEFAULT_CREATURE_WEARABLES` and `resolveCreatureWearables`, and included `wearables: CreatureWearables | null` on `BoundWorkstation`.
+  - Integrated wearable sockets into `CreatureModel.tsx` mounted to `headRef`, `torsoRef`, and `rightArmRef`, added upward headwear Y-offsets for tall ears (`fox_pointed`, `owl_tufts`), hid capybara yuzu fruit when headwear is equipped, and coordinated breakroom mug visibility to prevent handheld prop clipping.
+  - Updated `InteractionLayer.tsx` to bind agent wearables into 3D creature models.
+  - Verified with 15/15 unit and R3F scene mounting tests in `client/src/world/personalization/creatureWearables.test.tsx`, plus full client test suite (21 test files, 184 passing tests) and production build.
 
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. Implement **Phase 21.2**: Procedural 3D Creature Wearables & Character Rig Sockets (`phases/P21-creature-personalization-desk-accessories.md`).
+1. Implement **Phase 21.3**: Desk Accessories, Custom Keyboards, Posters & 3D Sticky Notes (`phases/P21-creature-personalization-desk-accessories.md`).

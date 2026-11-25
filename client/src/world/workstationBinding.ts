@@ -4,7 +4,7 @@
  * anatomy specs, 5 truthful visual postures, and workstation monitor screen states.
  * Zero Three.js or React imports so all domain/visual bindings are unit-testable in Node.
  */
-import type { Agent, Desk, Task } from '@creature/shared';
+import type { Agent, CreatureWearables, Desk, Task } from '@creature/shared';
 import {
   deriveVisualAgentStatus,
   resolveCreatureAppearance,
@@ -93,11 +93,33 @@ export interface BoundWorkstation {
   screen: ScreenVisualSpec;
   posture: CreaturePostureSpec | null;
   speciesVisuals: CreatureSpeciesVisualSpec | null;
+  wearables: CreatureWearables | null;
   presentation: AgentPresentation | null;
   seatPosition: Vec3;
   headPosition: Vec3;
   /** Y rotation in radians so the seated creature faces the desktop monitor (+Z in desk local space). */
   rotationRad: number;
+}
+
+export const DEFAULT_CREATURE_WEARABLES: CreatureWearables = {
+  headwear: 'none',
+  eyewear: 'none',
+  neckwear: 'none',
+  handheld: 'none'
+};
+
+/**
+ * Resolves creature wearables with complete backward compatibility and default values.
+ */
+export function resolveCreatureWearables(
+  wearables?: Partial<CreatureWearables> | null
+): CreatureWearables {
+  return {
+    headwear: wearables?.headwear ?? 'none',
+    eyewear: wearables?.eyewear ?? 'none',
+    neckwear: wearables?.neckwear ?? 'none',
+    handheld: wearables?.handheld ?? 'none'
+  };
 }
 
 /**
@@ -458,6 +480,7 @@ export function bindWorkstationsToBackend(
         screen: getScreenVisualSpec('vacant'),
         posture: null,
         speciesVisuals: null,
+        wearables: null,
         presentation: null,
         seatPosition,
         headPosition,
@@ -472,6 +495,7 @@ export function bindWorkstationsToBackend(
       matchedAgent.speciesId,
       matchedAgent.appearanceId
     );
+    const wearables = resolveCreatureWearables(matchedAgent.wearables);
     const presentation = describeAgent(matchedAgent, tasks);
 
     return {
@@ -483,6 +507,7 @@ export function bindWorkstationsToBackend(
       screen,
       posture,
       speciesVisuals,
+      wearables,
       presentation,
       seatPosition,
       headPosition,
