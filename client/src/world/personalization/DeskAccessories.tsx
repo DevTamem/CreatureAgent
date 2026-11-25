@@ -341,6 +341,7 @@ export function DeskKeyboardSlot({
   return (
     <group
       position={DESK_ANCHORS.keyboard}
+      rotation={[0, Math.PI, 0]}
       name="world-desk-keyboard"
       userData={{ testId: 'world-desk-keyboard', keyboard }}
     >
@@ -474,6 +475,7 @@ export function DeskPosterSlot({ poster }: { poster: DeskPoster }): React.JSX.El
   return (
     <group
       position={DESK_ANCHORS.poster}
+      rotation={[0, Math.PI, 0]}
       name="world-desk-poster"
       userData={{ testId: 'world-desk-poster', poster }}
     >
@@ -491,7 +493,7 @@ export function DeskPosterSlot({ poster }: { poster: DeskPoster }): React.JSX.El
           roughness={0.5}
         />
       </mesh>
-      {/* Poster artwork canvas surface (facing +Z) */}
+      {/* Poster artwork canvas surface (facing creature -Z) */}
       <mesh position={[0, 0, 0.011]}>
         <planeGeometry args={[0.5, 0.7]} />
         {texture ? (
@@ -533,7 +535,7 @@ export function DeskStickyNoteSlot({
   return (
     <group
       position={DESK_ANCHORS.stickyNote}
-      rotation={[0, 0, 0.05]}
+      rotation={[0, Math.PI, 0.05]}
       name="world-desk-sticky-note"
       userData={{
         testId: 'world-desk-sticky-note',
@@ -541,7 +543,7 @@ export function DeskStickyNoteSlot({
         color
       }}
     >
-      {/* Paper note square: 0.18m x 0.18m */}
+      {/* Paper note square: 0.18m x 0.18m (facing creature -Z) */}
       <mesh position={[0, 0, 0.002]} castShadow receiveShadow>
         <planeGeometry args={[0.18, 0.18]} />
         <meshBasicMaterial map={manager.texture} />

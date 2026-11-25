@@ -7,7 +7,8 @@ import {
   type Desk,
   type PublicAppConfig,
   type Task,
-  type UpdateAgentDto
+  type UpdateAgentDto,
+  type CreatureWearables
 } from '@creature/shared';
 import {
   CREATURE_SPECIES_CATALOG,
@@ -23,6 +24,7 @@ import {
   syncFormRequiredFieldsOnSubmit
 } from '../primitives/formValidation.js';
 import { AgentCard } from './AgentCard.js';
+import { WardrobePanel } from '../personalization/WardrobePanel.js';
 
 export interface AgentManagementViewProps {
   agents: readonly Agent[];
@@ -33,6 +35,7 @@ export interface AgentManagementViewProps {
   onToggleIncludeArchived: (next: boolean) => void;
   onCreateAgent: (input: CreateAgentDto) => Promise<Agent>;
   onUpdateAgent: (id: string, updates: UpdateAgentDto) => Promise<Agent>;
+  onUpdateWearables?: (id: string, wearables: CreatureWearables) => Promise<Agent>;
   onArchiveAgent: (id: string, options?: { confirmStop?: boolean }) => Promise<void>;
   onStartAgent: (id: string, options?: StartAgentRequestDto) => Promise<void>;
   onStopAgent: (id: string) => Promise<void>;
@@ -60,6 +63,7 @@ export function AgentManagementView({
   onToggleIncludeArchived,
   onCreateAgent,
   onUpdateAgent,
+  onUpdateWearables,
   onArchiveAgent,
   onStartAgent,
   onStopAgent,
@@ -70,6 +74,7 @@ export function AgentManagementView({
 }: AgentManagementViewProps): React.ReactElement {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
+  const [wardrobeAgent, setWardrobeAgent] = useState<Agent | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmingEditStop, setConfirmingEditStop] = useState(false);
@@ -285,6 +290,7 @@ export function AgentManagementView({
               onEdit={openEditModal}
               onArchive={onArchiveAgent}
               onOpenTerminal={onOpenTerminal}
+              onOpenWardrobe={setWardrobeAgent}
             />
           ))}
         </div>
@@ -705,6 +711,27 @@ export function AgentManagementView({
             </button>
           </div>
         </form>
+      </GameModal>
+
+      {/* Wardrobe Customization Modal */}
+      <GameModal
+        isOpen={Boolean(wardrobeAgent)}
+        onClose={() => setWardrobeAgent(null)}
+        title={wardrobeAgent ? `Wardrobe — ${wardrobeAgent.name}` : 'Wardrobe'}
+        testId="agent-wardrobe-modal"
+      >
+        {wardrobeAgent && (
+          <WardrobePanel
+            agent={wardrobeAgent}
+            onSave={async (wearables) => {
+              if (onUpdateWearables) {
+                const updated = await onUpdateWearables(wardrobeAgent.id, wearables);
+                setWardrobeAgent(updated);
+              }
+            }}
+            onClose={() => setWardrobeAgent(null)}
+          />
+        )}
       </GameModal>
     </section>
   );

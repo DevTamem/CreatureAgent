@@ -443,6 +443,7 @@ export type InteractionPanelKind =
   | 'agent_details'
   | 'task_board'
   | 'desk_info'
+  | 'desk_decorator'
   | 'server_terminal'
   | 'projector_cycle'
   | 'coffee_brew'

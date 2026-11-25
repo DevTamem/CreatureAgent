@@ -435,13 +435,15 @@ export const INTERACTION_RADIUS = 1.8;
 
 /**
  * Standard local mount positions for desk surface anchors (Phase 21.3).
+ * Facing creature side (-Z): keyboard at front typing area (-0.18),
+ * plant/toy at sides, and back partition wall at +0.42 facing creature.
  */
 export const DESK_ANCHORS = {
-  plant: [-0.6, 0.75, -0.25],       // Top-left corner
-  toy: [0.6, 0.75, -0.25],          // Top-right corner
-  keyboard: [0, 0.75, 0.18],         // Front-center typing area
-  poster: [0, 1.45, -0.42],          // Back partition wall
-  stickyNote: [0.45, 1.25, -0.41]    // Back partition right section
+  plant: [-0.6, 0.75, 0.25],        // Back-left corner (from player side)
+  toy: [0.6, 0.75, 0.25],           // Back-right corner
+  keyboard: [0, 0.75, -0.18],        // Front typing area facing creature at seatAnchor (-0.9)
+  poster: [0, 1.45, 0.42],           // Back partition wall
+  stickyNote: [-0.45, 1.25, 0.41]    // Back partition (facing creature)
 } as const;
 
 export function makeWorkstation(

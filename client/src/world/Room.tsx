@@ -539,13 +539,13 @@ export function WorkstationModel({
       <Box size={[0.06, h - 0.06, d - 0.06]} position={[-w / 2 + 0.05, (h - 0.06) / 2, 0]} color={PALETTE.desk} />
       <Box size={[0.06, h - 0.06, d - 0.06]} position={[w / 2 - 0.05, (h - 0.06) / 2, 0]} color={PALETTE.desk} />
 
-      {/* Monitor stand + bezel */}
-      <Box size={[0.08, 0.2, 0.08]} position={[0, h + 0.1, -0.05]} color={PALETTE.monitor} />
-      <Box size={[0.7, 0.45, 0.05]} position={[0, h + 0.4, -0.05]} color={PALETTE.monitor} />
+      {/* Monitor stand + bezel facing creature side (-Z) */}
+      <Box size={[0.08, 0.2, 0.08]} position={[0, h + 0.1, 0.05]} color={PALETTE.monitor} />
+      <Box size={[0.7, 0.45, 0.05]} position={[0, h + 0.4, 0.05]} color={PALETTE.monitor} />
 
-      {/* Monitor screens: player side (+Z) and creature side (-Z) */}
+      {/* Monitor screens: creature side (-Z) and back/player side (+Z) */}
       <group
-        position={[0, h + 0.4, -0.05]}
+        position={[0, h + 0.4, 0.05]}
         name={`world-monitor-${ws.deskId}`}
         userData={{
           testId: `world-monitor-${ws.deskId}`,
@@ -553,10 +553,10 @@ export function WorkstationModel({
           lit: screen.lit
         }}
       >
-        <MonitorScreenSurface screen={screen} zOffset={0.028} />
         <MonitorScreenSurface screen={screen} zOffset={-0.028} flipY />
-        {/* Power LED indicator on lower-right bezel */}
-        <mesh position={[0.28, -0.19, 0.028]}>
+        <MonitorScreenSurface screen={screen} zOffset={0.028} />
+        {/* Power LED indicator on lower-right bezel from creature's perspective (-X, -Z) */}
+        <mesh position={[-0.28, -0.19, -0.028]}>
           <sphereGeometry args={[0.014, 6, 5]} />
           <meshStandardMaterial
             color={screen.ledColor}
@@ -568,11 +568,23 @@ export function WorkstationModel({
 
       {/* Keyboard & desktop PC tower */}
       <DeskAccessoriesModel accessories={accessories} />
-      <Box size={[0.2, 0.4, 0.4]} position={[-w / 2 + 0.25, h + 0.2, -0.05]} color="#adb5bd" />
+      {/* PC Tower Case on side, facing creature side (-Z) */}
+      <group position={[-w / 2 + 0.25, h + 0.2, 0]}>
+        <Box size={[0.2, 0.4, 0.4]} position={[0, 0, 0]} color="#adb5bd" />
+        {/* Front drive bay & power switch facing creature side (-Z) */}
+        <mesh position={[0, 0.12, -0.201]}>
+          <planeGeometry args={[0.14, 0.04]} />
+          <meshBasicMaterial color="#475569" />
+        </mesh>
+        <mesh position={[0.05, 0.05, -0.202]}>
+          <circleGeometry args={[0.012, 8]} />
+          <meshBasicMaterial color="#06b6d4" />
+        </mesh>
+      </group>
 
-      {/* Occupied workstation desk accessory (warm coffee mug when occupied; clean desk when vacant) */}
+      {/* Occupied workstation desk accessory (warm coffee mug near creature: creature side -Z) */}
       {occupied && (
-        <mesh position={[w / 2 - 0.26, h + 0.055, 0.14]} castShadow>
+        <mesh position={[w / 2 - 0.26, h + 0.055, -0.14]} castShadow>
           <cylinderGeometry args={[0.045, 0.04, 0.11, 8]} />
           <meshStandardMaterial color="#ffd166" flatShading />
         </mesh>

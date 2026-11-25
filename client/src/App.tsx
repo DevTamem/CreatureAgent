@@ -14,7 +14,9 @@ import type {
   Task,
   UpdateAgentDto,
   UpdateAppConfig,
-  WorkspaceRepository
+  WorkspaceRepository,
+  CreatureWearables,
+  DeskAccessories
 } from '@creature/shared';
 import {
   CreatureApiClient,
@@ -41,6 +43,7 @@ import {
 import { SlideOverPanel } from './components/primitives/SlideOverPanel.js';
 import { TerminalPanel } from './components/terminal/TerminalPanel.js';
 import { NotificationCenter } from './components/primitives/NotificationCenter.js';
+import { DeskDecoratorPanel } from './components/personalization/DeskDecoratorPanel.js';
 import {
   upsertDeduplicatedNotification,
   type AddNotificationInput,
@@ -118,6 +121,11 @@ export function App({
 
   const [terminalAgentId, setTerminalAgentId] = useState<string | null>(null);
   const [worldPanel, setWorldPanel] = useState<InteractionRequest | null>(null);
+  const [decoratingDeskId, setDecoratingDeskId] = useState<string | null>(null);
+  const decoratingDesk = useMemo(
+    () => (decoratingDeskId ? desks.find((d) => d.id === decoratingDeskId) ?? null : null),
+    [decoratingDeskId, desks]
+  );
   const [initialEditAgentId, setInitialEditAgentId] = useState<string | null>(null);
   const [pendingDeskAssignAgentId, setPendingDeskAssignAgentId] = useState<string | null>(null);
   const [deskAssignError, setDeskAssignError] = useState<string | null>(null);
@@ -336,6 +344,18 @@ export function App({
       });
     });
 
+    const unsubWearables = socketManager.onAgentWearablesUpdated((payload) => {
+      setAgents((prev) =>
+        prev.map((a) => (a.id === payload.agentId ? { ...a, wearables: payload.wearables } : a))
+      );
+    });
+
+    const unsubAccessories = socketManager.onDeskAccessoriesUpdated((payload) => {
+      setDesks((prev) =>
+        prev.map((d) => (d.id === payload.deskId ? { ...d, accessories: payload.accessories } : d))
+      );
+    });
+
     return () => {
       unsubConn();
       unsubReconnect();
@@ -344,6 +364,8 @@ export function App({
       unsubTaskState();
       unsubOpError();
       unsubNotif();
+      unsubWearables();
+      unsubAccessories();
     };
   }, [api, fetchAllData, includeArchived, pushNotification, socketManager]);
 
@@ -418,6 +440,36 @@ export function App({
       message: `${updated.name} configuration saved (v${updated.version}).`
     });
     return updated;
+  };
+
+  const handleUpdateAgentWearables = async (
+    id: string,
+    wearables: CreatureWearables
+  ): Promise<Agent> => {
+    const updated = await api.updateAgentWearables(id, wearables);
+    setAgents((prev) => prev.map((a) => (a.id === id ? { ...a, wearables: updated.wearables } : a)));
+    pushNotification({
+      dedupeKey: `wearables-updated:${id}`,
+      type: 'success',
+      title: 'Outfit Saved',
+      message: `${updated.name}'s wardrobe has been updated!`
+    });
+    return updated;
+  };
+
+  const handleApplyDeskAccessories = async (accessories: DeskAccessories): Promise<void> => {
+    if (!decoratingDesk) return;
+    const updated = await api.updateDeskAccessories(decoratingDesk.id, accessories);
+    setDesks((prev) =>
+      prev.map((d) => (d.id === decoratingDesk.id ? { ...d, accessories: updated.accessories } : d))
+    );
+    setDecoratingDeskId(null);
+    pushNotification({
+      dedupeKey: `desk-decor-updated:${decoratingDesk.id}`,
+      type: 'success',
+      title: 'Desk Decor Updated',
+      message: `${decoratingDesk.name} accessories have been applied!`
+    });
   };
 
   const handleArchiveAgent = async (
@@ -685,6 +737,12 @@ export function App({
         setWorldPanel(request);
         return;
       }
+      if (request.kind === 'desk_decorator') {
+        if (request.deskId) {
+          setDecoratingDeskId(request.deskId);
+        }
+        return;
+      }
       if (
         request.deskId &&
         (request.kind === 'terminal' || request.interactableId.startsWith('computer:'))
@@ -829,6 +887,7 @@ export function App({
         if (
           Boolean(activeTerminalAgent) ||
           worldPanelVisible ||
+          Boolean(decoratingDesk) ||
           Boolean(
             document.querySelector(
               'dialog[open], .slide-over-backdrop, .whiteboard-overlay-backdrop'
@@ -844,7 +903,7 @@ export function App({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeTerminalAgent, worldPanelVisible]);
+  }, [activeTerminalAgent, worldPanelVisible, decoratingDesk]);
 
   const navItems: { id: DashboardTabId; label: string; icon: string; badge?: number }[] = [
     { id: 'overview', label: 'Overview', icon: '🏢' },
@@ -865,7 +924,11 @@ export function App({
     { id: 'settings', label: 'Settings', icon: '⚙️' }
   ];
 
-  const anyOverlayOpen = isDashboardOpen || Boolean(activeTerminalAgent) || worldPanelVisible;
+  const anyOverlayOpen =
+    isDashboardOpen ||
+    Boolean(activeTerminalAgent) ||
+    worldPanelVisible ||
+    Boolean(decoratingDesk);
 
   return (
     <div
@@ -1114,6 +1177,7 @@ export function App({
                       onToggleIncludeArchived={setIncludeArchived}
                       onCreateAgent={handleCreateAgent}
                       onUpdateAgent={handleUpdateAgent}
+                      onUpdateWearables={handleUpdateAgentWearables}
                       onArchiveAgent={handleArchiveAgent}
                       onStartAgent={handleStartAgent}
                       onStopAgent={handleStopAgent}
@@ -1130,6 +1194,7 @@ export function App({
                       desks={desks}
                       config={config}
                       onHireAgent={handleCreateAgent}
+                      onUpdateWearables={handleUpdateAgentWearables}
                       onStartAgent={handleStartAgent}
                       onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
                       onNavigateAgents={() => navigateToTab('agents')}
@@ -1377,6 +1442,19 @@ export function App({
                 ✨ Open Full 2D Hiring Tab
               </button>
             )}
+
+            {worldPanel?.deskId && (
+              <button
+                type="button"
+                className="game-btn game-btn-secondary"
+                onClick={() => {
+                  setDecoratingDeskId(worldPanel.deskId);
+                }}
+                data-testid="world-desk-customize-decor-btn"
+              >
+                🎨 Customize Desk Decor
+              </button>
+            )}
           </div>
 
           {!worldPanelAgent && (
@@ -1390,6 +1468,7 @@ export function App({
                 config={config}
                 initialDeskId={worldPanel?.deskId ?? null}
                 onHireAgent={handleCreateAgent}
+                onUpdateWearables={handleUpdateAgentWearables}
                 onStartAgent={handleStartAgent}
                 onOpenTerminal={(agent) => {
                   closeWorldPanel();
@@ -1421,6 +1500,25 @@ export function App({
           tasks={tasks}
           onRefresh={() => void refreshSystemMetrics()}
         />
+      </SlideOverPanel>
+
+      {/* Workstation Desk Decorator Slide-Over Panel (P21.4) */}
+      <SlideOverPanel
+        isOpen={Boolean(decoratingDesk)}
+        onClose={() => setDecoratingDeskId(null)}
+        title={decoratingDesk ? `Desk Decorator — ${decoratingDesk.name}` : 'Desk Decorator'}
+        subtitle="Personalize desk plants, toys, mechanical keyboards, posters, and 3D sticky notes"
+        badgeText="DESK DECORATOR"
+        width="lg"
+        testId="desk-decorator-slide-over"
+      >
+        {decoratingDesk && (
+          <DeskDecoratorPanel
+            desk={decoratingDesk}
+            onApply={handleApplyDeskAccessories}
+            onClose={() => setDecoratingDeskId(null)}
+          />
+        )}
       </SlideOverPanel>
     </div>
   );
