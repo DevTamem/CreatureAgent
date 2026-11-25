@@ -1,6 +1,8 @@
 export type AgentEventType =
   | 'agent:created'
   | 'agent:updated'
+  | 'agent:wearables_updated'
+  | 'desk:accessories_updated'
   | 'agent:archived'
   | 'agent:started'
   | 'agent:stopped'

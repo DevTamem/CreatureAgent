@@ -1,5 +1,11 @@
 import type Database from 'better-sqlite3';
-import { AgentSchema, isSafeCatalogId, type Agent } from '@creature/shared';
+import {
+  AgentSchema,
+  CreatureWearablesSchema,
+  isSafeCatalogId,
+  type Agent,
+  type CreatureWearables
+} from '@creature/shared';
 import type {
   IAgentRepository,
   CreateAgentInput,
@@ -20,6 +26,7 @@ interface AgentRow {
   version: number;
   status: Agent['status'];
   desk_id: string | null;
+  wearables: string | null;
   metadata: string | null;
   archived_at: string | null;
   created_at: string;
@@ -33,6 +40,19 @@ function rowToAgent(row: AgentRow): Agent {
       metadata = JSON.parse(row.metadata) as Record<string, unknown>;
     } catch {
       metadata = undefined;
+    }
+  }
+
+  let wearables: CreatureWearables | undefined;
+  if (row.wearables) {
+    try {
+      const parsedWearables = JSON.parse(row.wearables);
+      const safe = CreatureWearablesSchema.safeParse(parsedWearables);
+      if (safe.success) {
+        wearables = safe.data;
+      }
+    } catch {
+      wearables = undefined;
     }
   }
 
@@ -51,6 +71,7 @@ function rowToAgent(row: AgentRow): Agent {
     version: row.version ?? 1,
     status: row.status,
     deskId: row.desk_id ?? null,
+    wearables,
     metadata,
     archivedAt: row.archived_at ?? null,
     createdAt: row.created_at,
@@ -118,6 +139,7 @@ export class SqliteAgentRepository implements IAgentRepository {
       const workspace = input.workspace ?? './workspaces/default';
       const repositoryId = input.repositoryId ?? null;
       const deskId = input.deskId ?? null;
+      const wearablesStr = input.wearables ? JSON.stringify(input.wearables) : null;
       const metadataStr = input.metadata ? JSON.stringify(input.metadata) : null;
       const version = 1;
 
@@ -126,8 +148,8 @@ export class SqliteAgentRepository implements IAgentRepository {
           INSERT INTO agents (
             id, name, role, species_id, appearance_id, profile_id,
             workspace, repository_id, version, status, desk_id,
-            metadata, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            wearables, metadata, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
         stmt.run(
@@ -142,6 +164,7 @@ export class SqliteAgentRepository implements IAgentRepository {
           version,
           status,
           deskId,
+          wearablesStr,
           metadataStr,
           createdAt,
           updatedAt
@@ -168,6 +191,7 @@ export class SqliteAgentRepository implements IAgentRepository {
         version,
         status,
         deskId,
+        wearables: input.wearables ?? undefined,
         metadata: input.metadata,
         createdAt,
         updatedAt
@@ -225,6 +249,10 @@ export class SqliteAgentRepository implements IAgentRepository {
       if (updates.deskId !== undefined) {
         sets.push('desk_id = ?');
         values.push(updates.deskId);
+      }
+      if (updates.wearables !== undefined) {
+        sets.push('wearables = ?');
+        values.push(updates.wearables ? JSON.stringify(updates.wearables) : null);
       }
       if (updates.metadata !== undefined) {
         sets.push('metadata = ?');

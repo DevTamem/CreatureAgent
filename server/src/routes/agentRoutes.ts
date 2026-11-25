@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
-import { ArchiveAgentSchema, WaitingReasonSchema } from '@creature/shared';
+import { ArchiveAgentSchema, CreatureWearablesSchema, WaitingReasonSchema } from '@creature/shared';
 import type { AgentService } from '../services/agentService.js';
 import { AgentNotFoundError } from '../domain/errors.js';
 
@@ -115,6 +115,18 @@ export function createAgentRouter(agentService: AgentService): Router {
     try {
       const id = getAgentId(req);
       const updated = await agentService.updateAgent(id, req.body);
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PATCH /api/agents/:id/wearables - Update agent wearables (P21.1)
+  router.patch('/:id/wearables', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = getAgentId(req);
+      const validated = CreatureWearablesSchema.parse(req.body);
+      const updated = await agentService.updateWearables(id, validated);
       res.json(updated);
     } catch (err) {
       next(err);

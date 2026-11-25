@@ -142,7 +142,8 @@ export function createServer(
     taskService,
     githubService,
     systemMetricsService,
-    deskRepo
+    deskRepo,
+    events
   });
   const httpServer = http.createServer(app);
   const io = setupSocketServer(httpServer, config, {

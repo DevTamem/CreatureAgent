@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** `P20` — Facility Expansions, Interactive Whiteboard & Acoustic Zones (`phases/P20-facility-expansions-whiteboard.md`) — 4/4 sub-phases complete (`P20.1`–`P20.4`)
-- **Last completed phase:** P20.4 — Creature Rooftop Navigation, Idling & Break Time (`phases/P20-facility-expansions-whiteboard.md`) (2026-11-22)
-- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), and P20 (`P20.1`–`P20.4`) complete
+- **Current phase:** `P21` — Creature Personalization & Desk Accessories (`phases/P21-creature-personalization-desk-accessories.md`) — 1/4 sub-phases complete (`P21.1`)
+- **Last completed phase:** P21.1 — Shared Schemas, Finite Catalogs & Backend Persistence (`phases/P21-creature-personalization-desk-accessories.md`) (2026-11-24)
+- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), P20 (`P20.1`–`P20.4`), and P21.1 complete
 - **Last verified commit:** `898e19e` — Breakroom TV camera pipeline and channel animation lifecycle fixes verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
@@ -209,10 +209,18 @@
   - Updated `client/src/world/CreatureModel.tsx` with the coffee/tea mug hand accessory (including ceramic mug side handle) and relaxed `'leaning'` posture when occupying patio railing/table slots.
   - Updated `client/src/world/InteractionLayer.tsx` to display contextual outdoor speech bubbles when creatures take patio breaks.
   - Verified with unit and pathfinding tests in `client/src/world/navGraph.test.ts`.
+- **P21.1 — Shared Schemas, Finite Catalogs & Backend Persistence:**
+  - Defined finite, safe catalogs and Zod schemas in `shared/src/schemas/personalization.ts` for headwear (`propeller_cap`, `studio_headphones`, `wizard_hat`, `beanie`, `top_hat`), eyewear (`nerd_glasses`, `cyber_visor`, `sunglasses`, `monocle`), neckwear (`winter_scarf`, `dev_lanyard`, `bowtie`), handheld props (`rubber_duck`, `stylus_pen`, `coffee_mug`), desk plants (`bonsai_tree`, `succulent_pot`, `cactus_terrace`, `terrarium_globe`), desk toys (`mini_duck`, `newtons_cradle`, `retro_robot`, `lava_lamp`), keyboards (`default_office`, `pastel_mechanical`, `cyber_rgb_split`, `retro_beige_terminal`), posters (`code_or_die`, `git_push`, `pixel_mountains`, `coffee_syntax`), and 3D sticky notes (max 120 chars, pastel swatches `#fef08a`, `#bae6fd`, `#fbcfe8`, `#bbf7d0`).
+  - Extended `AgentConfigSchema` and `AgentSchema` with optional `wearables` and extended `DeskSchema` with optional `accessories`.
+  - Added Socket.IO payload schemas `AgentWearablesUpdatedPayloadSchema` and `DeskAccessoriesUpdatedPayloadSchema` in `shared/src/schemas/socketEvents.ts`.
+  - Added SQLite migration `005_personalization.ts` introducing `wearables` JSON column to `agents` and `accessories` JSON column to `desks`.
+  - Updated `IAgentRepository`, `IDeskRepository`, `SqliteAgentRepository`, and `SqliteDeskRepository` for safe persistence and retrieval.
+  - Implemented `PATCH /api/agents/:id/wearables` and `PATCH /api/desks/:id/accessories` REST routes, domain events, and Socket.IO real-time event broadcasting (`agent:wearables_updated` and `desk:accessories_updated`).
+  - Verified with schema, repository, migration, route, and full unit test suites.
 
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. All sub-phases of **Phase 20** (`P20.1`–`P20.4`) are complete and verified.
+1. Implement **Phase 21.2**: Procedural 3D Creature Wearables & Character Rig Sockets (`phases/P21-creature-personalization-desk-accessories.md`).

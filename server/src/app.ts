@@ -16,6 +16,7 @@ import type { TaskService } from './services/taskService.js';
 import type { GithubService } from './services/githubService.js';
 import type { SystemMetricsService } from './services/systemMetricsService.js';
 import type { IDeskRepository } from './repositories/interfaces.js';
+import type { IAgentEventEmitter } from './domain/events.js';
 
 export interface AppServices {
   configService?: ConfigService;
@@ -24,6 +25,7 @@ export interface AppServices {
   githubService?: GithubService;
   systemMetricsService?: SystemMetricsService;
   deskRepo?: IDeskRepository;
+  events?: IAgentEventEmitter;
 }
 
 export function createApp(config: ServerConfig, services?: AppServices): Express {
@@ -83,7 +85,7 @@ export function createApp(config: ServerConfig, services?: AppServices): Express
 
   // Desk endpoints
   if (services?.deskRepo) {
-    app.use('/api/desks', createDeskRouter(services.deskRepo));
+    app.use('/api/desks', createDeskRouter(services.deskRepo, services.events));
   }
 
   // Optional GitHub integration endpoints (P15)

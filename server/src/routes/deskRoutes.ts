@@ -1,7 +1,9 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
-import { DeskIdSchema, DeskPositionSchema } from '@creature/shared';
+import { DeskIdSchema, DeskPositionSchema, DeskAccessoriesSchema } from '@creature/shared';
 import type { IDeskRepository } from '../repositories/interfaces.js';
+import type { IAgentEventEmitter } from '../domain/events.js';
+import { DeskNotFoundError } from '../domain/errors.js';
 
 export const DEFAULT_OFFICE_DESKS = [
   { id: 'desk-1', name: 'Desk 1 — Sunlight Window', position: { x: -4, y: 0, z: -3 }, rotation: 0 },
@@ -37,7 +39,10 @@ const CreateDeskRequestSchema = z
   })
   .strict();
 
-export function createDeskRouter(deskRepo: IDeskRepository): Router {
+export function createDeskRouter(
+  deskRepo: IDeskRepository,
+  events?: IAgentEventEmitter
+): Router {
   const router = Router();
 
   router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
@@ -55,6 +60,34 @@ export function createDeskRouter(deskRepo: IDeskRepository): Router {
       const validated = CreateDeskRequestSchema.parse(req.body);
       const created = await deskRepo.create(validated);
       res.status(201).json(created);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PATCH /api/desks/:id/accessories - Update desk accessories (P21.1)
+  router.patch('/:id/accessories', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = req.params;
+      const deskId = Array.isArray(id) ? id[0] : id;
+      const desk = await deskRepo.findById(deskId);
+      if (!desk) {
+        throw new DeskNotFoundError(deskId);
+      }
+      const validated = DeskAccessoriesSchema.parse(req.body);
+      const updated = await deskRepo.update(deskId, { accessories: validated });
+      if (!updated) {
+        throw new DeskNotFoundError(deskId);
+      }
+
+      events?.emit({
+        type: 'desk:accessories_updated',
+        agentId: updated.assignedAgentId ?? deskId,
+        timestamp: new Date().toISOString(),
+        payload: { deskId, accessories: validated, desk: updated }
+      });
+
+      res.json(updated);
     } catch (err) {
       next(err);
     }

@@ -47,15 +47,15 @@ describe('P17 Delivery — Clean Setup, End-to-End Acceptance & Failure Cases', 
   it('P17.1 verifies clean database initialization, idempotent migrations, and database reset CLI', async () => {
     const dbPath = path.join(tempDir, 'clean_office.db');
 
-    // 1. Fresh migrate creates DB, applies all 4 migrations, and seeds default desks & config
+    // 1. Fresh migrate creates DB, applies all 5 migrations, and seeds default desks & config
     const firstMigrate = await runDatabaseCli('migrate', dbPath);
-    expect(firstMigrate.currentVersion).toBe(4);
-    expect(firstMigrate.appliedCount).toBe(4);
+    expect(firstMigrate.currentVersion).toBe(5);
+    expect(firstMigrate.appliedCount).toBe(5);
     expect(fs.existsSync(dbPath)).toBe(true);
 
     // 2. Re-running migrate is idempotent (0 newly applied)
     const secondMigrate = await runDatabaseCli('migrate', dbPath);
-    expect(secondMigrate.currentVersion).toBe(4);
+    expect(secondMigrate.currentVersion).toBe(5);
     expect(secondMigrate.appliedCount).toBe(0);
 
     // 3. Populate data, then run reset and verify clean state
@@ -70,8 +70,8 @@ describe('P17 Delivery — Clean Setup, End-to-End Acceptance & Failure Cases', 
     server = null;
 
     const resetResult = await runDatabaseCli('reset', dbPath);
-    expect(resetResult.currentVersion).toBe(4);
-    expect(resetResult.appliedCount).toBe(4);
+    expect(resetResult.currentVersion).toBe(5);
+    expect(resetResult.appliedCount).toBe(5);
 
     server = createServer({ nodeEnv: 'test', databasePath: dbPath, port: 0 });
     expect(await server.agentService.listAgents()).toHaveLength(0);

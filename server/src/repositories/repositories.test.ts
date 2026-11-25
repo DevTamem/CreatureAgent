@@ -79,6 +79,55 @@ describe('Repository Implementations (P02.3)', () => {
       expect(deleted).toBe(true);
       expect(await repo.findById('desk-engineering-1')).toBeNull();
     });
+
+    it('persists and updates desk accessories safely', async () => {
+      const repo = new SqliteDeskRepository(dbManager.getDb());
+
+      const created = await repo.create({
+        id: 'desk-accessories-test',
+        name: 'Accessorized Desk',
+        position: { x: 1, y: 0, z: 2 },
+        accessories: {
+          plant: 'bonsai_tree',
+          toy: 'mini_duck',
+          keyboard: 'pastel_mechanical',
+          poster: 'git_push',
+          stickyNote: {
+            text: 'Important task',
+            color: '#fbcfe8'
+          }
+        }
+      });
+
+      expect(created.accessories).toEqual({
+        plant: 'bonsai_tree',
+        toy: 'mini_duck',
+        keyboard: 'pastel_mechanical',
+        poster: 'git_push',
+        stickyNote: {
+          text: 'Important task',
+          color: '#fbcfe8'
+        }
+      });
+
+      const found = await repo.findById('desk-accessories-test');
+      expect(found?.accessories?.plant).toBe('bonsai_tree');
+      expect(found?.accessories?.keyboard).toBe('pastel_mechanical');
+      expect(found?.accessories?.stickyNote?.text).toBe('Important task');
+
+      const updated = await repo.update('desk-accessories-test', {
+        accessories: {
+          plant: 'succulent_pot',
+          toy: 'newtons_cradle',
+          keyboard: 'cyber_rgb_split',
+          poster: 'code_or_die'
+        }
+      });
+
+      expect(updated?.accessories?.plant).toBe('succulent_pot');
+      expect(updated?.accessories?.toy).toBe('newtons_cradle');
+      expect(updated?.accessories?.keyboard).toBe('cyber_rgb_split');
+    });
   });
 
   describe('SqliteAgentRepository', () => {
@@ -116,6 +165,52 @@ describe('Repository Implementations (P02.3)', () => {
       await deskRepo.delete('desk-alice');
       const agentAfterDeskDelete = await agentRepo.findById('agent-alice');
       expect(agentAfterDeskDelete?.deskId).toBeNull();
+    });
+
+    it('persists and updates agent wearables safely', async () => {
+      const agentRepo = new SqliteAgentRepository(dbManager.getDb());
+
+      const agent = await agentRepo.create({
+        id: 'agent-wearables-test',
+        name: 'Dressed Agent',
+        wearables: {
+          headwear: 'top_hat',
+          eyewear: 'monocle',
+          neckwear: 'bowtie',
+          handheld: 'coffee_mug'
+        }
+      });
+
+      expect(agent.wearables).toEqual({
+        headwear: 'top_hat',
+        eyewear: 'monocle',
+        neckwear: 'bowtie',
+        handheld: 'coffee_mug'
+      });
+
+      const found = await agentRepo.findById('agent-wearables-test');
+      expect(found?.wearables).toEqual({
+        headwear: 'top_hat',
+        eyewear: 'monocle',
+        neckwear: 'bowtie',
+        handheld: 'coffee_mug'
+      });
+
+      const updated = await agentRepo.update('agent-wearables-test', {
+        wearables: {
+          headwear: 'beanie',
+          eyewear: 'nerd_glasses',
+          neckwear: 'winter_scarf',
+          handheld: 'rubber_duck'
+        }
+      });
+
+      expect(updated?.wearables).toEqual({
+        headwear: 'beanie',
+        eyewear: 'nerd_glasses',
+        neckwear: 'winter_scarf',
+        handheld: 'rubber_duck'
+      });
     });
   });
 

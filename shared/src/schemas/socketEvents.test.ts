@@ -13,7 +13,9 @@ import {
   TerminalOutputPayloadSchema,
   TerminalExitPayloadSchema,
   OperationErrorPayloadSchema,
-  NotificationCreatedPayloadSchema
+  NotificationCreatedPayloadSchema,
+  AgentWearablesUpdatedPayloadSchema,
+  DeskAccessoriesUpdatedPayloadSchema
 } from './socketEvents.js';
 
 describe('Socket Event Schemas (P05.3)', () => {
@@ -201,6 +203,41 @@ describe('Socket Event Schemas (P05.3)', () => {
         timestamp: now
       });
       expect(payload.type).toBe('info');
+    });
+
+    it('validates AgentWearablesUpdatedPayloadSchema (P21.1)', () => {
+      const payload = AgentWearablesUpdatedPayloadSchema.parse({
+        agentId: 'agent-1',
+        wearables: {
+          headwear: 'propeller_cap',
+          eyewear: 'sunglasses',
+          neckwear: 'dev_lanyard',
+          handheld: 'rubber_duck'
+        },
+        timestamp: now
+      });
+      expect(payload.agentId).toBe('agent-1');
+      expect(payload.wearables.headwear).toBe('propeller_cap');
+    });
+
+    it('validates DeskAccessoriesUpdatedPayloadSchema (P21.1)', () => {
+      const payload = DeskAccessoriesUpdatedPayloadSchema.parse({
+        deskId: 'desk-1',
+        accessories: {
+          plant: 'cactus_terrace',
+          toy: 'retro_robot',
+          keyboard: 'retro_beige_terminal',
+          poster: 'coffee_syntax',
+          stickyNote: {
+            text: 'Refactor router',
+            color: '#bbf7d0'
+          }
+        },
+        timestamp: now
+      });
+      expect(payload.deskId).toBe('desk-1');
+      expect(payload.accessories.poster).toBe('coffee_syntax');
+      expect(payload.accessories.stickyNote?.color).toBe('#bbf7d0');
     });
   });
 });

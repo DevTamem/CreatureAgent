@@ -15,7 +15,11 @@ import {
   type AgentStatePayload,
   type AgentRuntimeState,
   type Task,
-  type TaskStatePayload
+  type TaskStatePayload,
+  type AgentWearablesUpdatedPayload,
+  type DeskAccessoriesUpdatedPayload,
+  type CreatureWearables,
+  type DeskAccessories
 } from '@creature/shared';
 import { type ServerConfig } from './config.js';
 import { logger } from './logger.js';
@@ -181,6 +185,36 @@ export function setupSocketServer(
         io.to(`task:${taskId}`).emit('task:state', payload);
         io.to('tasks:all').emit('task:state', payload);
         io.emit('task:state', payload);
+      }
+    });
+
+    events.on('agent:wearables_updated', (event) => {
+      const agentId = event.agentId;
+      const wearables = event.payload?.wearables;
+      if (agentId && wearables) {
+        const payload: AgentWearablesUpdatedPayload = {
+          agentId,
+          wearables: wearables as CreatureWearables,
+          timestamp: event.timestamp
+        };
+        io.to(`agent:${agentId}`).emit('agent:wearables_updated', payload);
+        io.to('agents:all').emit('agent:wearables_updated', payload);
+        io.emit('agent:wearables_updated', payload);
+      }
+    });
+
+    events.on('desk:accessories_updated', (event) => {
+      const deskId = (event.payload?.deskId as string) || event.agentId;
+      const accessories = event.payload?.accessories;
+      if (deskId && accessories) {
+        const payload: DeskAccessoriesUpdatedPayload = {
+          deskId,
+          accessories: accessories as DeskAccessories,
+          timestamp: event.timestamp
+        };
+        io.to(`desk:${deskId}`).emit('desk:accessories_updated', payload);
+        io.to('desks:all').emit('desk:accessories_updated', payload);
+        io.emit('desk:accessories_updated', payload);
       }
     });
   }
