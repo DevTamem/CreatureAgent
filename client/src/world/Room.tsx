@@ -25,9 +25,11 @@ import type { DoorwayDef, PlanterDef, RoomDef, WallOpening, Workstation } from '
 import {
   bindWorkstationsToBackend,
   getScreenVisualSpec,
+  resolveDeskAccessories,
   type BoundWorkstation,
   type ScreenVisualSpec
 } from './workstationBinding.js';
+import { DeskAccessoriesModel } from './personalization/DeskAccessories.js';
 import {
   CEILING_PENDANTS,
   sampleAtmosphere,
@@ -517,6 +519,7 @@ export function WorkstationModel({
   const occupied = bound?.occupied ?? false;
   const screen = bound?.screen ?? getScreenVisualSpec('vacant');
   const agentName = bound?.agent?.name ?? null;
+  const accessories = bound?.accessories ?? resolveDeskAccessories(ws.accessories);
 
   return (
     <RigidBody
@@ -564,7 +567,7 @@ export function WorkstationModel({
       </group>
 
       {/* Keyboard & desktop PC tower */}
-      <Box size={[0.45, 0.025, 0.15]} position={[0, h + 0.015, 0.18]} color="#e9ecef" />
+      <DeskAccessoriesModel accessories={accessories} />
       <Box size={[0.2, 0.4, 0.4]} position={[-w / 2 + 0.25, h + 0.2, -0.05]} color="#adb5bd" />
 
       {/* Occupied workstation desk accessory (warm coffee mug when occupied; clean desk when vacant) */}
