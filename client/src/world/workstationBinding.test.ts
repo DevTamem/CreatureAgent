@@ -269,6 +269,8 @@ describe('P12.4 Truthful visual states (idle, working, waiting, completed, error
     expect(b1!.screen.state).toBe('idle');
     expect(b1!.screen.lit).toBe(true);
     expect(b1!.screen.hasWallpaper).toBe(true);
+    expect(b1!.screen.hasLockScreen).toBe(true);
+    expect(b1!.screen.lockScreenTheme).toBe('mountain_sunset');
     expect(b1!.presentation?.bubble).toEqual({ tone: 'idle', text: 'Ready' });
   });
 
