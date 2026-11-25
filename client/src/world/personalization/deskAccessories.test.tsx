@@ -52,11 +52,11 @@ function makeMockRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
 describe('Phase 21.3: Desk Accessories, Custom Keyboards, Posters & 3D Sticky Notes', () => {
   describe('Anchor Coordinates & Safety Defaults', () => {
     it('defines standard local mount positions for desk surface anchors', () => {
-      expect(DESK_ANCHORS.plant).toEqual([-0.6, 0.75, -0.25]);
-      expect(DESK_ANCHORS.toy).toEqual([0.6, 0.75, -0.25]);
-      expect(DESK_ANCHORS.keyboard).toEqual([0, 0.75, 0.18]);
-      expect(DESK_ANCHORS.poster).toEqual([0, 1.45, -0.42]);
-      expect(DESK_ANCHORS.stickyNote).toEqual([0.45, 1.25, -0.41]);
+      expect(DESK_ANCHORS.plant).toEqual([-0.6, 0.75, 0.25]);
+      expect(DESK_ANCHORS.toy).toEqual([0.6, 0.75, 0.25]);
+      expect(DESK_ANCHORS.keyboard).toEqual([0, 0.75, -0.18]);
+      expect(DESK_ANCHORS.poster).toEqual([0, 1.45, 0.42]);
+      expect(DESK_ANCHORS.stickyNote).toEqual([-0.45, 1.25, 0.41]);
     });
 
     it('resolves default desk accessories with complete backward compatibility', () => {

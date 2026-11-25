@@ -8,6 +8,8 @@ import {
   TerminalExitPayloadSchema,
   OperationErrorPayloadSchema,
   NotificationCreatedPayloadSchema,
+  AgentWearablesUpdatedPayloadSchema,
+  DeskAccessoriesUpdatedPayloadSchema,
   type StateSnapshotPayload,
   type AgentStatePayload,
   type TaskStatePayload,
@@ -15,7 +17,9 @@ import {
   type TerminalOutputPayload,
   type TerminalExitPayload,
   type OperationErrorPayload,
-  type NotificationCreatedPayload
+  type NotificationCreatedPayload,
+  type AgentWearablesUpdatedPayload,
+  type DeskAccessoriesUpdatedPayload
 } from '@creature/shared';
 
 export type RealtimeConnectionStatus =
@@ -79,6 +83,8 @@ export class SocketConnectionManager {
   private readonly terminalExitListeners = new Set<Listener<TerminalExitPayload>>();
   private readonly operationErrorListeners = new Set<Listener<OperationErrorPayload>>();
   private readonly notificationListeners = new Set<Listener<NotificationCreatedPayload>>();
+  private readonly agentWearablesUpdatedListeners = new Set<Listener<AgentWearablesUpdatedPayload>>();
+  private readonly deskAccessoriesUpdatedListeners = new Set<Listener<DeskAccessoriesUpdatedPayload>>();
   private readonly reconnectListeners = new Set<Listener<void>>();
 
   constructor(options: SocketManagerOptions = {}) {
@@ -283,6 +289,22 @@ export class SocketConnectionManager {
         listener(parsed.data);
       }
     });
+
+    socket.on('agent:wearables_updated', (raw: unknown) => {
+      const parsed = AgentWearablesUpdatedPayloadSchema.safeParse(raw);
+      if (!parsed.success) return;
+      for (const listener of this.agentWearablesUpdatedListeners) {
+        listener(parsed.data);
+      }
+    });
+
+    socket.on('desk:accessories_updated', (raw: unknown) => {
+      const parsed = DeskAccessoriesUpdatedPayloadSchema.safeParse(raw);
+      if (!parsed.success) return;
+      for (const listener of this.deskAccessoriesUpdatedListeners) {
+        listener(parsed.data);
+      }
+    });
   }
 
   // --- Client Actions ---
@@ -388,6 +410,20 @@ export class SocketConnectionManager {
     };
   }
 
+  public onAgentWearablesUpdated(listener: Listener<AgentWearablesUpdatedPayload>): () => void {
+    this.agentWearablesUpdatedListeners.add(listener);
+    return () => {
+      this.agentWearablesUpdatedListeners.delete(listener);
+    };
+  }
+
+  public onDeskAccessoriesUpdated(listener: Listener<DeskAccessoriesUpdatedPayload>): () => void {
+    this.deskAccessoriesUpdatedListeners.add(listener);
+    return () => {
+      this.deskAccessoriesUpdatedListeners.delete(listener);
+    };
+  }
+
   public dispose(): void {
     this.disconnect();
     this.connectionListeners.clear();
@@ -399,6 +435,8 @@ export class SocketConnectionManager {
     this.terminalExitListeners.clear();
     this.operationErrorListeners.clear();
     this.notificationListeners.clear();
+    this.agentWearablesUpdatedListeners.clear();
+    this.deskAccessoriesUpdatedListeners.clear();
     this.reconnectListeners.clear();
   }
 }

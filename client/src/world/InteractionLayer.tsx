@@ -411,3 +411,29 @@ export function WorldCreatures({
     </>
   );
 }
+
+/**
+ * Interactive action trigger for workstation desk personalization (P21.4).
+ * Surfaces a "Customize Desk" action trigger button when inspecting or clicking a workstation.
+ */
+export function WorkstationDeskActionTrigger({
+  deskId,
+  onCustomizeDesk
+}: {
+  deskId: string;
+  onCustomizeDesk: (deskId: string) => void;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      className="game-btn game-btn-xs game-btn-secondary world-desk-customize-trigger"
+      onClick={(e) => {
+        e.stopPropagation();
+        onCustomizeDesk(deskId);
+      }}
+      data-testid={`world-desk-customize-trigger-${deskId}`}
+    >
+      🎨 Customize Desk
+    </button>
+  );
+}

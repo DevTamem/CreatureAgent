@@ -20,7 +20,9 @@ import {
   type PaginatedGithubPullRequests,
   type ImportGithubIssueDto,
   type ImportGithubIssueResponse,
-  type SystemMetrics
+  type SystemMetrics,
+  type CreatureWearables,
+  type DeskAccessories
 } from '@creature/shared';
 
 export interface HealthResponse {
@@ -185,6 +187,16 @@ export class CreatureApiClient {
     return this.request<Desk[]>('/api/desks');
   }
 
+  public async updateDeskAccessories(
+    id: string,
+    accessories: DeskAccessories
+  ): Promise<Desk> {
+    return this.request<Desk>(`/api/desks/${encodeURIComponent(id)}/accessories`, {
+      method: 'PATCH',
+      body: JSON.stringify(accessories)
+    });
+  }
+
   // --- Agents ---
   public async listAgents(options?: { includeArchived?: boolean }): Promise<Agent[]> {
     const query = options?.includeArchived ? '?includeArchived=true' : '';
@@ -206,6 +218,16 @@ export class CreatureApiClient {
     return this.request<Agent>(`/api/agents/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(updates)
+    });
+  }
+
+  public async updateAgentWearables(
+    id: string,
+    wearables: CreatureWearables
+  ): Promise<Agent> {
+    return this.request<Agent>(`/api/agents/${encodeURIComponent(id)}/wearables`, {
+      method: 'PATCH',
+      body: JSON.stringify(wearables)
     });
   }
 

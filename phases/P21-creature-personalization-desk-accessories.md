@@ -271,16 +271,16 @@ Build user-facing customization panels: a "Wardrobe" tab in Agent Management / H
 
 ## 🏁 Phase 21 Acceptance Criteria Checklist
 
-- [ ] `shared/src/schemas/personalization.ts` defines finite, safe catalogs for headwear, eyewear, neckwear, handhelds, plants, toys, keyboards, posters, and sticky notes.
-- [ ] Zod schemas strictly validate catalog IDs and reject arbitrary paths or URLs.
-- [ ] SQLite database stores `wearables` JSON on `agents` table and `accessories` JSON on `desks` table with backward compatibility for existing records.
-- [ ] Backend routes `PATCH /api/agents/:id/wearables` and `PATCH /api/desks/:id/accessories` update persistence and broadcast Socket.IO events.
-- [ ] Procedural low-poly 3D models created for all catalog headwear (propeller cap, headphones, wizard hat, beanie, top hat) and eyewear (nerd glasses, visor, sunglasses, monocle).
-- [ ] Procedural low-poly 3D models created for neckwear (scarf, lanyard, bowtie) and handheld accessories (rubber duck, stylus).
-- [ ] Wearables correctly mount to `headRef`, `torsoRef`, and arm refs in `CreatureModel.tsx`, following walking wobble, typing bobs, and TV-watching head rotations.
-- [ ] Procedural desk accessories created for plants (bonsai, succulent, cactus), desk toys (mini duck, Newton's cradle, robot), and custom keyboards (pastel, cyber RGB, retro beige).
-- [ ] Back partition wall renders framed curated posters and 3D sticky notes displaying editable user-typed text.
-- [ ] Interactive Wardrobe UI allows equipping and removing accessories with live 3D avatar turntable preview.
-- [ ] Desk Decorator panel allows customizing desk plants, toys, keyboards, posters, and sticky note text.
-- [ ] Socket.IO broadcasts update other clients in real time when wardrobe or desk decor changes.
-- [ ] `npm run lint`, `npm run typecheck`, `npm run build`, and all test suites pass with zero regressions.
+- [x] `shared/src/schemas/personalization.ts` defines finite, safe catalogs for headwear, eyewear, neckwear, handhelds, plants, toys, keyboards, posters, and sticky notes.
+- [x] Zod schemas strictly validate catalog IDs and reject arbitrary paths or URLs.
+- [x] SQLite database stores `wearables` JSON on `agents` table and `accessories` JSON on `desks` table with backward compatibility for existing records.
+- [x] Backend routes `PATCH /api/agents/:id/wearables` and `PATCH /api/desks/:id/accessories` update persistence and broadcast Socket.IO events.
+- [x] Procedural low-poly 3D models created for all catalog headwear (propeller cap, headphones, wizard hat, beanie, top hat) and eyewear (nerd glasses, visor, sunglasses, monocle).
+- [x] Procedural low-poly 3D models created for neckwear (scarf, lanyard, bowtie) and handheld accessories (rubber duck, stylus).
+- [x] Wearables correctly mount to `headRef`, `torsoRef`, and arm refs in `CreatureModel.tsx`, following walking wobble, typing bobs, and TV-watching head rotations.
+- [x] Procedural desk accessories created for plants (bonsai, succulent, cactus), desk toys (mini duck, Newton's cradle, robot), and custom keyboards (pastel, cyber RGB, retro beige).
+- [x] Back partition wall renders framed curated posters and 3D sticky notes displaying editable user-typed text.
+- [x] Interactive Wardrobe UI allows equipping and removing accessories with live 3D avatar turntable preview.
+- [x] Desk Decorator panel allows customizing desk plants, toys, keyboards, posters, and sticky note text.
+- [x] Socket.IO broadcasts update other clients in real time when wardrobe or desk decor changes.
+- [x] `npm run lint`, `npm run typecheck`, `npm run build`, and all test suites pass with zero regressions.

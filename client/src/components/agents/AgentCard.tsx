@@ -18,6 +18,7 @@ export interface AgentCardProps {
   onEdit: (agent: Agent) => void;
   onArchive: (agentId: string, options?: { confirmStop?: boolean }) => Promise<void>;
   onOpenTerminal: (agent: Agent) => void;
+  onOpenWardrobe?: (agent: Agent) => void;
 }
 
 export function AgentCard({
@@ -28,7 +29,8 @@ export function AgentCard({
   onStop,
   onEdit,
   onArchive,
-  onOpenTerminal
+  onOpenTerminal,
+  onOpenWardrobe
 }: AgentCardProps): React.ReactElement {
   const [isBusy, setIsBusy] = useState(false);
   const [confirmingRealStart, setConfirmingRealStart] = useState(false);
@@ -359,6 +361,17 @@ export function AgentCard({
           </div>
 
           <div className="agent-crud-controls">
+            {onOpenWardrobe && (
+              <button
+                type="button"
+                className="game-btn game-btn-sm game-btn-secondary"
+                onClick={() => onOpenWardrobe(agent)}
+                disabled={isBusy}
+                data-testid={`agent-wardrobe-btn-${agent.id}`}
+              >
+                👔 Wardrobe
+              </button>
+            )}
             <button
               type="button"
               className="game-btn game-btn-sm game-btn-secondary"

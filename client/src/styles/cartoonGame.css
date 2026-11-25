@@ -1219,3 +1219,381 @@ button.world-click-prompt:hover { background: #ffe8b8; }
   justify-content: space-between;
 }
 
+/* ==========================================================================
+   Phase 21.4: Creature Personalization & Desk Decorator UI
+   ========================================================================== */
+
+/* 3D Turntable Preview */
+.avatar-turntable-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-cartoon-sm);
+}
+
+.avatar-turntable-viewport {
+  width: 100%;
+  height: 220px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%);
+  border: 2px solid var(--border-soft);
+  cursor: grab;
+  position: relative;
+  touch-action: none;
+}
+
+.avatar-turntable-viewport:active {
+  cursor: grabbing;
+}
+
+.turntable-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  justify-content: center;
+}
+
+.turntable-slider {
+  flex: 1;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.turntable-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+}
+
+.turntable-fallback-avatar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.turntable-fallback-wearables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+/* Wardrobe Panel */
+.wardrobe-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.wardrobe-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.wardrobe-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.wardrobe-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.wardrobe-body-grid {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 768px) {
+  .wardrobe-body-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wardrobe-preview-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wardrobe-equipped-summary {
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  border: 2px solid var(--border-soft);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wardrobe-equipped-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wardrobe-selector-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wardrobe-category-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wardrobe-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--border-soft);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.wardrobe-tab-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.wardrobe-tab-active {
+  border-color: var(--border-strong);
+  background: var(--accent-primary);
+  color: #ffffff;
+  box-shadow: var(--shadow-cartoon-sm);
+}
+
+.wardrobe-items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.wardrobe-item-card {
+  border: 2px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.wardrobe-item-card:hover {
+  border-color: var(--border-strong);
+}
+
+.wardrobe-item-equipped {
+  border-color: var(--accent-primary);
+  background: #eef2ff;
+  box-shadow: var(--shadow-cartoon-sm);
+}
+
+.wardrobe-item-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.wardrobe-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 48px;
+}
+
+.wardrobe-item-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.wardrobe-item-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.wardrobe-footer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 2px solid var(--border-soft);
+}
+
+/* Desk Decorator Panel */
+.desk-decorator-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.desk-decorator-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.desk-decorator-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.desk-decorator-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.desk-decorator-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 640px) {
+  .desk-decorator-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.desk-decorator-sticky-section {
+  border: 2px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--bg-panel);
+}
+
+.sticky-section-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.sticky-editor-layout {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .sticky-editor-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sticky-editor-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sticky-textarea-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sticky-char-counter {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.sticky-color-swatches {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.sticky-color-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 2px solid var(--border-strong);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 14px;
+  transition: transform 0.1s ease;
+}
+
+.sticky-color-swatch:hover {
+  transform: scale(1.08);
+}
+
+.sticky-swatch-selected {
+  transform: scale(1.15);
+  box-shadow: var(--shadow-cartoon-sm);
+}
+
+.sticky-preview-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sticky-paper-card {
+  border: 2px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 12px;
+  min-height: 90px;
+  transform: rotate(1.2deg);
+  box-shadow: 3px 3px 0px rgba(0, 0, 0, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.sticky-paper-text {
+  margin: 0;
+  font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #1e293b;
+  word-break: break-word;
+}
+
+.desk-decorator-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 2px solid var(--border-soft);
+}
+
+

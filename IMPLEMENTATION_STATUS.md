@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** `P21` — Creature Personalization & Desk Accessories (`phases/P21-creature-personalization-desk-accessories.md`) — 3/4 sub-phases complete (`P21.1`, `P21.2`, `P21.3`)
-- **Last completed phase:** P21.3 — Desk Accessories, Custom Keyboards, Posters & 3D Sticky Notes (`phases/P21-creature-personalization-desk-accessories.md`) (2026-11-25)
-- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), P20 (`P20.1`–`P20.4`), P21.1, P21.2, and P21.3 complete
+- **Current phase:** `P21` — Creature Personalization & Desk Accessories (`phases/P21-creature-personalization-desk-accessories.md`) — complete (`P21.1`, `P21.2`, `P21.3`, `P21.4`)
+- **Last completed phase:** P21.4 — In-Game Customization UI & Real-Time Sync (Wardrobe & Desk Decorator) (`phases/P21-creature-personalization-desk-accessories.md`) (2026-11-25)
+- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), P20 (`P20.1`–`P20.4`), and P21 (`P21.1`–`P21.4`) complete
 - **Last verified commit:** `898e19e` — Breakroom TV camera pipeline and channel animation lifecycle fixes verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
@@ -243,9 +243,20 @@
   - Integrated `<DeskAccessoriesModel />` into `WorkstationModel` in `client/src/world/Room.tsx`, verifying changing desk accessories updates props dynamically without recreating the workstation Rapier collider tree.
   - Verified with 7/7 unit tests in `StickyNoteTexture.test.ts`, 11/11 scene mount tests in `deskAccessories.test.tsx`, zero TypeScript/ESLint errors, full Vitest run (66 test files, 507 passing tests), and Vite client production build.
 
+- **P21.4 — In-Game Customization UI & Real-Time Sync (Wardrobe & Desk Decorator):**
+  - Added `updateAgentWearables` (`PATCH /api/agents/:id/wearables`) and `updateDeskAccessories` (`PATCH /api/desks/:id/accessories`) methods to `CreatureApiClient` (`client/src/api/apiClient.ts`).
+  - Extended `SocketConnectionManager` (`client/src/realtime/socketManager.ts`) with listeners and subscription handlers for `agent:wearables_updated` and `desk:accessories_updated`.
+  - Built interactive 3D horizontal turntable preview component (`client/src/components/personalization/AvatarPreviewTurntable.tsx`) with pointer drag rotation, step rotate buttons (`⟲`, `⟳`), angle slider (`0°..360°`), and WebGL fallback rendering.
+  - Built `WardrobePanel` (`client/src/components/personalization/WardrobePanel.tsx`) featuring category navigation tabs (`[🎩 Headwear]`, `[👓 Eyewear]`, `[🧣 Neckwear]`, `[🦆 Handheld]`), item grid cards with icons, names, and Equip/Remove toggles, currently equipped summary pills, reset outfit, and save outfit action buttons.
+  - Built `DeskDecoratorPanel` (`client/src/components/personalization/DeskDecoratorPanel.tsx`) with slot pickers for desk plants, desk toys, mechanical keyboard themes, and wall posters, plus an editable 3D sticky note editor with character counter (`0 / 120`), 4 pastel swatches (`#fef08a`, `#bae6fd`, `#fbcfe8`, `#bbf7d0`), live 2D sticky note preview, reset, and one-click "Apply to Desk" action.
+  - Integrated Wardrobe modal into `AgentManagementView` and `AgentCard` (`👔 Wardrobe` button), and allowed dressing new creatures directly inside `HiringView` before recruiting.
+  - Added "🎨 Customize Desk Decor" action trigger to in-world workstation inspection (`SlideOverPanel` desk panel and `InteractionLayer.tsx`), wiring real-time Socket.IO event updates into the client store.
+  - Added full cartoon visual styling in `client/src/styles/cartoonGame.css` and verified with comprehensive unit and integration tests (`client/src/components/personalization/personalizationUI.test.tsx`, 12/12 passing).
+  - Verified all acceptance criteria pass with zero TypeScript errors, zero ESLint errors, full Vitest run (67 test files, 519 passing tests), and production client build.
+
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. Implement **Phase 21.4**: In-Game Customization UI & Real-Time Sync (Wardrobe & Desk Decorator) (`phases/P21-creature-personalization-desk-accessories.md`).
+1. Await next phase specification or user instructions. Phase 21 (`P21.1`–`P21.4`) is complete.

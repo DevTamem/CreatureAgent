@@ -5,7 +5,8 @@ import {
   type ApprovedProfileId,
   type CreateAgentDto,
   type Desk,
-  type PublicAppConfig
+  type PublicAppConfig,
+  type CreatureWearables
 } from '@creature/shared';
 import {
   CREATURE_SPECIES_CATALOG,
@@ -14,6 +15,8 @@ import {
   resolveCreatureAppearance,
   ROLE_PRESETS
 } from '../../domain/creatures.js';
+import { DEFAULT_CREATURE_WEARABLES } from '../../world/workstationBinding.js';
+import { WardrobePanel } from '../personalization/WardrobePanel.js';
 import type { StartAgentRequestDto } from '../../api/apiClient.js';
 import {
   handleFormBlurCapture,
@@ -31,6 +34,7 @@ export interface HiringViewProps {
   onHired?: (agent: Agent) => void;
   onStartAgent?: (id: string, options?: StartAgentRequestDto) => Promise<void>;
   onOpenTerminal?: (agent: Agent) => void;
+  onUpdateWearables?: (id: string, wearables: CreatureWearables) => Promise<Agent>;
 }
 
 export function HiringView({
@@ -42,7 +46,8 @@ export function HiringView({
   initialDeskId = null,
   onHired,
   onStartAgent,
-  onOpenTerminal
+  onOpenTerminal,
+  onUpdateWearables
 }: HiringViewProps): React.ReactElement {
   const allowedRoots = config?.allowedWorkspaceRoots?.length
     ? config.allowedWorkspaceRoots
@@ -59,6 +64,8 @@ export function HiringView({
   const [selectedRoot, setSelectedRoot] = useState<string>(allowedRoots[0]);
   const [subFolder, setSubFolder] = useState<string>('default');
   const [deskId, setDeskId] = useState<string>(initialDeskId ?? '');
+  const [wearables, setWearables] = useState<CreatureWearables>(DEFAULT_CREATURE_WEARABLES);
+  const [showWardrobe, setShowWardrobe] = useState(false);
 
   useEffect(() => {
     if (initialDeskId !== undefined && initialDeskId !== null) {
@@ -116,6 +123,19 @@ export function HiringView({
           personality: personalityNote.trim()
         }
       });
+      if (
+        onUpdateWearables &&
+        (wearables.headwear !== 'none' ||
+          wearables.eyewear !== 'none' ||
+          wearables.neckwear !== 'none' ||
+          wearables.handheld !== 'none')
+      ) {
+        try {
+          await onUpdateWearables(hired.id, wearables);
+        } catch {
+          /* non-blocking */
+        }
+      }
       setLastHired(hired);
       setName('');
       onHired?.(hired);
@@ -322,6 +342,28 @@ export function HiringView({
                 {role} • {currentAppearance?.label} • Profile: <code>{profileId}</code>
               </p>
             </div>
+          </div>
+
+          {/* Wardrobe Customization Section (P21.4) */}
+          <div className="hiring-wardrobe-toggle-box" style={{ marginTop: '16px' }}>
+            <button
+              type="button"
+              className="game-btn game-btn-sm game-btn-secondary"
+              onClick={() => setShowWardrobe(!showWardrobe)}
+              data-testid="hiring-wardrobe-toggle"
+            >
+              {showWardrobe ? '▲ Hide Wardrobe Studio' : '👔 Dress Creature (Wardrobe & Accessories) ▼'}
+            </button>
+            {showWardrobe && (
+              <div className="hiring-wardrobe-container" data-testid="hiring-wardrobe-container" style={{ marginTop: '12px' }}>
+                <WardrobePanel
+                  speciesId={selectedSpeciesId}
+                  appearanceId={selectedAppearanceId}
+                  initialWearables={wearables}
+                  onChange={(w) => setWearables(w)}
+                />
+              </div>
+            )}
           </div>
         </div>
 
