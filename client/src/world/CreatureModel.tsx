@@ -1,10 +1,18 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
-import type {
-  CreaturePostureSpec,
-  CreatureSpeciesVisualSpec
+import type { CreatureWearables as CreatureWearablesType } from '@creature/shared';
+import {
+  resolveCreatureWearables,
+  type CreaturePostureSpec,
+  type CreatureSpeciesVisualSpec
 } from './workstationBinding.js';
+import {
+  CreatureHeadwear,
+  CreatureEyewear,
+  CreatureNeckwear,
+  CreatureHandheld
+} from './personalization/CreatureWearables.js';
 import type { Vec3 } from './worldConfig.js';
 import { BREAKROOM_TV } from './worldConfig.js';
 import { blinkOpenness, lookAroundYaw, questionPulse, seedFromId } from './feedback.js';
@@ -25,6 +33,7 @@ export interface CreatureModelProps {
   rotationRad: number;
   speciesVisuals: CreatureSpeciesVisualSpec;
   posture: CreaturePostureSpec;
+  wearables?: CreatureWearablesType;
   autonomousState?: CreatureAutonomousState;
   breakroomPosture?: BreakroomActivityPosture | null;
   targetNodeId?: NavNodeId;
@@ -44,6 +53,7 @@ export function CreatureModel({
   rotationRad,
   speciesVisuals,
   posture,
+  wearables,
   autonomousState = 'WORKING',
   breakroomPosture = null,
   targetNodeId,
@@ -62,6 +72,8 @@ export function CreatureModel({
   const leftEyeRef = useRef<THREE.Mesh>(null);
   const rightEyeRef = useRef<THREE.Mesh>(null);
   const seed = seedFromId(agentId);
+  const effectiveWearables = resolveCreatureWearables(wearables);
+  const isComponentWalking = autonomousState === 'TRANSITIONING';
 
   const { primaryColor, surfaceColor, earStyle, tailStyle, hasWings, hasBeak, hasHeadProp } =
     speciesVisuals;
@@ -102,13 +114,16 @@ export function CreatureModel({
       root.userData.breakroomPosture = activeBreakroomPosture;
       root.userData.isOnPatio = isOnPatio;
       root.userData.isLeaning = isLeaning;
-      root.userData.hasCoffeeMug = isBreakroom || isOnPatio;
+      root.userData.hasCoffeeMug =
+        effectiveWearables.handheld === 'none' && (isBreakroom || isOnPatio);
       root.userData.isWalking = isWalking;
       root.userData.tvChannelId = tvChannelId;
+      root.userData.wearables = effectiveWearables;
     }
 
     if (mug) {
-      mug.visible = isBreakroom || isOnPatio;
+      mug.visible =
+        effectiveWearables.handheld === 'none' && (isBreakroom || isOnPatio);
     }
 
     // Blinking runs in every state (alive, not state-specific); synchronized when watching TV in the Breakroom.
@@ -285,8 +300,11 @@ export function CreatureModel({
         breakroomPosture,
         isOnPatio: isPatioNodeId(targetNodeId),
         isLeaning: breakroomPosture === 'leaning',
-        hasCoffeeMug: autonomousState === 'IDLE_BREAKROOM' || isPatioNodeId(targetNodeId),
-        isWalking: autonomousState === 'TRANSITIONING'
+        hasCoffeeMug:
+          effectiveWearables.handheld === 'none' &&
+          (autonomousState === 'IDLE_BREAKROOM' || isPatioNodeId(targetNodeId)),
+        isWalking: autonomousState === 'TRANSITIONING',
+        wearables: effectiveWearables
       }}
     >
       {/* Articulated lower legs (seated on chair/beanbag or walking along waypoints) */}
@@ -375,6 +393,12 @@ export function CreatureModel({
           </>
         )}
 
+        {/* Neckwear Wearable Socket */}
+        <CreatureNeckwear
+          neckwear={effectiveWearables.neckwear}
+          isWalking={isComponentWalking}
+        />
+
         {/* Left Arm */}
         <group
           ref={leftArmRef}
@@ -405,12 +429,18 @@ export function CreatureModel({
             <sphereGeometry args={[0.055, 6, 5]} />
             <meshStandardMaterial color={surfaceColor} flatShading />
           </mesh>
+          {/* Handheld Wearable Socket */}
+          <CreatureHandheld handheld={effectiveWearables.handheld} />
+
           {/* Held Breakroom Espresso / Patio Tea Mug */}
           <group
             ref={coffeeMugRef}
             position={[0, -0.24, 0.055]}
             rotation={[Math.PI / 2, 0, 0]}
-            visible={autonomousState === 'IDLE_BREAKROOM' || isPatioNodeId(targetNodeId)}
+            visible={
+              effectiveWearables.handheld === 'none' &&
+              (autonomousState === 'IDLE_BREAKROOM' || isPatioNodeId(targetNodeId))
+            }
             name={`world-creature-mug-${agentId}`}
             userData={{
               testId: `world-creature-mug-${agentId}`,
@@ -478,6 +508,17 @@ export function CreatureModel({
               </mesh>
             </group>
           )}
+
+          {/* Eyewear Wearable Socket */}
+          <CreatureEyewear eyewear={effectiveWearables.eyewear} />
+
+          {/* Headwear Wearable Socket */}
+          <CreatureHeadwear
+            headwear={effectiveWearables.headwear}
+            earStyle={earStyle}
+            isWalking={isComponentWalking}
+            isWorking={posture.status === 'working'}
+          />
 
           {/* Species-specific Ears / Horns / Gills / Antenna */}
           {earStyle === 'fox_pointed' && (
@@ -579,8 +620,8 @@ export function CreatureModel({
             </group>
           )}
 
-          {/* Zen Capybara Yuzu Citrus Head Prop */}
-          {hasHeadProp && (
+          {/* Zen Capybara Yuzu Citrus Head Prop (hidden when wearing headwear) */}
+          {hasHeadProp && effectiveWearables.headwear === 'none' && (
             <group position={[0, 0.22, 0.02]}>
               <mesh>
                 <sphereGeometry args={[0.055, 8, 6]} />

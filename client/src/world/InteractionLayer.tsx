@@ -190,6 +190,7 @@ export function WorldCreatures({
         visualStatus: NonNullable<BoundWorkstation['visualStatus']>;
         posture: NonNullable<BoundWorkstation['posture']>;
         speciesVisuals: NonNullable<BoundWorkstation['speciesVisuals']>;
+        wearables: NonNullable<BoundWorkstation['wearables']>;
         presentation: NonNullable<BoundWorkstation['presentation']>;
       } =>
         Boolean(
@@ -198,6 +199,7 @@ export function WorldCreatures({
             b.visualStatus &&
             b.posture &&
             b.speciesVisuals &&
+            b.wearables &&
             b.presentation
         )
     );
@@ -321,8 +323,16 @@ export function WorldCreatures({
   return (
     <>
       {occupied.map((item, idx) => {
-        const { agent, seatPosition, headPosition, rotationRad, posture, speciesVisuals, presentation } =
-          item;
+        const {
+          agent,
+          seatPosition,
+          headPosition,
+          rotationRad,
+          posture,
+          speciesVisuals,
+          presentation,
+          wearables
+        } = item;
         const liveNav = navMapRef.current.get(agent.id);
         const autonomousState =
           navStateByAgent[agent.id]?.state ?? liveNav?.state ?? 'WORKING';
@@ -353,6 +363,7 @@ export function WorldCreatures({
               rotationRad={rotationRad}
               speciesVisuals={speciesVisuals}
               posture={posture}
+              wearables={wearables ?? agent.wearables}
               autonomousState={autonomousState}
               breakroomPosture={breakroomPosture}
               targetNodeId={targetNodeId}
