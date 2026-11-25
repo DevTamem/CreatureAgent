@@ -12,6 +12,10 @@ import {
 } from '../domain/creatures.js';
 import { deskLocalToWorld } from './interaction.js';
 import { describeAgent, type AgentPresentation } from './presentation.js';
+import {
+  type LockScreenBackgroundTheme,
+  resolveLockScreenTheme
+} from './lockScreenTexture.js';
 import { resolveWorkstations, WORKSTATIONS, type Vec3, type Workstation } from './worldConfig.js';
 
 export type WorkstationScreenState = 'vacant' | VisualAgentStatus;
@@ -24,6 +28,8 @@ export interface ScreenVisualSpec {
   emissiveIntensity: number;
   ledColor: string;
   hasWallpaper: boolean;
+  hasLockScreen: boolean;
+  lockScreenTheme?: LockScreenBackgroundTheme;
   hasScrollingText: boolean;
   hasWaitingPrompt: boolean;
   hasCompletionBanner: boolean;
@@ -154,7 +160,10 @@ export function resolveCreatureWearables(
 /**
  * Returns the monitor screen visual specification for a vacant or occupied workstation.
  */
-export function getScreenVisualSpec(state: WorkstationScreenState): ScreenVisualSpec {
+export function getScreenVisualSpec(
+  state: WorkstationScreenState,
+  options?: { lockScreenTheme?: LockScreenBackgroundTheme }
+): ScreenVisualSpec {
   switch (state) {
     case 'vacant':
       return {
@@ -165,6 +174,7 @@ export function getScreenVisualSpec(state: WorkstationScreenState): ScreenVisual
         emissiveIntensity: 0,
         ledColor: '#495057',
         hasWallpaper: false,
+        hasLockScreen: false,
         hasScrollingText: false,
         hasWaitingPrompt: false,
         hasCompletionBanner: false,
@@ -179,6 +189,7 @@ export function getScreenVisualSpec(state: WorkstationScreenState): ScreenVisual
         emissiveIntensity: 0.75,
         ledColor: '#38bdf8',
         hasWallpaper: false,
+        hasLockScreen: false,
         hasScrollingText: true,
         hasWaitingPrompt: false,
         hasCompletionBanner: false,
@@ -193,6 +204,7 @@ export function getScreenVisualSpec(state: WorkstationScreenState): ScreenVisual
         emissiveIntensity: 0.7,
         ledColor: '#f59e0b',
         hasWallpaper: false,
+        hasLockScreen: false,
         hasScrollingText: false,
         hasWaitingPrompt: true,
         hasCompletionBanner: false,
@@ -207,6 +219,7 @@ export function getScreenVisualSpec(state: WorkstationScreenState): ScreenVisual
         emissiveIntensity: 0.75,
         ledColor: '#10b981',
         hasWallpaper: false,
+        hasLockScreen: false,
         hasScrollingText: false,
         hasWaitingPrompt: false,
         hasCompletionBanner: true,
@@ -221,6 +234,7 @@ export function getScreenVisualSpec(state: WorkstationScreenState): ScreenVisual
         emissiveIntensity: 0.8,
         ledColor: '#ef4444',
         hasWallpaper: false,
+        hasLockScreen: false,
         hasScrollingText: false,
         hasWaitingPrompt: false,
         hasCompletionBanner: false,
@@ -236,6 +250,8 @@ export function getScreenVisualSpec(state: WorkstationScreenState): ScreenVisual
         emissiveIntensity: 0.45,
         ledColor: '#52b788',
         hasWallpaper: true,
+        hasLockScreen: true,
+        lockScreenTheme: options?.lockScreenTheme,
         hasScrollingText: false,
         hasWaitingPrompt: false,
         hasCompletionBanner: false,
@@ -521,7 +537,8 @@ export function bindWorkstationsToBackend(
     }
 
     const visualStatus = deriveVisualAgentStatus(matchedAgent, tasks);
-    const screen = getScreenVisualSpec(visualStatus);
+    const lockScreenTheme = resolveLockScreenTheme(ws.deskId);
+    const screen = getScreenVisualSpec(visualStatus, { lockScreenTheme });
     const posture = getCreaturePostureSpec(visualStatus);
     const speciesVisuals = getCreatureSpeciesVisualSpec(
       matchedAgent.speciesId,

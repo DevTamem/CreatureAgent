@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, CylinderCollider, RigidBody, interactionGroups } from '@react-three/rapier';
 import { Html } from '@react-three/drei';
@@ -29,6 +29,11 @@ import {
   type BoundWorkstation,
   type ScreenVisualSpec
 } from './workstationBinding.js';
+import {
+  createLockScreenTexture,
+  resolveLockScreenTheme,
+  type LockScreenBackgroundTheme
+} from './lockScreenTexture.js';
 import { DeskAccessoriesModel } from './personalization/DeskAccessories.js';
 import {
   CEILING_PENDANTS,
@@ -397,14 +402,50 @@ export function Plant({ def }: { def: PlanterDef }): React.JSX.Element {
 const CODE_LINE_WIDTHS = [0.46, 0.34, 0.5, 0.28] as const;
 const CODE_LINE_BASE_Y = [0.1, 0.03, -0.04, -0.11] as const;
 
+function LockScreenMonitorSurface({
+  theme,
+  deskId
+}: {
+  theme?: LockScreenBackgroundTheme;
+  deskId?: string;
+}): React.JSX.Element {
+  const resolvedTheme = theme ?? resolveLockScreenTheme(deskId);
+  const manager = useMemo(() => createLockScreenTexture(resolvedTheme), [resolvedTheme]);
+
+  useFrame(() => {
+    manager.tick();
+  });
+
+  useEffect(() => {
+    return () => {
+      manager.dispose();
+    };
+  }, [manager]);
+
+  return (
+    <mesh>
+      <planeGeometry args={[0.62, 0.37]} />
+      <meshStandardMaterial
+        map={manager.texture}
+        emissiveMap={manager.texture}
+        emissive="#ffffff"
+        emissiveIntensity={0.65}
+        roughness={0.25}
+      />
+    </mesh>
+  );
+}
+
 function MonitorScreenSurface({
   screen,
   zOffset,
-  flipY = false
+  flipY = false,
+  deskId
 }: {
   screen: ScreenVisualSpec;
   zOffset: number;
   flipY?: boolean;
+  deskId?: string;
 }): React.JSX.Element {
   const shimmerGroupRef = useRef<THREE.Group>(null);
   const promptCursorRef = useRef<THREE.Mesh>(null);
@@ -428,20 +469,25 @@ function MonitorScreenSurface({
   });
 
   const overlayZ = zOffset > 0 ? 0.003 : -0.003;
+  const isLockScreen = screen.state === 'idle' || Boolean(screen.hasLockScreen);
 
   return (
     <group position={[0, 0, zOffset]} rotation={[0, flipY ? Math.PI : 0, 0]}>
-      <mesh>
-        <planeGeometry args={[0.62, 0.37]} />
-        <meshStandardMaterial
-          color={screen.baseColor}
-          emissive={screen.emissiveColor}
-          emissiveIntensity={screen.emissiveIntensity}
-        />
-      </mesh>
+      {isLockScreen ? (
+        <LockScreenMonitorSurface theme={screen.lockScreenTheme} deskId={deskId} />
+      ) : (
+        <mesh>
+          <planeGeometry args={[0.62, 0.37]} />
+          <meshStandardMaterial
+            color={screen.baseColor}
+            emissive={screen.emissiveColor}
+            emissiveIntensity={screen.emissiveIntensity}
+          />
+        </mesh>
+      )}
 
-      {/* Idle Cartoon Wallpaper: pastel sun & rolling hill */}
-      {screen.hasWallpaper && (
+      {/* Fallback Idle Cartoon Wallpaper (if not lock screen) */}
+      {screen.hasWallpaper && !isLockScreen && (
         <group position={[0, 0, overlayZ]}>
           <mesh position={[-0.16, 0.08, 0]}>
             <circleGeometry args={[0.055, 12]} />
@@ -543,18 +589,19 @@ export function WorkstationModel({
       <Box size={[0.08, 0.2, 0.08]} position={[0, h + 0.1, 0.05]} color={PALETTE.monitor} />
       <Box size={[0.7, 0.45, 0.05]} position={[0, h + 0.4, 0.05]} color={PALETTE.monitor} />
 
-      {/* Monitor screens: creature side (-Z) and back/player side (+Z) */}
+      {/* Monitor screen: creature side (-Z) */}
       <group
         position={[0, h + 0.4, 0.05]}
         name={`world-monitor-${ws.deskId}`}
         userData={{
           testId: `world-monitor-${ws.deskId}`,
           screenState: screen.state,
-          lit: screen.lit
+          lit: screen.lit,
+          hasLockScreen: Boolean(screen.hasLockScreen),
+          lockScreenTheme: screen.lockScreenTheme ?? resolveLockScreenTheme(ws.deskId)
         }}
       >
-        <MonitorScreenSurface screen={screen} zOffset={-0.028} flipY />
-        <MonitorScreenSurface screen={screen} zOffset={0.028} />
+        <MonitorScreenSurface screen={screen} zOffset={-0.028} flipY deskId={ws.deskId} />
         {/* Power LED indicator on lower-right bezel from creature's perspective (-X, -Z) */}
         <mesh position={[-0.28, -0.19, -0.028]}>
           <sphereGeometry args={[0.014, 6, 5]} />
