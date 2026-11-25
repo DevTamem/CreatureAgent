@@ -3,9 +3,9 @@
 > Keep this checkpoint concise and factual. Update after every coding session. Never mark a phase complete unless its acceptance criteria and required checks actually pass.
 
 ## Current state
-- **Current phase:** `P21` — Creature Personalization & Desk Accessories (`phases/P21-creature-personalization-desk-accessories.md`) — 2/4 sub-phases complete (`P21.1`, `P21.2`)
-- **Last completed phase:** P21.2 — Procedural 3D Creature Wearables & Character Rig Sockets (`phases/P21-creature-personalization-desk-accessories.md`) (2026-11-25)
-- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), P20 (`P20.1`–`P20.4`), P21.1, and P21.2 complete
+- **Current phase:** `P21` — Creature Personalization & Desk Accessories (`phases/P21-creature-personalization-desk-accessories.md`) — 3/4 sub-phases complete (`P21.1`, `P21.2`, `P21.3`)
+- **Last completed phase:** P21.3 — Desk Accessories, Custom Keyboards, Posters & 3D Sticky Notes (`phases/P21-creature-personalization-desk-accessories.md`) (2026-11-25)
+- **Overall status:** MVP (`P00`–`P17`), P18 (`P18.1`–`P18.4`), P19 (`P19.1`–`P19.4`), P20 (`P20.1`–`P20.4`), P21.1, P21.2, and P21.3 complete
 - **Last verified commit:** `898e19e` — Breakroom TV camera pipeline and channel animation lifecycle fixes verified via lint, typecheck, build, and Vitest suites (2026-11-19)
 
 ## Fixed decisions
@@ -229,9 +229,23 @@
   - Updated `InteractionLayer.tsx` to bind agent wearables into 3D creature models.
   - Verified with 15/15 unit and R3F scene mounting tests in `client/src/world/personalization/creatureWearables.test.tsx`, plus full client test suite (21 test files, 184 passing tests) and production build.
 
+- **P21.3 — Desk Accessories, Custom Keyboards, Posters & 3D Sticky Notes:**
+  - Defined standard local mount coordinates (`DESK_ANCHORS`) in `client/src/world/worldConfig.ts` for plant (`[-0.6, 0.75, -0.25]`), toy (`[0.6, 0.75, -0.25]`), keyboard (`[0, 0.75, 0.18]`), poster (`[0, 1.45, -0.42]`), and sticky note (`[0.45, 1.25, -0.41]`).
+  - Added `DEFAULT_DESK_ACCESSORIES` and `resolveDeskAccessories` helper in `client/src/world/workstationBinding.ts`, and extended `BoundWorkstation` with `accessories: DeskAccessories` resolved authoritatively from backend desk records with safe fallbacks.
+  - Built dynamic HTML5 2D offscreen canvas drawing and wrapping engine (`wrapStickyNoteText`, `renderStickyNoteToContext`, and `StickyNoteTextureManager` / `createStickyNoteTexture`) in `client/src/world/personalization/StickyNoteTexture.ts`, handling up to 4 lines of word-wrapped cartoon typography, character-breaking for long words, ellipsis truncation, pastel backgrounds (`#fef08a`, `#bae6fd`, `#fbcfe8`, `#bbf7d0`), and `THREE.CanvasTexture` lifecycle disposal.
+  - Implemented procedural wall poster canvas texture generator (`getPosterTexture` in `client/src/world/personalization/posterTextures.ts`) for curated catalog artwork: `code_or_die` (high-contrast pixel skull and green terminal prompt), `git_push` (ruby red minimalist Keep Calm typography), `pixel_mountains` (low-poly sunset gradient and dark peaks), and `coffee_syntax` (steaming mug silhouette with code snippet).
+  - Built low-poly procedural R3F components (`DeskPlantSlot`, `DeskToySlot`, `DeskKeyboardSlot`, `DeskPosterSlot`, `DeskStickyNoteSlot`, and composite `DeskAccessories` / `DeskAccessoriesModel`) in `client/src/world/personalization/DeskAccessories.tsx`:
+    - Plants: `bonsai_tree` (shallow ceramic pot, gnarled trunk, 3 emerald foliage spheres), `succulent_pot` (hexagonal saucer, rosette of fleshy turquoise leaves), `cactus_terrace` (terracotta pot, ribbed column cactus, side arms, pink blossom), and `terrarium_globe` (translucent glass sphere, slate pebbles, moss mound, crystal).
+    - Toys: `mini_duck` (yellow debugging mascot with orange beak), `newtons_cradle` (chrome arch frame, 5 suspended metallic ball bearings), `retro_robot` (tin-toy robot with glowing yellow eyes, antenna, and boxy limbs), and `lava_lamp` (metallic base/cap, translucent bottle, glowing wax blobs).
+    - Keyboards: `default_office` (matte dark office keyboard), `pastel_mechanical` (lavender chassis with mint and cream keycap rows), `cyber_rgb_split` (angled split ergonomics with cyan and magenta glowing RGB perimeter underglow), and `retro_beige_terminal` (1980s mechanical beige chassis with stepped keycaps, numpad block, and red badge).
+    - Curated Posters: framed `0.5m × 0.7m` partition wall artwork with cached procedural textures.
+    - 3D Sticky Notes: `0.18m × 0.18m` paper square mounted with a `0.05 rad` tilt, bound to the live canvas texture.
+  - Integrated `<DeskAccessoriesModel />` into `WorkstationModel` in `client/src/world/Room.tsx`, verifying changing desk accessories updates props dynamically without recreating the workstation Rapier collider tree.
+  - Verified with 7/7 unit tests in `StickyNoteTexture.test.ts`, 11/11 scene mount tests in `deskAccessories.test.tsx`, zero TypeScript/ESLint errors, full Vitest run (66 test files, 507 passing tests), and Vite client production build.
+
 ## Blockers / known issues
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. Implement **Phase 21.3**: Desk Accessories, Custom Keyboards, Posters & 3D Sticky Notes (`phases/P21-creature-personalization-desk-accessories.md`).
+1. Implement **Phase 21.4**: In-Game Customization UI & Real-Time Sync (Wardrobe & Desk Decorator) (`phases/P21-creature-personalization-desk-accessories.md`).

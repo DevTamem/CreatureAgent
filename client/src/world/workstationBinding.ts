@@ -4,7 +4,7 @@
  * anatomy specs, 5 truthful visual postures, and workstation monitor screen states.
  * Zero Three.js or React imports so all domain/visual bindings are unit-testable in Node.
  */
-import type { Agent, CreatureWearables, Desk, Task } from '@creature/shared';
+import type { Agent, CreatureWearables, Desk, DeskAccessories, Task } from '@creature/shared';
 import {
   deriveVisualAgentStatus,
   resolveCreatureAppearance,
@@ -94,11 +94,40 @@ export interface BoundWorkstation {
   posture: CreaturePostureSpec | null;
   speciesVisuals: CreatureSpeciesVisualSpec | null;
   wearables: CreatureWearables | null;
+  accessories: DeskAccessories;
   presentation: AgentPresentation | null;
   seatPosition: Vec3;
   headPosition: Vec3;
   /** Y rotation in radians so the seated creature faces the desktop monitor (+Z in desk local space). */
   rotationRad: number;
+}
+
+export const DEFAULT_DESK_ACCESSORIES: DeskAccessories = {
+  plant: 'none',
+  toy: 'none',
+  keyboard: 'default_office',
+  poster: 'none',
+  stickyNote: undefined
+};
+
+/**
+ * Resolves desk accessories with complete backward compatibility and safe fallback defaults.
+ */
+export function resolveDeskAccessories(
+  accessories?: Partial<DeskAccessories> | null
+): DeskAccessories {
+  return {
+    plant: accessories?.plant ?? 'none',
+    toy: accessories?.toy ?? 'none',
+    keyboard: accessories?.keyboard ?? 'default_office',
+    poster: accessories?.poster ?? 'none',
+    stickyNote: accessories?.stickyNote
+      ? {
+          text: accessories.stickyNote.text ?? '',
+          color: accessories.stickyNote.color ?? '#fef08a'
+        }
+      : undefined
+  };
 }
 
 export const DEFAULT_CREATURE_WEARABLES: CreatureWearables = {
@@ -470,6 +499,8 @@ export function bindWorkstationsToBackend(
     const headPosition = deskLocalToWorld(ws, [0, 1.85, -0.9]);
     const rotationRad = (ws.rotationDeg * Math.PI) / 180;
 
+    const accessories = resolveDeskAccessories(deskMeta?.accessories ?? ws.accessories);
+
     if (!matchedAgent) {
       return {
         ws,
@@ -481,6 +512,7 @@ export function bindWorkstationsToBackend(
         posture: null,
         speciesVisuals: null,
         wearables: null,
+        accessories,
         presentation: null,
         seatPosition,
         headPosition,
@@ -508,6 +540,7 @@ export function bindWorkstationsToBackend(
       posture,
       speciesVisuals,
       wearables,
+      accessories,
       presentation,
       seatPosition,
       headPosition,

@@ -2,7 +2,7 @@
  * 3D world conventions (see docs/3d-world-conventions.md).
  * 1 unit = 1 meter, Y-up. Pure data/logic only - no three.js imports so it is unit-testable in node.
  */
-import type { Desk } from '@creature/shared';
+import type { Desk, DeskAccessories } from '@creature/shared';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -427,17 +427,29 @@ export interface Workstation {
   interactionAnchor: Vec3;
   interactionRadius: number;
   assignedAgentId?: string | null;
+  accessories?: DeskAccessories;
 }
 
 export const DESK_DIMENSIONS = { width: 1.4, depth: 0.7, height: 0.75 } as const;
 export const INTERACTION_RADIUS = 1.8;
+
+/**
+ * Standard local mount positions for desk surface anchors (Phase 21.3).
+ */
+export const DESK_ANCHORS = {
+  plant: [-0.6, 0.75, -0.25],       // Top-left corner
+  toy: [0.6, 0.75, -0.25],          // Top-right corner
+  keyboard: [0, 0.75, 0.18],         // Front-center typing area
+  poster: [0, 1.45, -0.42],          // Back partition wall
+  stickyNote: [0.45, 1.25, -0.41]    // Back partition right section
+} as const;
 
 export function makeWorkstation(
   deskId: string,
   x: number,
   z: number,
   rotationDeg: number,
-  extra?: { name?: string; assignedAgentId?: string | null }
+  extra?: { name?: string; assignedAgentId?: string | null; accessories?: DeskAccessories }
 ): Workstation {
   const rad = (rotationDeg * Math.PI) / 180;
   // Local +Z (player side) rotated about Y.
@@ -451,7 +463,8 @@ export function makeWorkstation(
     seatAnchor: [x - fx * 0.9, 0, z - fz * 0.9],
     interactionAnchor: [x + fx * 1.2, 0, z + fz * 1.2],
     interactionRadius: INTERACTION_RADIUS,
-    assignedAgentId: extra?.assignedAgentId ?? null
+    assignedAgentId: extra?.assignedAgentId ?? null,
+    accessories: extra?.accessories
   };
 }
 
@@ -505,7 +518,8 @@ export function resolveWorkstations(desks?: readonly Desk[]): Workstation[] {
     resolved.push(
       makeWorkstation(persisted.id, x, z, rot, {
         name: persisted.name,
-        assignedAgentId: persisted.assignedAgentId ?? null
+        assignedAgentId: persisted.assignedAgentId ?? null,
+        accessories: persisted.accessories
       })
     );
   }
@@ -520,7 +534,8 @@ export function resolveWorkstations(desks?: readonly Desk[]): Workstation[] {
     resolved.push(
       makeWorkstation(d.id, x, z, rot, {
         name: d.name,
-        assignedAgentId: d.assignedAgentId ?? null
+        assignedAgentId: d.assignedAgentId ?? null,
+        accessories: d.accessories
       })
     );
   }
