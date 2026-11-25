@@ -12,7 +12,7 @@ import type {
   DeskStickyNote,
   DeskToy
 } from '@creature/shared';
-import { DESK_ANCHORS } from '../worldConfig.js';
+import { DESK_ANCHORS, type Workstation } from '../worldConfig.js';
 import { resolveDeskAccessories } from '../workstationBinding.js';
 import { getPosterTexture } from './posterTextures.js';
 import { createStickyNoteTexture } from './StickyNoteTexture.js';
@@ -467,15 +467,96 @@ export function DeskKeyboardSlot({
 /*                                Wall Posters                                */
 /* -------------------------------------------------------------------------- */
 
-export function DeskPosterSlot({ poster }: { poster: DeskPoster }): React.JSX.Element | null {
+/**
+ * Calculates world-space position and rotation to pin workstation posters cleanly
+ * against the office walls instead of floating in front of workstations.
+ */
+export function getWorkstationPosterWallTransform(ws: Workstation): {
+  position: [number, number, number];
+  rotation: [number, number, number];
+} {
+  switch (ws.deskId) {
+    case 'desk-1':
+      // Solid north wall section behind desk-1 (west of window at X = -4)
+      return { position: [-5.8, 1.85, -5.96], rotation: [0, 0, 0] };
+    case 'desk-2':
+      // Solid north wall section east of patio doorway (between doorway and east window)
+      return { position: [2.05, 1.85, -5.96], rotation: [0, 0, 0] };
+    case 'desk-3':
+      // Solid north wall section east of window at X = 4
+      return { position: [5.8, 1.85, -5.96], rotation: [0, 0, 0] };
+    case 'desk-4':
+      // South wall section directly behind desk-4 (facing into office -Z)
+      return { position: [-4.0, 1.85, 5.96], rotation: [0, Math.PI, 0] };
+    default: {
+      const [x, , z] = ws.position;
+      const dNorth = Math.abs(z - (-6));
+      const dSouth = Math.abs(z - 6);
+      const dWest = Math.abs(x - (-7));
+      const dEast = Math.abs(x - 7);
+      const minD = Math.min(dNorth, dSouth, dWest, dEast);
+
+      if (minD === dNorth) {
+        return { position: [Math.max(-6.2, Math.min(6.2, x)), 1.85, -5.96], rotation: [0, 0, 0] };
+      } else if (minD === dSouth) {
+        return { position: [Math.max(-6.2, Math.min(6.2, x)), 1.85, 5.96], rotation: [0, Math.PI, 0] };
+      } else if (minD === dWest) {
+        return { position: [-6.96, 1.85, Math.max(-5.2, Math.min(5.2, z))], rotation: [0, Math.PI / 2, 0] };
+      } else {
+        return { position: [6.96, 1.85, Math.max(-5.2, Math.min(5.2, z))], rotation: [0, -Math.PI / 2, 0] };
+      }
+    }
+  }
+}
+
+/**
+ * Resolves local transform within the workstation group so the poster sits pinned
+ * on the office wall in world space. Falls back to default anchor when workstation is omitted.
+ */
+export function resolvePosterLocalTransform(ws?: Workstation): {
+  position: readonly [number, number, number];
+  rotation: readonly [number, number, number];
+} {
+  if (!ws) {
+    return {
+      position: DESK_ANCHORS.poster,
+      rotation: [0, Math.PI, 0]
+    };
+  }
+
+  const wall = getWorkstationPosterWallTransform(ws);
+  const [wx, wy, wz] = wall.position;
+  const [, wrot] = wall.rotation;
+  const [px, , pz] = ws.position;
+  const rot = (ws.rotationDeg * Math.PI) / 180;
+  const dx = wx - px;
+  const dz = wz - pz;
+  const lx = dx * Math.cos(rot) - dz * Math.sin(rot);
+  const lz = dx * Math.sin(rot) + dz * Math.cos(rot);
+
+  return {
+    position: [lx, wy, lz],
+    rotation: [0, wrot - rot, 0]
+  };
+}
+
+export function DeskPosterSlot({
+  poster,
+  position = DESK_ANCHORS.poster,
+  rotation = [0, Math.PI, 0]
+}: {
+  poster: DeskPoster;
+  position?: readonly [number, number, number];
+  rotation?: readonly [number, number, number];
+}): React.JSX.Element | null {
   if (poster === 'none') return null;
 
   const texture = useMemo(() => getPosterTexture(poster), [poster]);
 
   return (
     <group
-      position={DESK_ANCHORS.poster}
-      rotation={[0, Math.PI, 0]}
+      position={position}
+      rotation={rotation}
       name="world-desk-poster"
       userData={{ testId: 'world-desk-poster', poster }}
     >
@@ -493,7 +574,7 @@ export function DeskPosterSlot({ poster }: { poster: DeskPoster }): React.JSX.El
           roughness={0.5}
         />
       </mesh>
-      {/* Poster artwork canvas surface (facing creature -Z) */}
+      {/* Poster artwork canvas surface (facing outward from wall) */}
       <mesh position={[0, 0, 0.011]}>
         <planeGeometry args={[0.5, 0.7]} />
         {texture ? (
@@ -558,15 +639,18 @@ export function DeskStickyNoteSlot({
 
 export interface DeskAccessoriesProps {
   accessories?: Partial<DeskAccessoriesType> | null;
+  ws?: Workstation;
 }
 
 export function DeskAccessories({
-  accessories
+  accessories,
+  ws
 }: DeskAccessoriesProps): React.JSX.Element {
   const resolved = useMemo(
     () => resolveDeskAccessories(accessories),
     [accessories]
   );
+  const posterTransform = useMemo(() => resolvePosterLocalTransform(ws), [ws]);
 
   return (
     <group
@@ -576,7 +660,11 @@ export function DeskAccessories({
       <DeskPlantSlot plant={resolved.plant} />
       <DeskToySlot toy={resolved.toy} />
       <DeskKeyboardSlot keyboard={resolved.keyboard} />
-      <DeskPosterSlot poster={resolved.poster} />
+      <DeskPosterSlot
+        poster={resolved.poster}
+        position={posterTransform.position}
+        rotation={posterTransform.rotation}
+      />
       {resolved.stickyNote && (
         <DeskStickyNoteSlot stickyNote={resolved.stickyNote} />
       )}

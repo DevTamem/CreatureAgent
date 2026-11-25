@@ -66,7 +66,7 @@ export function AvatarPreviewTurntable({
     () => getCreatureSpeciesVisualSpec(speciesId, appearanceId),
     [speciesId, appearanceId]
   );
-  const posture = useMemo(() => getCreaturePostureSpec('completed'), []);
+  const posture = useMemo(() => getCreaturePostureSpec('idle'), []);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     draggingRef.current = true;
@@ -116,7 +116,7 @@ export function AvatarPreviewTurntable({
             }
           >
             <Canvas
-              camera={{ position: [0, 0.45, 1.8], fov: 42 }}
+              camera={{ position: [0, 0.15, 2.4], fov: 38 }}
               gl={{ antialias: true, alpha: true }}
               style={{ width: '100%', height: '100%' }}
             >
@@ -126,7 +126,7 @@ export function AvatarPreviewTurntable({
                 <directionalLight position={[-2, 1, -1]} intensity={0.4} />
 
                 {/* Pedestal / Contact Disc */}
-                <mesh position={[0, -0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <mesh position={[0, -0.46, 0]} rotation={[-Math.PI / 2, 0, 0]}>
                   <circleGeometry args={[0.55, 32]} />
                   <meshStandardMaterial color="#e2e8f0" roughness={0.8} />
                 </mesh>
@@ -134,7 +134,7 @@ export function AvatarPreviewTurntable({
                 <group rotation={[0, rotationRad, 0]}>
                   <CreatureModel
                     agentId="preview"
-                    seatPosition={[0, 0, 0]}
+                    seatPosition={[0, -0.90, 0]}
                     rotationRad={0}
                     speciesVisuals={speciesVisuals}
                     posture={posture}
