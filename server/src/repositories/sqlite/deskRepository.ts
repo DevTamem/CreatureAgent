@@ -1,5 +1,10 @@
 import type Database from 'better-sqlite3';
-import { DeskSchema, type Desk } from '@creature/shared';
+import {
+  DeskSchema,
+  DeskAccessoriesSchema,
+  type Desk,
+  type DeskAccessories
+} from '@creature/shared';
 import type {
   IDeskRepository,
   CreateDeskInput,
@@ -15,11 +20,25 @@ interface DeskRow {
   position_z: number;
   rotation: number;
   assigned_agent_id: string | null;
+  accessories: string | null;
   created_at: string;
   updated_at: string;
 }
 
 function rowToDesk(row: DeskRow): Desk {
+  let accessories: DeskAccessories | undefined;
+  if (row.accessories) {
+    try {
+      const parsed = JSON.parse(row.accessories);
+      const safe = DeskAccessoriesSchema.safeParse(parsed);
+      if (safe.success) {
+        accessories = safe.data;
+      }
+    } catch {
+      accessories = undefined;
+    }
+  }
+
   return DeskSchema.parse({
     id: row.id,
     name: row.name,
@@ -30,6 +49,7 @@ function rowToDesk(row: DeskRow): Desk {
     },
     rotation: row.rotation,
     assignedAgentId: row.assigned_agent_id ?? null,
+    accessories,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   });
@@ -71,10 +91,11 @@ export class SqliteDeskRepository implements IDeskRepository {
       const updatedAt = input.updatedAt ?? now;
       const rotation = input.rotation ?? 0;
       const assignedAgentId = input.assignedAgentId ?? null;
+      const accessoriesStr = input.accessories ? JSON.stringify(input.accessories) : null;
 
       const stmt = this.db.prepare(`
-        INSERT INTO desks (id, name, position_x, position_y, position_z, rotation, assigned_agent_id, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO desks (id, name, position_x, position_y, position_z, rotation, assigned_agent_id, accessories, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       stmt.run(
@@ -85,6 +106,7 @@ export class SqliteDeskRepository implements IDeskRepository {
         input.position.z,
         rotation,
         assignedAgentId,
+        accessoriesStr,
         createdAt,
         updatedAt
       );
@@ -95,6 +117,7 @@ export class SqliteDeskRepository implements IDeskRepository {
         position: input.position,
         rotation,
         assignedAgentId,
+        accessories: input.accessories ?? undefined,
         createdAt,
         updatedAt
       });
@@ -135,6 +158,10 @@ export class SqliteDeskRepository implements IDeskRepository {
       if (updates.assignedAgentId !== undefined) {
         sets.push('assigned_agent_id = ?');
         values.push(updates.assignedAgentId);
+      }
+      if (updates.accessories !== undefined) {
+        sets.push('accessories = ?');
+        values.push(updates.accessories ? JSON.stringify(updates.accessories) : null);
       }
 
       const updatedAt = updates.updatedAt ?? new Date().toISOString();

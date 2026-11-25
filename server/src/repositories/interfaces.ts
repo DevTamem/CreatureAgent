@@ -5,7 +5,9 @@ import type {
   Task,
   TaskAttempt,
   WorkspaceRepository,
-  TaskStatus
+  TaskStatus,
+  CreatureWearables,
+  DeskAccessories
 } from '@creature/shared';
 
 export interface CreateAgentInput {
@@ -19,6 +21,7 @@ export interface CreateAgentInput {
   workspace?: string;
   repositoryId?: string | null;
   status?: Agent['status'];
+  wearables?: CreatureWearables | null;
   metadata?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
@@ -34,6 +37,7 @@ export interface UpdateAgentInput {
   workspace?: string;
   repositoryId?: string | null;
   status?: Agent['status'];
+  wearables?: CreatureWearables | null;
   metadata?: Record<string, unknown>;
   archivedAt?: string | null;
   updatedAt?: string;
@@ -46,6 +50,7 @@ export interface CreateDeskInput {
   position: { x: number; y: number; z: number };
   rotation?: number;
   assignedAgentId?: string | null;
+  accessories?: DeskAccessories | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -55,6 +60,7 @@ export interface UpdateDeskInput {
   position?: { x: number; y: number; z: number };
   rotation?: number;
   assignedAgentId?: string | null;
+  accessories?: DeskAccessories | null;
   updatedAt?: string;
 }
 

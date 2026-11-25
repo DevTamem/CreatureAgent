@@ -4,12 +4,14 @@ import {
   CreateAgentSchema,
   UpdateAgentSchema,
   ApprovedProfileIdSchema,
+  CreatureWearablesSchema,
   transitionProcess,
   transitionAgent,
   type Agent,
   type AgentRuntimeState,
   type CreateAgentDto,
   type UpdateAgentDto,
+  type CreatureWearables,
   type WaitingReason
 } from '@creature/shared';
 import type {
@@ -421,12 +423,50 @@ export class AgentService {
     }
 
     const merged = this.mergeRuntimeSnapshot(updated);
+    const now = new Date().toISOString();
 
     this.events.emit({
       type: 'agent:updated',
       agentId: id,
-      timestamp: new Date().toISOString(),
+      timestamp: now,
       payload: { updates: validated, agent: merged }
+    });
+
+    return merged;
+  }
+
+  public async updateWearables(id: string, wearables: CreatureWearables): Promise<Agent> {
+    const validated = CreatureWearablesSchema.parse(wearables);
+
+    const existing = await this.agentRepo.findById(id);
+    if (!existing) {
+      throw new AgentNotFoundError(id);
+    }
+
+    if (existing.archivedAt) {
+      throw new AgentConflictError(`Cannot update wearables for archived agent '${id}'`);
+    }
+
+    const updated = await this.agentRepo.update(id, { wearables: validated });
+    if (!updated) {
+      throw new AgentNotFoundError(id);
+    }
+
+    const merged = this.mergeRuntimeSnapshot(updated);
+    const now = new Date().toISOString();
+
+    this.events.emit({
+      type: 'agent:wearables_updated',
+      agentId: id,
+      timestamp: now,
+      payload: { wearables: validated, agent: merged }
+    });
+
+    this.events.emit({
+      type: 'agent:updated',
+      agentId: id,
+      timestamp: now,
+      payload: { updates: { wearables: validated }, agent: merged }
     });
 
     return merged;

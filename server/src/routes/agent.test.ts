@@ -314,5 +314,68 @@ describe('Agent REST API (P03.2 & P03.4)', () => {
       expect(res.body.archivedAt).not.toBeNull();
     });
   });
+
+  describe('PATCH /api/agents/:id/wearables (P21.1)', () => {
+    it('updates wearables and returns authoritative agent representation', async () => {
+      await server.agentService.createAgent({
+        id: 'agent-wardrobe-1',
+        name: 'Wardrobe Agent'
+      });
+
+      const res = await request(server.app)
+        .patch('/api/agents/agent-wardrobe-1/wearables')
+        .send({
+          headwear: 'wizard_hat',
+          eyewear: 'cyber_visor',
+          neckwear: 'bowtie',
+          handheld: 'coffee_mug'
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.wearables).toEqual({
+        headwear: 'wizard_hat',
+        eyewear: 'cyber_visor',
+        neckwear: 'bowtie',
+        handheld: 'coffee_mug'
+      });
+
+      // Verify persistence via GET
+      const getRes = await request(server.app).get('/api/agents/agent-wardrobe-1');
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.wearables).toEqual({
+        headwear: 'wizard_hat',
+        eyewear: 'cyber_visor',
+        neckwear: 'bowtie',
+        handheld: 'coffee_mug'
+      });
+    });
+
+    it('rejects invalid or arbitrary wearable paths with 400 Bad Request', async () => {
+      await server.agentService.createAgent({
+        id: 'agent-wardrobe-2',
+        name: 'Wardrobe Agent 2'
+      });
+
+      const res = await request(server.app)
+        .patch('/api/agents/agent-wardrobe-2/wearables')
+        .send({
+          headwear: '../../hacked_hat.glb'
+        });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('returns 404 Not Found when agent does not exist', async () => {
+      const res = await request(server.app)
+        .patch('/api/agents/non-existent-agent/wearables')
+        .send({
+          headwear: 'beanie'
+        });
+
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe('AGENT_NOT_FOUND');
+    });
+  });
 });
 

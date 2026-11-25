@@ -55,5 +55,65 @@ describe('Desk REST API & Default Office Desks (P09)', () => {
     expect(res.body.id).toBe('desk-custom-7');
     expect(res.body.name).toBe('Desk 7 — Rooftop Garden');
   });
+
+  it('updates desk accessories via PATCH /api/desks/:id/accessories (P21.1)', async () => {
+    // Seed default desks
+    await request(server.app).get('/api/desks');
+
+    const res = await request(server.app)
+      .patch('/api/desks/desk-1/accessories')
+      .send({
+        plant: 'bonsai_tree',
+        toy: 'mini_duck',
+        keyboard: 'pastel_mechanical',
+        poster: 'pixel_mountains',
+        stickyNote: {
+          text: 'Ship phase 21!',
+          color: '#bae6fd'
+        }
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.accessories).toEqual({
+      plant: 'bonsai_tree',
+      toy: 'mini_duck',
+      keyboard: 'pastel_mechanical',
+      poster: 'pixel_mountains',
+      stickyNote: {
+        text: 'Ship phase 21!',
+        color: '#bae6fd'
+      }
+    });
+
+    // Check GET returns persisted accessories
+    const getRes = await request(server.app).get('/api/desks');
+    const desk1 = (getRes.body as Desk[]).find((d) => d.id === 'desk-1');
+    expect(desk1?.accessories?.plant).toBe('bonsai_tree');
+    expect(desk1?.accessories?.keyboard).toBe('pastel_mechanical');
+  });
+
+  it('rejects invalid desk accessories with 400 Bad Request', async () => {
+    await request(server.app).get('/api/desks');
+
+    const res = await request(server.app)
+      .patch('/api/desks/desk-1/accessories')
+      .send({
+        plant: 'invalid_plant_id'
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns 404 when desk does not exist', async () => {
+    const res = await request(server.app)
+      .patch('/api/desks/desk-nonexistent/accessories')
+      .send({
+        plant: 'bonsai_tree'
+      });
+
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('DESK_NOT_FOUND');
+  });
 });
 

@@ -1,8 +1,12 @@
 import { z } from 'zod';
-import { AgentIdSchema, TaskIdSchema } from './id.js';
+import { AgentIdSchema, DeskIdSchema, TaskIdSchema } from './id.js';
 import { IsoDateTimeSchema } from './timestamp.js';
 import { AgentSchema, AgentRuntimeStateSchema } from './agent.js';
 import { TaskSchema } from './entities.js';
+import {
+  CreatureWearablesSchema,
+  DeskAccessoriesSchema
+} from './personalization.js';
 
 // --- Client Events ---
 
@@ -117,4 +121,19 @@ export const NotificationCreatedPayloadSchema = z.object({
   timestamp: IsoDateTimeSchema
 });
 export type NotificationCreatedPayload = z.infer<typeof NotificationCreatedPayloadSchema>;
+
+export const AgentWearablesUpdatedPayloadSchema = z.object({
+  agentId: AgentIdSchema,
+  wearables: CreatureWearablesSchema,
+  timestamp: IsoDateTimeSchema
+});
+export type AgentWearablesUpdatedPayload = z.infer<typeof AgentWearablesUpdatedPayloadSchema>;
+
+export const DeskAccessoriesUpdatedPayloadSchema = z.object({
+  deskId: DeskIdSchema,
+  accessories: DeskAccessoriesSchema,
+  timestamp: IsoDateTimeSchema
+});
+export type DeskAccessoriesUpdatedPayload = z.infer<typeof DeskAccessoriesUpdatedPayloadSchema>;
+
 

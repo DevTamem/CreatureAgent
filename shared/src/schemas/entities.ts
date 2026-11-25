@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AgentIdSchema, DeskIdSchema, IdSchema } from './id.js';
 import { IsoDateTimeSchema } from './timestamp.js';
 import { GithubProviderModeSchema } from './github.js';
+import { DeskAccessoriesSchema } from './personalization.js';
 
 export * from './agent.js';
 
@@ -19,6 +20,7 @@ export const DeskSchema = z.object({
   position: DeskPositionSchema,
   rotation: z.number().default(0),
   assignedAgentId: AgentIdSchema.nullable().optional(),
+  accessories: DeskAccessoriesSchema.optional(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema
 });

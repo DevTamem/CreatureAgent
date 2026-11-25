@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AgentIdSchema, DeskIdSchema, IdSchema, SessionIdSchema, TaskIdSchema } from './id.js';
 import { AgentStatusSchema, ProcessStatusSchema } from './status.js';
 import { IsoDateTimeSchema } from './timestamp.js';
+import { CreatureWearablesSchema } from './personalization.js';
 
 export const APPROVED_PROFILE_IDS = [
   'mock',
@@ -225,6 +226,7 @@ export const AgentConfigSchema = z.object({
   profileId: ApprovedProfileIdSchema.default('mock'),
   workspace: z.string().trim().min(1, 'Workspace path cannot be empty').default('./workspaces/default'),
   repositoryId: IdSchema.nullable().optional(),
+  wearables: CreatureWearablesSchema.optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   version: z.number().int().min(1).default(1),
   createdAt: IsoDateTimeSchema,
@@ -261,6 +263,7 @@ export const AgentSchema = z.object({
   profileId: ApprovedProfileIdSchema.default('mock'),
   workspace: z.string().trim().min(1, 'Workspace path cannot be empty').default('./workspaces/default'),
   repositoryId: IdSchema.nullable().optional(),
+  wearables: CreatureWearablesSchema.optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   version: z.number().int().min(1).default(1),
   status: AgentStatusSchema.default('idle'),
