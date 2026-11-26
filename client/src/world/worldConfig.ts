@@ -727,6 +727,52 @@ export const BREAKROOM_TV = {
   interactionRadius: 3.0
 } as const;
 
+export type ArcadeGameId = 'snake' | 'breakout';
+
+export interface BreakroomArcadeMachineDef {
+  id: 'breakroom-arcade-1' | 'breakroom-arcade-2';
+  game: ArcadeGameId;
+  title: string;
+  position: Vec3;
+  rotationY: number;
+  size: Vec3;
+  cabinetColor: string;
+  accentColor: string;
+  marqueeColor: string;
+  interactionRadius: number;
+}
+
+/**
+ * 2 retro arcade cabinets along the Breakroom's East wall (left wall when entering from Main Office),
+ * facing -X into the room and clear of the water cooler and beanbags.
+ */
+export const BREAKROOM_ARCADE_MACHINES: readonly BreakroomArcadeMachineDef[] = [
+  {
+    id: 'breakroom-arcade-1',
+    game: 'snake',
+    title: 'NEON SNAKE',
+    position: [9.95, 0, 10.7],
+    rotationY: -Math.PI / 2,
+    size: [0.76, 1.85, 0.72],
+    cabinetColor: '#3b82f6',
+    accentColor: '#38bdf8',
+    marqueeColor: '#0ea5e9',
+    interactionRadius: 2.6
+  },
+  {
+    id: 'breakroom-arcade-2',
+    game: 'breakout',
+    title: 'PIXEL BREAKER',
+    position: [9.95, 0, 12.1],
+    rotationY: -Math.PI / 2,
+    size: [0.76, 1.85, 0.72],
+    cabinetColor: '#ec4899',
+    accentColor: '#fbbf24',
+    marqueeColor: '#f43f5e',
+    interactionRadius: 2.6
+  }
+];
+
 /* ---------------- Outdoor Patio & Rooftop Garden Props (P20.3) ---------------- */
 
 export interface PatioPlanterBoxDef {
@@ -975,6 +1021,14 @@ export function pointInsideFurniture(
     Math.abs(z - BREAKROOM_WATER_COOLER.position[2]) <= BREAKROOM_WATER_COOLER.size[2] / 2 + margin
   ) {
     return true;
+  }
+  for (const arcade of BREAKROOM_ARCADE_MACHINES) {
+    if (
+      Math.abs(x - arcade.position[0]) <= arcade.size[2] / 2 + margin &&
+      Math.abs(z - arcade.position[2]) <= arcade.size[0] / 2 + margin
+    ) {
+      return true;
+    }
   }
   for (const planter of PATIO_PLANTERS) {
     if (

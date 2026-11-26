@@ -5,6 +5,7 @@
  * The registry only maps interactables to panel requests; it never owns business logic.
  */
 import {
+  BREAKROOM_ARCADE_MACHINES,
   BREAKROOM_COFFEE,
   BREAKROOM_TV,
   BREAKROOM_WATER_COOLER,
@@ -33,6 +34,7 @@ export type InteractableType =
   | 'projector-screen'
   | 'breakroom-coffee'
   | 'breakroom-tv'
+  | 'breakroom-arcade'
   | 'conference-whiteboard';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
@@ -204,6 +206,16 @@ export function buildOccluders(workstations: readonly Workstation[] = WORKSTATIO
       rotY: 0
     }
   });
+  for (const arcade of BREAKROOM_ARCADE_MACHINES) {
+    occluders.push({
+      id: arcade.id,
+      box: {
+        center: [arcade.position[0], arcade.size[1] / 2, arcade.position[2]],
+        half: [arcade.size[0] / 2, arcade.size[1] / 2, arcade.size[2] / 2],
+        rotY: arcade.rotationY
+      }
+    });
+  }
   return occluders;
 }
 
@@ -354,6 +366,21 @@ export function buildInteractables(
     ignoreOccluderId: null,
     interactionRadius: CONFERENCE_WHITEBOARD.interactionRadius
   });
+  for (const arcade of BREAKROOM_ARCADE_MACHINES) {
+    list.push({
+      id: arcade.id,
+      type: 'breakroom-arcade',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [arcade.position[0], arcade.size[1] / 2, arcade.position[2]],
+        half: [arcade.size[0] / 2, arcade.size[1] / 2, arcade.size[2] / 2],
+        rotY: arcade.rotationY
+      },
+      ignoreOccluderId: arcade.id,
+      interactionRadius: arcade.interactionRadius
+    });
+  }
   return list;
 }
 
@@ -448,6 +475,7 @@ export type InteractionPanelKind =
   | 'projector_cycle'
   | 'coffee_brew'
   | 'tv_channel'
+  | 'arcade_game'
   | 'conference_whiteboard';
 
 export interface InteractionRequest {
@@ -501,6 +529,10 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
   'breakroom-tv': {
     prompt: ({ tvPoweredOn }) => (tvPoweredOn === false ? 'Turn On TV' : 'Change TV Channel'),
     panel: () => 'tv_channel'
+  },
+  'breakroom-arcade': {
+    prompt: () => 'Play Arcade Machine',
+    panel: () => 'arcade_game'
   },
   'conference-whiteboard': {
     prompt: () => 'Draw on Whiteboard',

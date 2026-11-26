@@ -15,7 +15,7 @@ import {
 } from './interaction.js';
 import type { Interactable, InteractionRequest } from './interaction.js';
 import { bindWorkstationsToBackend } from './workstationBinding.js';
-import { PLAYER, resolveWorkstations, type Vec3 } from './worldConfig.js';
+import { PLAYER, BREAKROOM_ARCADE_MACHINES, resolveWorkstations, type ArcadeGameId, type Vec3 } from './worldConfig.js';
 import { WorldAudio } from './WorldAudio.js';
 import { buildStatusMap, detectStatusChimes } from './feedback.js';
 import type { StatusMap } from './feedback.js';
@@ -35,6 +35,7 @@ import {
   type TvChannelIndex
 } from './tv/TvChannelManager.js';
 import { WhiteboardOverlay } from './whiteboard/WhiteboardOverlay.js';
+import { ArcadeOverlay } from './arcade/ArcadeOverlay.js';
 import { ToonGradientProvider } from './toon/toonStyle.js';
 import { CatPet, CatInteractionPrompt } from './cat/CatPet.js';
 import { CatHouse } from './cat/CatHouse.js';
@@ -180,7 +181,8 @@ export function OfficeWorld({
   const [tvIsStatic, setTvIsStatic] = useState(false);
   const [tvCctvExpanded, setTvCctvExpanded] = useState(false);
   const [whiteboardOpen, setWhiteboardOpen] = useState(false);
-  const effectiveOverlayOpen = overlayOpen || whiteboardOpen;
+  const [arcadeGame, setArcadeGame] = useState<ArcadeGameId | null>(null);
+  const effectiveOverlayOpen = overlayOpen || whiteboardOpen || arcadeGame !== null;
   const tvStaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isEHoldingRef = useRef(false);
@@ -314,6 +316,10 @@ export function OfficeWorld({
     } else if (resolved.kind === 'conference_whiteboard') {
       soundEngine.play('activate');
       setWhiteboardOpen(true);
+    } else if (resolved.kind === 'arcade_game') {
+      const machine = BREAKROOM_ARCADE_MACHINES.find((m) => m.id === resolved.interactableId);
+      soundEngine.play('activate');
+      setArcadeGame(machine?.game ?? 'snake');
     } else {
       soundEngine.play('activate');
       if (resolved.kind === 'projector_cycle') {
@@ -745,6 +751,7 @@ export function OfficeWorld({
         </div>
       </div>
       <WhiteboardOverlay isOpen={whiteboardOpen} onClose={() => setWhiteboardOpen(false)} />
+      <ArcadeOverlay game={arcadeGame} onClose={() => setArcadeGame(null)} />
     </div>
   );
 }

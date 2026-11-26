@@ -706,6 +706,7 @@ export function App({
     worldPanel.kind !== 'projector_cycle' &&
     worldPanel.kind !== 'coffee_brew' &&
     worldPanel.kind !== 'conference_whiteboard' &&
+    worldPanel.kind !== 'arcade_game' &&
     (worldPanel.kind !== 'agent_details' || worldPanelAgent !== null);
 
   // Never leave the world in an "overlay open" state with no visible panel (would trap the player).
@@ -725,9 +726,11 @@ export function App({
         request.kind === 'projector_cycle' ||
         request.kind === 'coffee_brew' ||
         request.kind === 'tv_channel' ||
-        request.kind === 'conference_whiteboard'
+        request.kind === 'conference_whiteboard' ||
+        request.kind === 'arcade_game'
       ) {
-        // Projector slide cycling, Breakroom coffee brewing, Breakroom TV channel switching, and Conference Whiteboard modal happen directly in-world.
+        // Projector slide cycling, Breakroom coffee brewing, Breakroom TV channel switching,
+        // Conference Whiteboard modal, and Breakroom Arcade modal happen directly in-world.
         return;
       }
       setPendingDeskAssignAgentId(null);
