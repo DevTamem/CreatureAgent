@@ -3,6 +3,7 @@
  * 1 unit = 1 meter, Y-up. Pure data/logic only - no three.js imports so it is unit-testable in node.
  */
 import type { Desk, DeskAccessories } from '@creature/shared';
+import { CAT_HOUSE_CONFIG, CAT_HOUSE_FOOTPRINT } from './cat/catTypes.js';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -982,6 +983,12 @@ export function pointInsideFurniture(
     ) {
       return true;
     }
+  }
+  if (
+    Math.abs(x - CAT_HOUSE_CONFIG.housePosition[0]) <= CAT_HOUSE_FOOTPRINT.halfX + margin &&
+    Math.abs(z - CAT_HOUSE_CONFIG.housePosition[2]) <= CAT_HOUSE_FOOTPRINT.halfZ + margin
+  ) {
+    return true;
   }
   return false;
 }

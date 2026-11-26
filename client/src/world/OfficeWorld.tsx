@@ -35,6 +35,10 @@ import {
   type TvChannelIndex
 } from './tv/TvChannelManager.js';
 import { WhiteboardOverlay } from './whiteboard/WhiteboardOverlay.js';
+import { CatPet, CatInteractionPrompt } from './cat/CatPet.js';
+import { CatHouse } from './cat/CatHouse.js';
+import { catInteractionStore } from './cat/catInteraction.js';
+import { hourFromTimeOfDay, isSleepTime } from './cat/catTypes.js';
 
 export function isWebGLAvailable(): boolean {
   try {
@@ -283,6 +287,10 @@ export function OfficeWorld({
 
   const targetRef = useRef(target);
   targetRef.current = target;
+  const interactActiveRef = useRef(interactActive);
+  interactActiveRef.current = interactActive;
+  // The cat only re-renders when the sleep window (12:00 AM - 7:00 AM) flips.
+  const catSleepTime = isSleepTime(hourFromTimeOfDay(timeOfDay));
   const onInteractRef = useRef(onInteract);
   onInteractRef.current = onInteract;
   const lastActivation = useRef(0);
@@ -367,6 +375,18 @@ export function OfficeWorld({
             soundEngine.play('activate');
           }, 240);
           return;
+        }
+        // Cat petting never overrides a targeted scene interactable.
+        if (!targetRef.current && interactActiveRef.current) {
+          if (catInteractionStore.requestPet()) {
+            e.preventDefault();
+            soundEngine.play('activate');
+            return;
+          }
+          if (catInteractionStore.pokeSleepingCat()) {
+            e.preventDefault();
+            return;
+          }
         }
         if (isActivationKey(e)) {
           e.preventDefault();
@@ -486,6 +506,7 @@ export function OfficeWorld({
                 tvIsStatic={tvIsStatic}
                 tvCctvExpanded={tvCctvExpanded}
               />
+              <CatHouse />
               <Player
                 sensitivity={sensitivity}
                 overlayOpen={effectiveOverlayOpen}
@@ -503,6 +524,7 @@ export function OfficeWorld({
               tvPoweredOn={tvPoweredOn}
               onCreaturePositionsChange={setCreaturePositions}
             />
+            <CatPet isSleepTime={catSleepTime} />
             <TargetingSystem
               enabled={interactActive}
               interactables={interactables}
@@ -538,6 +560,7 @@ export function OfficeWorld({
             )}
           </div>
         )}
+        {interactActive && !target && <CatInteractionPrompt />}
         {tvCctvExpanded && (
           <div
             className="world-cctv-expanded-frame"
