@@ -613,8 +613,8 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 
 #### 1. Clone & Install
 ```bash
-git clone https://github.com/your-username/creature-agent.git
-cd creature-agent
+git clone https://github.com/DevTamem/CreatureAgent.git
+cd CreatureAgent
 npm ci
 ```
 
