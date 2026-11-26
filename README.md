@@ -16,7 +16,7 @@
 <!-- Quality, Build & License Badges -->
 [![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen?style=flat-square&logo=github-actions&logoColor=white)](#-verification--quality-gates)
 [![Tests Status](https://img.shields.io/badge/Vitest-62%20Suites%20%2F%20455%20Passed-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
-[![Phase Status](https://img.shields.io/badge/Phases%2000--20%20Complete-100%25%20Verified-brightgreen?style=flat-square&logo=target)](#-project-status--future-evolution-notice)
+[![Phase Status](https://img.shields.io/badge/Phases%2000--21%20Complete-100%25%20Verified-brightgreen?style=flat-square&logo=target)](#-project-status--future-evolution-notice)
 [![Security Hardened](https://img.shields.io/badge/Security-Hardened%20(Localhost%20Only)-blue?style=flat-square&logo=shield)](#-security-boundaries--hardening)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen.svg?style=flat-square)](#-future-improvements--roadmap)
@@ -24,7 +24,7 @@
 <br/>
 
 **A local-first, playable full-screen 3D AI office with animated first-person cartoon hands and a vibrant low-poly aesthetic.**<br/>
-*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and monitor live ConPTY terminal execution in real time.*
+*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, customize their outfits and desk accessories in real time, pet the autonomous cartoon office cat, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and monitor live ConPTY terminal execution in real time.*
 
 <br/>
 
@@ -41,11 +41,11 @@
 
 > [!NOTE]
 > ### 🔮 Project Status & Evolution Notice
-> **All core MVP and facility expansion phases (P00 through P20) are 100% implemented, tested, and verified.**
+> **All core MVP and facility/personalization phases (P00 through P21) plus the Autonomous Office Cat Pet are 100% implemented and verified.**
 > 
-> **Phase 19 (Breakroom Interactive Multi-Channel TV & CCTV System)** and **Phase 20 (Facility Expansions, Interactive Whiteboard & Acoustic Zones)** are fully delivered, featuring an interactive conference whiteboard with dynamic texture mirroring, room-aware acoustic low-pass dampening, outdoor rooftop patio garden with weather reactivity, and autonomous creature break-time lounging.
+> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors) and an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule.
 > 
-> Check out the [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap) section to see upcoming ideas such as multi-agent team swarms, additional CLI profiles (Claude Code, Codex), persistent replay scrubbers, and customized creature accessories. Feedback, ideas, and contributions are warmly welcomed!
+> Check out the [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap) section to see upcoming ideas such as multi-agent team swarms, additional CLI profiles (Claude Code, Codex), and persistent replay scrubbers. Feedback, ideas, and contributions are warmly welcomed!
 
 ---
 
@@ -73,6 +73,9 @@
   - [17. Room-Aware Acoustic Zone Dampening Engine](#17-room-aware-acoustic-zone-dampening-engine)
   - [18. Outdoor Patio & Rooftop Garden Expansion](#18-outdoor-patio--rooftop-garden-expansion)
   - [19. Creature Rooftop Navigation & Break Time](#19-creature-rooftop-navigation--break-time)
+  - [20. Creature Wearables & Desk Personalization (Phase 21)](#20-creature-wearables--desk-personalization-phase-21)
+  - [21. Dynamic Workstation Lock Screens](#21-dynamic-workstation-lock-screens)
+  - [22. Autonomous Cartoon Office Cat & Cat House](#22-autonomous-cartoon-office-cat--cat-house)
 - [🎮 Controls Quick Reference](#-controls-quick-reference)
 - [🏗️ Architecture & Data Flow](#️-architecture--data-flow)
 - [🛠️ Complete Tech Stack](#️-complete-tech-stack)
@@ -130,7 +133,7 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 | Posture | State | Visual Representation & In-World Behavior |
 |:---:|:---:|---|
-| 🟢 | **`idle`** | Relaxed posture, playful screen wallpaper, subtle `"Ready"` bubble. |
+| 🟢 | **`idle`** | Relaxed posture, dynamic procedural lock screen with live local clock & date, subtle `"Ready"` bubble. |
 | 🔵 | **`working`** | Active typing posture, illuminated screen with animated scrolling code shimmer, pulsing overhead activity indicator. |
 | 🟡 | **`waiting`** | Questioning head tilt, waiting prompt cursor, speech bubble displaying exact blocked reason (e.g. prompt confirmation needed). |
 | 🌟 | **`completed`** | Cheerful celebration posture, celebratory star indicator, task complete banner on screen. |
@@ -277,7 +280,7 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | Persistence Architecture | Details & Self-Healing Guarantees |
 |---|---|
 | **High-Performance SQLite with WAL Mode** | Fast synchronous queries via `better-sqlite3` with Write-Ahead Logging (`PRAGMA journal_mode = WAL`) and foreign key constraints enabled. |
-| **Versioned Transactional Migrations** | Numbered migrations (`001_initial_schema.ts` through `004_github_integration.ts`) tracked in `schema_migrations`. |
+| **Versioned Transactional Migrations** | Numbered migrations (`001_initial_schema.ts` through `005_personalization.ts`) tracked in `schema_migrations`. |
 | **Automatic Startup Crash Reconciliation** | If the server is killed or machine reboots while agents are `working` or tasks are `in_progress`, server startup automatically detects stale states, marks interrupted tasks as `interrupted`, transitions agents to `idle`, and ensures zero ghost processes linger. |
 | **Dedicated CLI Tools** | Includes `npm run db:migrate` and `npm run db:reset` scripts for clean developer automation. |
 
@@ -404,6 +407,46 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 </details>
 
+<details open>
+<summary><b>20. Creature Wearables & Desk Personalization (Phase 21)</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+| Personalization System | Catalog Items & Technical Details |
+|---|---|
+| **Creature Wearables (`WardrobePanel`)** | 4 finite catalog slots rendered with zero-leak procedural R3F geometry (`CreatureWearables.tsx`): **Headwear** (`propeller_cap`, `studio_headphones`, `wizard_hat`, `beanie`, `top_hat`), **Eyewear** (`nerd_glasses`, `cyber_visor`, `sunglasses`, `monocle`), **Neckwear** (`winter_scarf`, `dev_lanyard`, `bowtie`), and **Handheld** (`rubber_duck`, `stylus_pen`, `coffee_mug`). |
+| **Species-Aware Rig Sockets** | Wearables attach to `headRef`, `torsoRef`, and `rightArmRef` with automatic tall-ear Y-offsets (`fox_pointed`, `owl_tufts`), capybara yuzu fruit coordination, and breakroom mug handoff to prevent clipping. |
+| **3D Turntable Wardrobe & Hiring** | Interactive `AvatarPreviewTurntable` with drag rotation, step buttons, and angle slider (`0°–360°`), accessible from `AgentCard`, `AgentManagementView`, and directly inside `HiringView` before recruiting. |
+| **Desk Accessories (`DeskDecoratorPanel`)** | Customize each workstation with **Plants** (`bonsai_tree`, `succulent_pot`, `cactus_terrace`, `terrarium_globe`), **Toys** (`mini_duck`, `newtons_cradle`, `retro_robot`, `lava_lamp`), **Keyboards** (`default_office`, `pastel_mechanical`, `cyber_rgb_split`, `retro_beige_terminal`), **Wall Posters** (`code_or_die`, `git_push`, `pixel_mountains`, `coffee_syntax`), and **3D Sticky Notes** (up to 120 chars, 4 pastel swatches `#fef08a`, `#bae6fd`, `#fbcfe8`, `#bbf7d0`). |
+| **Real-Time Sync & Persistence** | Validated via `@creature/shared` Zod catalogs (`personalization.ts`), persisted in SQLite (`005_personalization.ts`), and synced across clients via `PATCH /api/agents/:id/wearables`, `PATCH /api/desks/:id/accessories`, and Socket.IO (`agent:wearables_updated`, `desk:accessories_updated`). |
+
+</details>
+
+<details open>
+<summary><b>21. Dynamic Workstation Lock Screens</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+| Lock Screen Feature | Rendering & Visual Details |
+|---|---|
+| **Procedural `512×320` Canvas Textures** | Idle workstation monitors render crisp offscreen HTML5 2D `<canvas>` lock screens bound to `THREE.CanvasTexture` (`lockScreenTexture.ts`). |
+| **7 Curated Background Themes** | Each desk receives a themed backdrop (`mountain_sunset`, `cyberpunk_grid`, `aurora_borealis`, `deep_space`, `ocean_twilight`, `matrix_rain`, `minimal_gradient`) via `resolveLockScreenTheme`. |
+| **Live Local Clock & Date** | Displays the real local time digital clock, formatted date, and lock screen status indicators on idle monitors. |
+
+</details>
+
+<details open>
+<summary><b>22. Autonomous Cartoon Office Cat & Cat House</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+| Cat Pet System | Behavior, Visuals & Scheduling |
+|---|---|
+| **2-Tone Cel-Shaded Cartoon Rig** | Stylized low-poly cat (`CatModel.tsx`, `useToonGradient.ts`, `ToonPart.tsx`) with `<meshToonMaterial />` 2-step gradient map, `<Outlines />` in `#3a332c`, detached floating paws, articulated tail, and `OpenEyesGroup` / `ClosedEyesGroup`. |
+| **Corner Cat House & Collider** | Cozy A-frame `CatHouse` in the southwest corner of the main office with pastel mint cushion, nameplate, food/water bowl, and Rapier footprint collider (`CAT_HOUSE_CONFIG`). |
+| **24-Node Multi-Room Waypoint Graph** | Symmetric waypoint topology (`catNavigation.ts`) with doorway pass-through nodes and A* pathfinding (`findPath`) so the cat roams smoothly across all 5 office zones without clipping walls or furniture. |
+| **Proximity Hysteresis & `[E]` Petting** | Pure FSM (`catFsm.ts`) with `2.6` / `4.2` unit proximity hysteresis: approaching makes the cat sit and track the player's head; pressing `[E]` triggers a `1.8s` `PETTING` reaction with happy closed eyes, squash-and-stretch bounce, faster tail wag, and floating heart particles (`CatParticles.tsx`). |
+| **Day/Night Sleep Schedule** | Synced to the office clock (`isSleepTime`): at **12:00 AM (`00:00`)** the cat walks to its Cat House and curls up (`SLEEPING`) with slow breathing and `Zzz` particles until **7:00 AM (`07:00`)** (and spawns asleep if loaded during sleep hours). Pressing `[E]` near a sleeping cat shows `"Shh... the cat is sleeping"` without waking it. |
+
+</details>
+
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
 ---
@@ -416,6 +459,8 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | **Move Around** | `W`, `A`, `S`, `D` / Arrow Keys | Walks with procedural audio footsteps and natural hand bob/sway |
 | **Look Around** | Mouse Move | Engages pointer lock |
 | **Interact & Point** | `E` or Left Click | Raycasts up to 2.5m at desks, creatures, coffee machine, server console, projector, TV, or whiteboard; triggers hand pointing |
+| **Pet Office Cat** | `E` near the office cat | Pets the cat when awake (hearts & happy bounce) or shows `"Shh... the cat is sleeping"` when asleep in its Cat House |
+| **Customize Wardrobe / Desk** | `E` at Desk / `👔 Wardrobe` | Opens Desk Decorator (`🎨 Customize Desk Decor`) or 3D Turntable Wardrobe in Agent Management & Hiring |
 | **Draw on Whiteboard** | `E` at Conference Whiteboard | Opens interactive 1024×512 whiteboard drawing overlay with markers, sticky notes, eraser, and undo/redo |
 | **Whiteboard Canvas Tools** | Mouse Drag, Click, `Ctrl+Z`/`Ctrl+Y` | Draw architectural sketches, place draggable stickies, undo/redo, and press `Escape` to close and persist |
 | **Cycle TV Channel / Power** | `E` at Breakroom TV | Cycles channels (`[CCTV]` ➔ `[News]` ➔ `[Lo-Fi]` ➔ `[Standby]`) with 150ms static burst and tactile switch click |
@@ -447,7 +492,7 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 | `server/` | Express REST API, SQLite database (WAL), Socket.IO server, process adapters |
 | `client/` | React 19 + Vite, Three.js / R3F / Rapier 3D world, xterm.js, Web Audio engine |
 | `docs/` | Backend reference, 3D conventions, CLI profiles, acceptance tests, demo script |
-| `phases/` | Comprehensive specifications for Phases 00 through 20 |
+| `phases/` | Comprehensive specifications for Phases 00 through 21 |
 
 <br/>
 
@@ -469,7 +514,10 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 │  │ • Dynamic Day/Night & Weather     │    │ • Automatic Pointer Lock Mgmt     │  │
 │  │ • Animated 1st-Person Hands (E)   │    │                                   │  │
 │  │ • Rapier 3D Physics Character     │◄──►│                                   │  │
-│  │ • Workstation Desks & Creatures   │    │                                   │  │
+│  │ • Workstation Desks & Creatures   │    │ • Wardrobe & Desk Decorator       │  │
+│  │ • Creature Wearables & Desk Decor │    │                                   │  │
+│  │ • Dynamic Lock Screens (7 Themes) │    │                                   │  │
+│  │ • Autonomous Cat Pet & Cat House  │    │                                   │  │
 │  │ • Interactive Props, Espresso & TV│    │                                   │  │
 │  │ • Slide-Over xterm.js Terminal    │    │                                   │  │
 │  └─────────────────┬─────────────────┘    └─────────────────┬─────────────────┘  │
@@ -609,10 +657,12 @@ All endpoints return JSON. Failed requests return a normalized error shape (`Api
 | `PUT` | `/api/config` | Update settings & GitHub token | Token is write-only, never returned in plaintext |
 | `GET` | `/api/desks` | List all office desks | Returns 6 seeded desks with occupancy info |
 | `POST` | `/api/desks` | Create / register a desk | Coordinates bounded to room limits |
+| `PATCH` | `/api/desks/:id/accessories` | Update desk accessories | Validates plants, toys, keyboards, posters, and sticky notes |
 | `GET` | `/api/agents` | List all hired creatures | Includes species, color, desk, and runtime state |
 | `POST` | `/api/agents` | Hire a new creature agent | Validates against `CREATURE_SPECIES_CATALOG` |
 | `GET` | `/api/agents/:id` | Get agent details by ID | Returns agent model and process state |
 | `PATCH` | `/api/agents/:id` | Update creature appearance/desk | Safe reassignment halts active work cleanly |
+| `PATCH` | `/api/agents/:id/wearables` | Update creature wearables | Validates headwear, eyewear, neckwear, and handheld slots |
 | `POST` | `/api/agents/:id/archive` | Archive creature (alias: `DELETE`) | Reconciles active task; halts running process |
 | `POST` | `/api/agents/:id/start` | Launch creature process | Enforces concurrency limit (`max: 4`) |
 | `POST` | `/api/agents/:id/stop` | Terminate running process | Sends `SIGTERM` / `SIGKILL` cleanup |
@@ -648,6 +698,8 @@ The client and server maintain real-time synchronization over Socket.IO:
 |---|---|---|---|
 | `state:snapshot` | Both | `OfficeStateSnapshot` | Full synchronized snapshot of all agents, desks, and tasks |
 | `agent:state` | Server ➔ Client | `{ agentId, state, processState }` | Pushed immediately when creature posture changes |
+| `agent:wearables_updated` | Server ➔ Client | `{ agentId, wearables }` | Pushed immediately when a creature's wardrobe outfit changes |
+| `desk:accessories_updated` | Server ➔ Client | `{ deskId, accessories }` | Pushed immediately when desk plants, toys, keyboards, posters, or sticky notes change |
 | `task:state` | Server ➔ Client | `{ taskId, status, agentId }` | Pushed immediately when task advances |
 | `terminal:attach` | Client ➔ Server | `{ agentId }` | Browser joins viewer room for specified creature |
 | `terminal:detach` | Client ➔ Server | `{ agentId }` | Browser leaves viewer room (does NOT stop process) |
@@ -724,7 +776,7 @@ AI Creature Office is engineered with defense-in-depth safety controls for runni
 <a id="future-improvements--roadmap"></a>
 ## 🔮 Future Improvements & Roadmap
 
-While all core and expansion phases (P00 through P20) are 100% complete and fully verified, the project has an exciting roadmap of potential improvements and changes planned for future iterations.
+While all core and expansion phases (P00 through P21) plus the Cartoon Office Cat Pet are complete and verified, the project has an exciting roadmap of potential improvements and changes planned for future iterations.
 
 <details open>
 <summary><b>🌟 Planned & Exploratory Future Features</b> <i>(Click to collapse/expand)</i></summary>
@@ -746,9 +798,9 @@ While all core and expansion phases (P00 through P20) are 100% complete and full
 - **Time-Travel Terminal Replay:** Persist full terminal execution chunks in SQLite with an interactive scrubber bar, allowing you to rewind and play back the exact moment an agent wrote code or triggered a bug.
 - **Diff & Artifact Inspector:** Visual file diff tree showing exactly which files the creature modified during their work session.
 
-### 🎨 5. Creature Personalization & Desk Accessories
-- **Custom Wearables:** Unlockable hats, glasses, scarves, and accessories for creature employees (e.g. coffee mugs, miniature rubber ducks, mechanical keyboards).
-- **Custom Desk Plants & Posters:** Allow users to place customizable posters, sticky notes, and desk toys around the office.
+### 🎨 5. Expanded Personalization & Interactive Pet Behaviors
+- **Seasonal Themes & Unlockables:** Add seasonal office decorations, extra wearable colorways, and achievement-based desk trophies.
+- **Interactive Pet Toys & Sounds:** Add playable cat toys (yarn ball, laser pointer) and procedural purring/meowing audio cues for the office cat.
 
 ### 🌐 6. Team Mode & LAN Multiplayer
 - **Spectator Presence:** Allow teammates on the same local network to join the 3D office as guest avatars to observe ongoing coding agent tasks and terminal outputs together in real time.
@@ -818,13 +870,14 @@ All 12 edge cases and failure modes are automatically verified in `server/src/ha
 | Document Title | File Link | Focus & Contents |
 |---|---|---|
 | **Master Architecture Plan** | [`PLAN.md`](./PLAN.md) | Master architectural plan, phase boundaries, and quality requirements. |
-| **Implementation Status** | [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) | Checkpoint verification record across all project phases (P00–P20). |
+| **Implementation Status** | [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) | Checkpoint verification record across all project phases (P00–P21) and Cat Pet. |
+| **Cat Pet Specification** | [`cat_pet_implementation_specification.md`](./cat_pet_implementation_specification.md) | Design & FSM specification for the autonomous cartoon office cat and Cat House. |
 | **Acceptance Test Report** | [`docs/acceptance-test.md`](./docs/acceptance-test.md) | Comprehensive Phase 17 clean-checkout and 12-scenario acceptance report. |
 | **Live Demo Walkthrough Script** | [`docs/demo-script.md`](./docs/demo-script.md) | Step-by-step 5–7 minute live presentation and walkthrough guide. |
 | **Backend Reference Guide** | [`docs/backend.md`](./docs/backend.md) | Deep dive into backend architecture, SQLite WAL operations, and ConPTY mechanics. |
 | **3D World Conventions** | [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) | Coordinate systems, Rapier physics collision layers, and 3D art direction rules. |
 | **Antigravity Profile Specification**| [`docs/profiles/antigravity.md`](./docs/profiles/antigravity.md) | Real Google Antigravity CLI profile configuration and argument specification. |
-| **Phase Milestone Specifications** | [`phases/`](./phases/) | Granular phase specifications and checklists from P00 to P20. |
+| **Phase Milestone Specifications** | [`phases/`](./phases/) | Granular phase specifications and checklists from P00 to P21. |
 
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
