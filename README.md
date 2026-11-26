@@ -23,8 +23,8 @@
 
 <br/>
 
-**A local-first, playable full-screen 3D AI office with animated first-person cartoon hands and a vibrant low-poly aesthetic.**<br/>
-*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, customize their outfits and desk accessories in real time, pet the autonomous cartoon office cat, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and monitor live ConPTY terminal execution in real time.*
+**A local-first, playable full-screen 3D AI office with animated first-person cartoon hands and a unified cel-shaded low-poly aesthetic.**<br/>
+*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, customize their outfits and desk accessories in real time, pet the autonomous cartoon office cat, play Neon Snake & Pixel Breaker on the breakroom arcade machines, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and monitor live ConPTY terminal execution in real time.*
 
 <br/>
 
@@ -43,7 +43,7 @@
 > ### 🔮 Project Status & Evolution Notice
 > **All core MVP and facility/personalization phases (P00 through P21) plus the Autonomous Office Cat Pet are 100% implemented and verified.**
 > 
-> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors) and an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule.
+> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors), an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule, a **Unified Cel-Shaded Cartoon Visual Overhaul** (`toonStyle.tsx` with 2-tone gradient shading, `#3a332c` ink outlines, and `SoftBoxGeometry` rounded edges across all 3D models and rooms), and **2 Playable Breakroom Arcade Machines** (**Neon Snake** & **Pixel Breaker**) with `localStorage` high-score persistence.
 > 
 > Check out the [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap) section to see upcoming ideas such as multi-agent team swarms, additional CLI profiles (Claude Code, Codex), and persistent replay scrubbers. Feedback, ideas, and contributions are warmly welcomed!
 
@@ -76,6 +76,7 @@
   - [20. Creature Wearables & Desk Personalization (Phase 21)](#20-creature-wearables--desk-personalization-phase-21)
   - [21. Dynamic Workstation Lock Screens](#21-dynamic-workstation-lock-screens)
   - [22. Autonomous Cartoon Office Cat & Cat House](#22-autonomous-cartoon-office-cat--cat-house)
+  - [23. Playable Breakroom Arcade Machines](#23-playable-breakroom-arcade-machines)
 - [🎮 Controls Quick Reference](#-controls-quick-reference)
 - [🏗️ Architecture & Data Flow](#️-architecture--data-flow)
 - [🛠️ Complete Tech Stack](#️-complete-tech-stack)
@@ -110,7 +111,7 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | **First-Person Animated Hands** | Camera-attached cartoon human hands with sleeves, cuffs, and articulated fingers. Features procedural idle breathing bob, walking sway, and an expressive contextual pointing animation (index finger reaches forward while other fingers curl) whenever pressing `[E]` to talk to creatures or inspect computers. |
 | **Toggleable Dashboard Overlay** | The 2D Command Dashboard and Settings open as a sleek slide-over/overlay over the 3D world on `[Tab]` or `[Escape]` (or via the floating HUD toggle button). Opening the overlay cleanly releases pointer lock to interact with UI, and closing it automatically relocks mouse controls. |
 | **First-Person Traversal & Physics** | Smooth FPS movement (`WASD` / Arrow keys) with pointer-lock mouse look and pitch/yaw clamping. Full Rapier 3D WebAssembly rigid-body physics simulation using character capsule controller, cuboid colliders for interior walls, wooden furniture, and solid boundary collision. |
-| **Charming Stylized Environment** | Wooden floorboards and baseboards, sunny windows, entrance doorway, potted plants, a solid east-wall bookshelf, wall-mounted task board, and a real-time animated analog wall clock synced to system time. |
+| **Charming Cel-Shaded Environment** | Unified 2-tone cel-shaded cartoon pipeline (`toonStyle.tsx`) with `ToonGradientProvider`, `ToonPart`/`ToonMaterial`, `#3a332c` inverted-hull `<Outlines />`, and `SoftBoxGeometry` (`RoundedBoxGeometry`) bevels replacing sharp edges across rooms, furniture, creatures, hands, wearables, and props. Includes wooden floorboards, sunny windows, entrance doorway, potted plants, east-wall bookshelf, wall-mounted task board, and an animated analog wall clock synced to system time. |
 | **Lighting & Contact Shadows** | Warm directional sunlight, soft ambient bounce lighting, and procedural contact shadows under desks and chairs. |
 | **Developer & Accessibility Tools** | Press `[F3]` to toggle physics wireframes in real time. Automatic headless WebGL fallback (`WorldFallback`) ensures 100% UI functionality even on machines without GPU acceleration. |
 
@@ -447,6 +448,19 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 </details>
 
+<details open>
+<summary><b>23. Playable Breakroom Arcade Machines</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+| Arcade System | Cabinet & Gameplay Details |
+|---|---|
+| **2 Retro Arcade Cabinets** | Positioned along the Breakroom's East wall (`BREAKROOM_ARCADE_MACHINES` in `worldConfig.ts`) with cel-shaded `SoftBoxGeometry` housings, illuminated marquees, joysticks, and action buttons (`BreakroomProps.tsx`). |
+| **Cabinet 1: `NEON SNAKE`** | Blue/cyan cabinet (`breakroom-arcade-1`) launching a `16×16` grid Snake mini-game (`ArcadeOverlay.tsx`) with `WASD`/Arrow steering, procedural sound effects, and `localStorage` high-score persistence (`creature_arcade_high_snake`). |
+| **Cabinet 2: `PIXEL BREAKER`** | Pink/amber cabinet (`breakroom-arcade-2`) launching a classic brick-breaker mini-game with `A`/`D` or Left/Right paddle controls, stage-clear & game-over states, and persistent high scores. |
+| **Seamless Modal & Pointer Lock** | Pressing `[E]` opens `ArcadeOverlay` (`arcade_game` interaction panel), cleanly exits pointer lock, and lets you restart with `Space`/`Enter` or exit back to the 3D office with `Escape`. |
+
+</details>
+
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
 ---
@@ -466,6 +480,7 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | **Cycle TV Channel / Power** | `E` at Breakroom TV | Cycles channels (`[CCTV]` ➔ `[News]` ➔ `[Lo-Fi]` ➔ `[Standby]`) with 150ms static burst and tactile switch click |
 | **Tactical CCTV Monitor View** | Hold `E` (>240ms) at Breakroom TV | Opens enlarged 70% viewport security camera surveillance overlay |
 | **Brew Espresso (Speed Buff)** | `E` at Breakroom Coffee Bar | Triggers brewing sound and grants a 30-second `+20%` walk speed boost with 3D speed trails |
+| **Play Arcade Machines** | `E` at Breakroom Arcade | Opens Neon Snake or Pixel Breaker in `ArcadeOverlay` (`WASD`/Arrows to play, `Escape` to close) |
 | **Inspect Server Telemetry** | `E` at Server Console | Opens retro CRT dashboard with live host CPU, memory RSS, and SQLite metrics |
 | **Cycle Projector Slide** | `E` at Conference Projector | Cycles through live PR Dashboard, Active Swarms, and Diagnostics slides |
 | **Toggle Dashboard & Settings** | `Tab` or `Escape` | Toggles the 2D command dashboard overlay; automatically releases or resumes pointer lock |
@@ -518,6 +533,8 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 │  │ • Creature Wearables & Desk Decor │    │                                   │  │
 │  │ • Dynamic Lock Screens (7 Themes) │    │                                   │  │
 │  │ • Autonomous Cat Pet & Cat House  │    │                                   │  │
+│  │ • Breakroom Arcade (Snake/Breaker)│    │                                   │  │
+│  │ • Unified Cel-Shaded Toon Pipeline│    │                                   │  │
 │  │ • Interactive Props, Espresso & TV│    │                                   │  │
 │  │ • Slide-Over xterm.js Terminal    │    │                                   │  │
 │  └─────────────────┬─────────────────┘    └─────────────────┬─────────────────┘  │
@@ -871,7 +888,6 @@ All 12 edge cases and failure modes are automatically verified in `server/src/ha
 |---|---|---|
 | **Master Architecture Plan** | [`PLAN.md`](./PLAN.md) | Master architectural plan, phase boundaries, and quality requirements. |
 | **Implementation Status** | [`IMPLEMENTATION_STATUS.md`](./IMPLEMENTATION_STATUS.md) | Checkpoint verification record across all project phases (P00–P21) and Cat Pet. |
-| **Cat Pet Specification** | [`cat_pet_implementation_specification.md`](./cat_pet_implementation_specification.md) | Design & FSM specification for the autonomous cartoon office cat and Cat House. |
 | **Acceptance Test Report** | [`docs/acceptance-test.md`](./docs/acceptance-test.md) | Comprehensive Phase 17 clean-checkout and 12-scenario acceptance report. |
 | **Live Demo Walkthrough Script** | [`docs/demo-script.md`](./docs/demo-script.md) | Step-by-step 5–7 minute live presentation and walkthrough guide. |
 | **Backend Reference Guide** | [`docs/backend.md`](./docs/backend.md) | Deep dive into backend architecture, SQLite WAL operations, and ConPTY mechanics. |
