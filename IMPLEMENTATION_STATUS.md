@@ -254,9 +254,15 @@
   - Added full cartoon visual styling in `client/src/styles/cartoonGame.css` and verified with comprehensive unit and integration tests (`client/src/components/personalization/personalizationUI.test.tsx`, 12/12 passing).
   - Verified all acceptance criteria pass with zero TypeScript errors, zero ESLint errors, full Vitest run (67 test files, 519 passing tests), and production client build.
 
+- **Cat Pet & Cat House (`cat_pet_implementation_specification.md`) — complete (2026-11-26):**
+  - Added `client/src/world/cat/`: `catTypes.ts` (FSM `CatState`, tuning constants, `isSleepTime`, `CAT_HOUSE_CONFIG`), `catNavigation.ts` (24-node symmetric waypoint graph across main/conference/server/breakroom/patio with doorway pass-through nodes, A* `findPath`, `findNearestWaypoint`, `pickRandomDestination`), `catFsm.ts` (pure mutable-brain `stepCat`: sleep override > proximity hysteresis `2.6/4.2` > petting `1.8s` > wandering/idle `2–4.5s`; midnight-load spawns asleep), `catInteraction.ts` (store bridging scene ↔ HUD ↔ `E` key), `useToonGradient.ts` + `ToonPart.tsx` (2-tone `DataTexture` toon material + `<Outlines>`), `CatModel.tsx` (detached-limb rig with damped procedural poses for walk/sit/pet/sleep, head look-at, `OpenEyesGroup`/`ClosedEyesGroup`), `CatParticles.tsx` (fixed-pool hearts and `Z`s), `CatHouse.tsx` (mint cushion, A-frame shell, nameplate, bowl, Rapier footprint collider in the SW corner of the main office), `CatPet.tsx` (controller + `[E] Pet Cat` prompt).
+  - Integrated in `OfficeWorld.tsx`: `CatHouse` inside `Physics`, `CatPet` fed by `isSleepTime(timeOfDay * 24)` (re-renders only when the sleep window flips), HUD `CatInteractionPrompt`, and a global `E` handler that only pets when no other interactable is targeted (near a sleeping cat it shows "Shh... the cat is sleeping" without waking it). `worldConfig.ts` `pointInsideFurniture` now includes the cat house footprint.
+  - Verified: 5 new suites (`catNavigation`, `catFsm`, `CatModel`, `CatHouse`, `CatPet`; 55 tests) pass; `npm run lint` 0 errors, `npm run typecheck` and `npm run build` pass; all client suites pass. Manual browser check of the visuals/feel is not yet done.
+
 ## Blockers / known issues
+- In the restricted agent sandbox, server suites that open loopback sockets (`server/src/routes/*.test.ts`, 11 files / 72 tests) fail with `connect EACCES 127.0.0.1`; this is environmental (unrelated to the cat feature). Run `npm test` in a normal shell to confirm they pass.
 - Pointer lock after Escape may require a canvas click in some browsers due to browser user-gesture security policies; the HUD provides a focusable "Click to look around" button.
 - External `agy` CLI binary and live GitHub Personal Access Token are not installed/configured in the clean test environment and are documented as optional / `NOT AVAILABLE` in `docs/acceptance-test.md`; offline mock mode and `node-pty` ConPTY adapter tests pass 100%.
 
 ## Exact next action
-1. Await next phase specification or user instructions. Phase 21 (`P21.1`–`P21.4`) is complete.
+1. Await next phase specification or user instructions. Phase 21 (`P21.1`–`P21.4`) and the Cat Pet feature are complete; optionally verify the cat's look/behavior manually in the browser (use the HUD time slider to test 00:00 and 07:00).
