@@ -6,12 +6,14 @@ import * as THREE from 'three';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import type { WeatherMode } from './environmentConfig.js';
 import {
+  BREAKROOM_ARCADE_MACHINES,
   BREAKROOM_BEANBAGS,
   BREAKROOM_COFFEE,
   BREAKROOM_TV,
   BREAKROOM_WATER_COOLER,
   LAYER,
   PALETTE,
+  type BreakroomArcadeMachineDef,
   type BreakroomBeanbagDef
 } from './worldConfig.js';
 import {
@@ -24,7 +26,7 @@ import {
 import { CctvChannel } from './tv/CctvChannel.js';
 import { NewsTickerChannel } from './tv/NewsTickerChannel.js';
 import { MediaStreamChannel } from './tv/MediaStreamChannel.js';
-import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
+import { OUTLINE_THICKNESS, SoftBoxGeometry, ToonMaterial, ToonPart } from './toon/toonStyle.js';
 
 export {
   PlayerBuffStore,
@@ -664,6 +666,183 @@ export function BreakroomTvModel({
   );
 }
 
+/**
+ * Cartoon toon-shaded retro Arcade Cabinet (`breakroom-arcade-1` / `breakroom-arcade-2`).
+ * Pressing `E` opens the playable mini-game overlay (Neon Snake / Pixel Breaker).
+ */
+function ArcadeMachineModel({ def }: { def: BreakroomArcadeMachineDef }): React.JSX.Element {
+  const [w, h, d] = def.size;
+  const spriteRef = useRef<THREE.Mesh>(null);
+  const pulseRef = useRef<THREE.Mesh>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (spriteRef.current) {
+      if (def.game === 'snake') {
+        spriteRef.current.position.x = Math.sin(t * 2.1) * 0.14;
+        spriteRef.current.position.y = 1.32 + Math.cos(t * 3.0) * 0.08;
+      } else {
+        spriteRef.current.position.x = Math.sin(t * 2.6) * 0.14;
+        spriteRef.current.position.y = 1.24 + Math.abs(Math.sin(t * 3.4)) * 0.14;
+      }
+    }
+    if (pulseRef.current) {
+      const s = 1 + Math.sin(t * 4) * 0.08;
+      pulseRef.current.scale.set(s, s, 1);
+    }
+  });
+
+  return (
+    <RigidBody
+      type="fixed"
+      position={def.position}
+      rotation={[0, def.rotationY, 0]}
+      colliders={false}
+      name={def.id}
+      userData={{
+        testId: `world-${def.id}`,
+        interactableId: def.id,
+        arcadeGame: def.game
+      }}
+    >
+      <CuboidCollider
+        args={[w / 2, h / 2, d / 2]}
+        position={[0, h / 2, 0]}
+        collisionGroups={WORLD_GROUPS}
+      />
+
+      {/* Lower cabinet pedestal */}
+      <ToonPart
+        color={def.cabinetColor}
+        outlineThickness={OUTLINE_THICKNESS.prop}
+        position={[0, 0.48, -0.02]}
+        receiveShadow
+      >
+        <SoftBoxGeometry args={[w, 0.96, d - 0.06]} />
+      </ToonPart>
+
+      {/* Recessed coin door */}
+      <ToonPart
+        color="#1e293b"
+        outlineThickness={OUTLINE_THICKNESS.prop}
+        position={[0, 0.42, d / 2 - 0.03]}
+      >
+        <SoftBoxGeometry args={[0.32, 0.38, 0.04]} />
+      </ToonPart>
+      {/* Glowing coin return slots */}
+      {[-0.07, 0.07].map((cx) => (
+        <mesh key={cx} position={[cx, 0.46, d / 2 - 0.005]}>
+          <boxGeometry args={[0.05, 0.08, 0.01]} />
+          <ToonMaterial
+            color="#f59e0b"
+            emissive="#f59e0b"
+            emissiveIntensity={0.7}
+            outline={false}
+          />
+        </mesh>
+      ))}
+
+      {/* Angled control deck */}
+      <ToonPart
+        color="#1e293b"
+        outlineThickness={OUTLINE_THICKNESS.prop}
+        position={[0, 0.98, 0.12]}
+        rotation={[0.14, 0, 0]}
+      >
+        <SoftBoxGeometry args={[w + 0.04, 0.1, 0.36]} />
+      </ToonPart>
+
+      {/* Arcade Joystick (left) + 3 Colorful Buttons (right) */}
+      <group position={[-0.18, 1.05, 0.15]} rotation={[0.14, 0, 0]}>
+        <ToonPart color="#94a3b8" outline={false} position={[0, 0.04, 0]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.08, 12]} />
+        </ToonPart>
+        <ToonPart color={def.accentColor} outlineThickness={0.012} position={[0, 0.09, 0]}>
+          <sphereGeometry args={[0.028, 14, 12]} />
+        </ToonPart>
+      </group>
+      {[
+        { x: 0.08, z: 0.16, color: '#ef4444' },
+        { x: 0.16, z: 0.13, color: '#22c55e' },
+        { x: 0.24, z: 0.16, color: '#eab308' }
+      ].map((btn) => (
+        <mesh key={btn.x} position={[btn.x, 1.04, btn.z]} rotation={[0.14, 0, 0]}>
+          <cylinderGeometry args={[0.024, 0.026, 0.025, 14]} />
+          <ToonMaterial color={btn.color} outline={false} />
+        </mesh>
+      ))}
+
+      {/* Upper monitor housing */}
+      <ToonPart
+        color={def.cabinetColor}
+        outlineThickness={OUTLINE_THICKNESS.prop}
+        position={[0, 1.38, -0.06]}
+      >
+        <SoftBoxGeometry args={[w, 0.72, d - 0.14]} />
+      </ToonPart>
+
+      {/* Monitor bezel */}
+      <ToonPart
+        color="#0f172a"
+        outlineThickness={OUTLINE_THICKNESS.prop}
+        position={[0, 1.34, d / 2 - 0.12]}
+        rotation={[-0.14, 0, 0]}
+      >
+        <SoftBoxGeometry args={[w - 0.1, 0.52, 0.06]} />
+      </ToonPart>
+
+      {/* Glowing CRT Screen */}
+      <mesh position={[0, 1.34, d / 2 - 0.085]} rotation={[-0.14, 0, 0]}>
+        <planeGeometry args={[w - 0.2, 0.4]} />
+        <ToonMaterial
+          color="#020617"
+          emissive={def.accentColor}
+          emissiveIntensity={0.22}
+          outline={false}
+        />
+      </mesh>
+
+      {/* Animated attract-mode sprite on the CRT */}
+      <mesh ref={spriteRef} position={[0, 1.32, d / 2 - 0.078]} rotation={[-0.14, 0, 0]}>
+        <boxGeometry args={[0.09, 0.06, 0.01]} />
+        <ToonMaterial
+          color={def.accentColor}
+          emissive={def.accentColor}
+          emissiveIntensity={1.1}
+          outline={false}
+        />
+      </mesh>
+      <mesh ref={pulseRef} position={[0, 1.21, d / 2 - 0.078]} rotation={[-0.14, 0, 0]}>
+        <boxGeometry args={[0.2, 0.03, 0.01]} />
+        <ToonMaterial
+          color={def.marqueeColor}
+          emissive={def.marqueeColor}
+          emissiveIntensity={0.9}
+          outline={false}
+        />
+      </mesh>
+
+      {/* Top Marquee Canopy & Glowing Sign */}
+      <ToonPart
+        color={def.cabinetColor}
+        outlineThickness={OUTLINE_THICKNESS.prop}
+        position={[0, 1.78, 0.02]}
+      >
+        <SoftBoxGeometry args={[w + 0.02, 0.2, d - 0.02]} />
+      </ToonPart>
+      <mesh position={[0, 1.78, d / 2 + 0.015]} rotation={[0.1, 0, 0]}>
+        <planeGeometry args={[w - 0.08, 0.13]} />
+        <ToonMaterial
+          color={def.marqueeColor}
+          emissive={def.marqueeColor}
+          emissiveIntensity={1.0}
+          outline={false}
+        />
+      </mesh>
+    </RigidBody>
+  );
+}
+
 export interface BreakroomPropsProps {
   caffeinated?: boolean;
   tvPoweredOn?: boolean;
@@ -713,6 +892,9 @@ export function BreakroomProps({
       />
       {BREAKROOM_BEANBAGS.map((beanbag) => (
         <BeanbagModel key={beanbag.id} def={beanbag} />
+      ))}
+      {BREAKROOM_ARCADE_MACHINES.map((machine) => (
+        <ArcadeMachineModel key={machine.id} def={machine} />
       ))}
     </group>
   );
