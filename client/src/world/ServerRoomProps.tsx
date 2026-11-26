@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import { LAYER, PALETTE, SERVER_RACKS, SERVER_TERMINAL } from './worldConfig.js';
 import type { ServerRackDef } from './worldConfig.js';
+import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -127,19 +128,19 @@ function ServerRackEnclosure({
       />
       {/* Main 42U rack chassis */}
       <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, h, d]} />
-        <meshStandardMaterial color="#1e222d" flatShading />
+        <SoftBoxGeometry args={[w, h, d]} />
+        <ToonMaterial  color="#1e222d" />
       </mesh>
       {/* Front recessed server blade bay */}
       <mesh position={[0, h / 2, d / 2 + 0.005]}>
-        <boxGeometry args={[w - 0.1, h - 0.16, 0.015]} />
-        <meshStandardMaterial color="#11141c" flatShading />
+        <SoftBoxGeometry args={[w - 0.1, h - 0.16, 0.015]} />
+        <ToonMaterial  color="#11141c" />
       </mesh>
       {/* Horizontal blade dividers */}
       {[0, 1, 2, 3, 4, 5, 6, 7].map((slot) => (
         <mesh key={slot} position={[0, 0.35 + slot * 0.21, d / 2 + 0.012]}>
-          <boxGeometry args={[w - 0.14, 0.14, 0.01]} />
-          <meshStandardMaterial color="#2b3040" flatShading />
+          <SoftBoxGeometry args={[w - 0.14, 0.14, 0.01]} />
+          <ToonMaterial  color="#2b3040" />
         </mesh>
       ))}
       {/* Instanced LED squares across front blades */}
@@ -190,31 +191,30 @@ function ServerDiagnosticConsole({
       />
       {/* Console cart / desk */}
       <mesh position={[0, deskH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, deskH, d]} />
-        <meshStandardMaterial color="#374151" flatShading />
+        <SoftBoxGeometry args={[w, deskH, d]} />
+        <ToonMaterial  color="#374151" />
       </mesh>
       <mesh position={[0, deskH + 0.02, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w + 0.06, 0.05, d + 0.06]} />
-        <meshStandardMaterial color="#4b5563" flatShading />
+        <SoftBoxGeometry args={[w + 0.06, 0.05, d + 0.06]} />
+        <ToonMaterial  color="#4b5563" />
       </mesh>
       {/* Retro beige/charcoal CRT monitor shell */}
       <mesh position={[0, deskH + 0.34, -0.05]} castShadow>
-        <boxGeometry args={[0.66, 0.56, 0.48]} />
-        <meshStandardMaterial color="#d6d3c4" flatShading />
+        <SoftBoxGeometry args={[0.66, 0.56, 0.48]} />
+        <ToonMaterial  color="#d6d3c4" />
       </mesh>
       {/* Glowing phosphor CRT screen (+Z facing player) */}
       <mesh position={[0, deskH + 0.35, 0.195]}>
         <planeGeometry args={[0.52, 0.4]} />
-        <meshStandardMaterial
+        <ToonMaterial 
           color="#051b11"
           emissive={palette.base}
-          emissiveIntensity={0.45}
-        />
+          emissiveIntensity={0.45} outline={false} />
       </mesh>
       {/* Mechanical keyboard on console */}
       <mesh position={[0, deskH + 0.06, 0.24]}>
-        <boxGeometry args={[0.48, 0.03, 0.16]} />
-        <meshStandardMaterial color="#e5e7eb" flatShading />
+        <SoftBoxGeometry args={[0.48, 0.03, 0.16]} />
+        <ToonMaterial  color="#e5e7eb" />
       </mesh>
       <Html position={[0, deskH + 0.82, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
         <div

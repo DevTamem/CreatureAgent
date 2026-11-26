@@ -24,6 +24,7 @@ import {
 import { CctvChannel } from './tv/CctvChannel.js';
 import { NewsTickerChannel } from './tv/NewsTickerChannel.js';
 import { MediaStreamChannel } from './tv/MediaStreamChannel.js';
+import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 export {
   PlayerBuffStore,
@@ -63,50 +64,49 @@ function CoffeeStationModel({ caffeinated = false }: { caffeinated?: boolean }):
       />
       {/* Wooden cafe counter cabinet */}
       <mesh position={[0, counterH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, counterH, d]} />
-        <meshStandardMaterial color={PALETTE.desk} flatShading />
+        <SoftBoxGeometry args={[w, counterH, d]} />
+        <ToonMaterial  color={PALETTE.desk} />
       </mesh>
       {/* Warm countertop slab */}
       <mesh position={[0, counterH + 0.025, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w + 0.06, 0.05, d + 0.06]} />
-        <meshStandardMaterial color={PALETTE.deskTop} flatShading />
+        <SoftBoxGeometry args={[w + 0.06, 0.05, d + 0.06]} />
+        <ToonMaterial  color={PALETTE.deskTop} />
       </mesh>
 
       {/* Cartoon Espresso Machine Chassis */}
       <group position={[-0.24, counterH + 0.05, -0.04]} name="world-coffee-machine-unit">
         {/* Main body */}
         <mesh position={[0, 0.22, 0]} castShadow>
-          <boxGeometry args={[0.48, 0.44, 0.36]} />
-          <meshStandardMaterial color="#e63946" flatShading />
+          <SoftBoxGeometry args={[0.48, 0.44, 0.36]} />
+          <ToonMaterial  color="#e63946" />
         </mesh>
         {/* Upper brushed-metal warmer tray */}
         <mesh position={[0, 0.46, 0]} castShadow>
-          <boxGeometry args={[0.5, 0.04, 0.38]} />
-          <meshStandardMaterial color="#e5e7eb" flatShading />
+          <SoftBoxGeometry args={[0.5, 0.04, 0.38]} />
+          <ToonMaterial  color="#e5e7eb" />
         </mesh>
         {/* Grouphead & portafilter spout */}
         <mesh position={[0, 0.25, 0.19]}>
-          <cylinderGeometry args={[0.065, 0.055, 0.08, 10]} />
-          <meshStandardMaterial color="#374151" flatShading />
+          <cylinderGeometry args={[0.065, 0.055, 0.08, 20]} />
+          <ToonMaterial  color="#374151" />
         </mesh>
         {/* Drip tray */}
         <mesh position={[0, 0.02, 0.16]}>
-          <boxGeometry args={[0.42, 0.04, 0.14]} />
-          <meshStandardMaterial color="#4b5563" flatShading />
+          <SoftBoxGeometry args={[0.42, 0.04, 0.14]} />
+          <ToonMaterial  color="#4b5563" />
         </mesh>
         {/* Glowing brew status LED */}
         <mesh position={[0.16, 0.34, 0.185]}>
-          <sphereGeometry args={[0.022, 8, 6]} />
-          <meshStandardMaterial
+          <sphereGeometry args={[0.022, 16, 12]} />
+          <ToonMaterial 
             color={caffeinated ? '#34d399' : '#fbbf24'}
             emissive={caffeinated ? '#10b981' : '#f59e0b'}
-            emissiveIntensity={0.9}
-          />
+            emissiveIntensity={0.9} outline={false} />
         </mesh>
         {/* Mug currently brewing under portafilter */}
         <mesh position={[0, 0.095, 0.17]} castShadow>
-          <cylinderGeometry args={[0.045, 0.038, 0.11, 10]} />
-          <meshStandardMaterial color="#fff4e0" flatShading />
+          <cylinderGeometry args={[0.045, 0.038, 0.11, 20]} />
+          <ToonMaterial  color="#fff4e0" />
         </mesh>
       </group>
 
@@ -117,8 +117,8 @@ function CoffeeStationModel({ caffeinated = false }: { caffeinated?: boolean }):
           position={[0.2 + (idx % 2) * 0.18, counterH + 0.105, -0.08 + Math.floor(idx / 2) * 0.18]}
         >
           <mesh castShadow>
-            <cylinderGeometry args={[0.045, 0.04, 0.11, 10]} />
-            <meshStandardMaterial color={color} flatShading />
+            <cylinderGeometry args={[0.045, 0.04, 0.11, 20]} />
+            <ToonMaterial  color={color} />
           </mesh>
           <mesh position={[0, 0.048, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <circleGeometry args={[0.038, 10]} />
@@ -164,34 +164,32 @@ function WaterCoolerModel(): React.JSX.Element {
       />
       {/* White dispenser cabinet */}
       <mesh position={[0, standH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w * 0.85, standH, d * 0.85]} />
-        <meshStandardMaterial color="#f8fafc" flatShading />
+        <SoftBoxGeometry args={[w * 0.85, standH, d * 0.85]} />
+        <ToonMaterial  color="#f8fafc" />
       </mesh>
       {/* Recessed tap bay */}
       <mesh position={[0, standH * 0.68, d * 0.43]}>
-        <boxGeometry args={[0.24, 0.18, 0.02]} />
-        <meshStandardMaterial color="#cbd5e1" flatShading />
+        <SoftBoxGeometry args={[0.24, 0.18, 0.02]} />
+        <ToonMaterial  color="#cbd5e1" />
       </mesh>
       {/* Cold (blue) and Hot (red) spigots */}
       <mesh position={[-0.06, standH * 0.72, d * 0.45]}>
-        <boxGeometry args={[0.035, 0.05, 0.035]} />
-        <meshStandardMaterial color="#38bdf8" flatShading />
+        <SoftBoxGeometry args={[0.035, 0.05, 0.035]} />
+        <ToonMaterial  color="#38bdf8" />
       </mesh>
       <mesh position={[0.06, standH * 0.72, d * 0.45]}>
-        <boxGeometry args={[0.035, 0.05, 0.035]} />
-        <meshStandardMaterial color="#ef4444" flatShading />
+        <SoftBoxGeometry args={[0.035, 0.05, 0.035]} />
+        <ToonMaterial  color="#ef4444" />
       </mesh>
       {/* Translucent blue water jug on top */}
       <mesh position={[0, standH + 0.24, 0]} castShadow>
-        <cylinderGeometry args={[0.19, 0.17, 0.44, 12]} />
-        <meshStandardMaterial
+        <cylinderGeometry args={[0.19, 0.17, 0.44, 20]} />
+        <ToonMaterial 
           color="#7dd3fc"
           transparent
           opacity={0.78}
           emissive="#38bdf8"
-          emissiveIntensity={0.2}
-          flatShading
-        />
+          emissiveIntensity={0.2} outline={false} />
       </mesh>
     </RigidBody>
   );
@@ -213,17 +211,17 @@ function BeanbagModel({ def }: { def: BreakroomBeanbagDef }): React.JSX.Element 
       {/* Squashy beanbag base cushion */}
       <mesh position={[0, def.height * 0.38, 0]} scale={[1, 0.55, 1.05]} castShadow receiveShadow>
         <icosahedronGeometry args={[def.radius, 1]} />
-        <meshStandardMaterial color={def.color} flatShading />
+        <ToonMaterial  color={def.color} />
       </mesh>
       {/* Seated center dimple cushion */}
       <mesh position={[0, def.height * 0.62, 0.05]} scale={[0.7, 0.28, 0.72]} receiveShadow>
-        <sphereGeometry args={[def.radius, 10, 8]} />
-        <meshStandardMaterial color={def.accentColor} flatShading />
+        <sphereGeometry args={[def.radius, 16, 12]} />
+        <ToonMaterial  color={def.accentColor} />
       </mesh>
       {/* Supportive backrest puff */}
       <mesh position={[0, def.height * 0.85, -def.radius * 0.38]} scale={[0.72, 0.62, 0.55]} castShadow>
         <icosahedronGeometry args={[def.radius * 0.78, 1]} />
-        <meshStandardMaterial color={def.color} flatShading />
+        <ToonMaterial  color={def.color} />
       </mesh>
     </group>
   );
@@ -365,8 +363,8 @@ export function BreakroomTvModel({
 
       {/* Wall-mounting bracket behind the TV chassis */}
       <mesh position={[0, 0, d / 2 + 0.015]} castShadow>
-        <boxGeometry args={[w * 0.55, h * 0.45, 0.04]} />
-        <meshStandardMaterial color="#1e293b" flatShading />
+        <SoftBoxGeometry args={[w * 0.55, h * 0.45, 0.04]} />
+        <ToonMaterial  color="#1e293b" />
       </mesh>
 
       {/* Main chunky retro charcoal/dark-walnut casing (#2C3E50) */}
@@ -377,8 +375,8 @@ export function BreakroomTvModel({
         name="world-tv-casing"
         userData={{ testId: 'world-tv-casing', color: '#2C3E50' }}
       >
-        <boxGeometry args={[w - cornerRadius, h - cornerRadius, d]} />
-        <meshStandardMaterial color="#2C3E50" flatShading />
+        <SoftBoxGeometry args={[w - cornerRadius, h - cornerRadius, d]} />
+        <ToonMaterial  color="#2C3E50" />
       </mesh>
 
       {/* Inner beveled bezel frame (#34495E) */}
@@ -388,8 +386,8 @@ export function BreakroomTvModel({
         name="world-tv-bezel"
         userData={{ testId: 'world-tv-bezel', color: '#34495E' }}
       >
-        <boxGeometry args={[w - 0.06, h - 0.06, 0.024]} />
-        <meshStandardMaterial color="#34495E" flatShading />
+        <SoftBoxGeometry args={[w - 0.06, h - 0.06, 0.024]} />
+        <ToonMaterial  color="#34495E" />
       </mesh>
 
       {/* Rounded corner bumpers along the four vertical edges */}
@@ -407,8 +405,8 @@ export function BreakroomTvModel({
           name={`world-tv-corner-${idx}`}
           castShadow
         >
-          <cylinderGeometry args={[cornerRadius, cornerRadius, h - cornerRadius, 10]} />
-          <meshStandardMaterial color="#2C3E50" flatShading />
+          <cylinderGeometry args={[cornerRadius, cornerRadius, h - cornerRadius, 20]} />
+          <ToonMaterial  color="#2C3E50" />
         </mesh>
       ))}
 
@@ -440,7 +438,7 @@ export function BreakroomTvModel({
           }}
         >
           <planeGeometry args={[screenW, screenH]} />
-          <meshStandardMaterial
+          <ToonMaterial 
             key={`${channelSpec.id}-${staticActive ? 'static' : 'live'}-${activeChannelTexture ? 'tex' : 'notex'}`}
             map={activeChannelTexture}
             emissiveMap={activeChannelTexture}
@@ -452,10 +450,7 @@ export function BreakroomTvModel({
                 : '#090d16'
             }
             emissive={effectivePoweredOn ? channelSpec.emissiveColor : '#0f172a'}
-            emissiveIntensity={effectivePoweredOn ? (staticActive ? 0.85 : 0.55) : 0.08}
-            roughness={0.2}
-            metalness={0.1}
-          />
+            emissiveIntensity={effectivePoweredOn ? (staticActive ? 0.85 : 0.55) : 0.08} outline={false} />
         </mesh>
 
         {/* Channel 1: Live CCTV Surveillance Feed (`512x288` WebGLRenderTarget + green HUD) */}
@@ -516,14 +511,12 @@ export function BreakroomTvModel({
           userData={{ testId: 'world-tv-screen-glass' }}
         >
           <sphereGeometry args={[1, 16, 12]} />
-          <meshStandardMaterial
+          <ToonMaterial 
             color={effectivePoweredOn ? '#bae6fd' : '#334155'}
             emissive={effectivePoweredOn ? '#7dd3fc' : '#000000'}
             emissiveIntensity={effectivePoweredOn ? 0.22 : 0}
             transparent
-            opacity={0.26}
-            roughness={0.12}
-          />
+            opacity={0.26} outline={false} />
         </mesh>
 
         {/* Horizontal CRT scanline sheen bars across the screen */}
@@ -553,8 +546,8 @@ export function BreakroomTvModel({
       >
         {/* Control panel recessed backing plate */}
         <mesh position={[0, 0, 0.003]}>
-          <boxGeometry args={[0.2, screenH, 0.01]} />
-          <meshStandardMaterial color="#1e293b" flatShading />
+          <SoftBoxGeometry args={[0.2, screenH, 0.01]} />
+          <ToonMaterial  color="#1e293b" />
         </mesh>
 
         {/* Upper rotary channel dial knob */}
@@ -568,12 +561,12 @@ export function BreakroomTvModel({
           }}
           castShadow
         >
-          <cylinderGeometry args={[0.052, 0.058, 0.036, 14]} />
-          <meshStandardMaterial color="#d9a066" flatShading />
+          <cylinderGeometry args={[0.052, 0.058, 0.036, 20]} />
+          <ToonMaterial  color="#d9a066" />
         </mesh>
         {/* Channel dial pointer notch */}
         <mesh position={[0, 0.23, -0.038]}>
-          <boxGeometry args={[0.014, 0.038, 0.01]} />
+          <SoftBoxGeometry args={[0.014, 0.038, 0.01]} />
           <meshBasicMaterial color="#fff4e0" />
         </mesh>
 
@@ -585,15 +578,15 @@ export function BreakroomTvModel({
           userData={{ testId: 'world-tv-volume-knob' }}
           castShadow
         >
-          <cylinderGeometry args={[0.042, 0.048, 0.032, 12]} />
-          <meshStandardMaterial color="#cbd5e1" flatShading />
+          <cylinderGeometry args={[0.042, 0.048, 0.032, 20]} />
+          <ToonMaterial  color="#cbd5e1" />
         </mesh>
 
         {/* Retro horizontal speaker grille slots */}
         {[-0.08, -0.13, -0.18].map((gy, idx) => (
           <mesh key={idx} position={[0, gy, -0.004]}>
-            <boxGeometry args={[0.14, 0.018, 0.008]} />
-            <meshStandardMaterial color="#0f172a" flatShading />
+            <SoftBoxGeometry args={[0.14, 0.018, 0.008]} />
+            <ToonMaterial  color="#0f172a" />
           </mesh>
         ))}
 
@@ -608,12 +601,11 @@ export function BreakroomTvModel({
             color: effectivePoweredOn ? '#22c55e' : '#991b1b'
           }}
         >
-          <sphereGeometry args={[0.022, 10, 8]} />
-          <meshStandardMaterial
+          <sphereGeometry args={[0.022, 16, 12]} />
+          <ToonMaterial 
             color={effectivePoweredOn ? '#22c55e' : '#991b1b'}
             emissive={effectivePoweredOn ? '#16a34a' : '#7f1d1d'}
-            emissiveIntensity={effectivePoweredOn ? 0.95 : 0.35}
-          />
+            emissiveIntensity={effectivePoweredOn ? 0.95 : 0.35} outline={false} />
         </mesh>
       </group>
 
@@ -625,29 +617,29 @@ export function BreakroomTvModel({
       >
         {/* Chrome swivel base dome */}
         <mesh position={[0, 0.02, 0]} castShadow>
-          <cylinderGeometry args={[0.07, 0.09, 0.05, 12]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.7} roughness={0.25} flatShading />
+          <cylinderGeometry args={[0.07, 0.09, 0.05, 20]} />
+          <ToonMaterial  color="#94a3b8" />
         </mesh>
         {/* Left angled chrome antenna rod */}
         <group position={[-0.03, 0.04, 0]} rotation={[0, 0, 0.46]} name="world-tv-antenna-rod-left">
           <mesh position={[0, 0.24, 0]} castShadow>
-            <cylinderGeometry args={[0.01, 0.014, 0.48, 8]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.18} />
+            <cylinderGeometry args={[0.01, 0.014, 0.48, 20]} />
+            <ToonMaterial  color="#e2e8f0" outline={false} />
           </mesh>
           <mesh position={[0, 0.49, 0]}>
-            <sphereGeometry args={[0.022, 8, 6]} />
-            <meshStandardMaterial color="#f8fafc" metalness={0.9} roughness={0.15} />
+            <sphereGeometry args={[0.022, 16, 12]} />
+            <ToonMaterial  color="#f8fafc" outline={false} />
           </mesh>
         </group>
         {/* Right angled chrome antenna rod */}
         <group position={[0.03, 0.04, 0]} rotation={[0, 0, -0.46]} name="world-tv-antenna-rod-right">
           <mesh position={[0, 0.24, 0]} castShadow>
-            <cylinderGeometry args={[0.01, 0.014, 0.48, 8]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.18} />
+            <cylinderGeometry args={[0.01, 0.014, 0.48, 20]} />
+            <ToonMaterial  color="#e2e8f0" outline={false} />
           </mesh>
           <mesh position={[0, 0.49, 0]}>
-            <sphereGeometry args={[0.022, 8, 6]} />
-            <meshStandardMaterial color="#f8fafc" metalness={0.9} roughness={0.15} />
+            <sphereGeometry args={[0.022, 16, 12]} />
+            <ToonMaterial  color="#f8fafc" outline={false} />
           </mesh>
         </group>
       </group>

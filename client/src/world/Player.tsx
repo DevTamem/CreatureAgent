@@ -16,6 +16,7 @@ import {
 } from './worldConfig.js';
 import type { MoveKeys } from './worldConfig.js';
 import { playerBuffStore } from './navGraph.js';
+import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 export interface PlayerProps {
   sensitivity: number;
@@ -366,11 +367,11 @@ export function Player({
           }}
         >
           <mesh position={[-0.38, -0.06, -0.45]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.004, 0.001, 0.28, 6]} />
+            <cylinderGeometry args={[0.004, 0.001, 0.28, 20]} />
             <meshBasicMaterial color="#fbbf24" transparent opacity={0.55} />
           </mesh>
           <mesh position={[0.38, -0.06, -0.45]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.004, 0.001, 0.28, 6]} />
+            <cylinderGeometry args={[0.004, 0.001, 0.28, 20]} />
             <meshBasicMaterial color="#fbbf24" transparent opacity={0.55} />
           </mesh>
         </group>
@@ -385,35 +386,35 @@ export function Player({
         >
           {/* Sleeve & Cuff */}
           <mesh position={[0, -0.008, 0.11]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.036, 0.042, 0.11, 8]} />
-            <meshStandardMaterial color={HAND_SLEEVE_COLOR} flatShading />
+            <cylinderGeometry args={[0.036, 0.042, 0.11, 20]} />
+            <ToonMaterial  color={HAND_SLEEVE_COLOR} />
           </mesh>
           <mesh position={[0, -0.006, 0.056]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.033, 0.035, 0.022, 8]} />
-            <meshStandardMaterial color={HAND_CUFF_COLOR} flatShading />
+            <cylinderGeometry args={[0.033, 0.035, 0.022, 20]} />
+            <ToonMaterial  color={HAND_CUFF_COLOR} />
           </mesh>
           {/* Wrist & Palm */}
           <mesh position={[0, -0.004, 0.036]}>
-            <boxGeometry args={[0.056, 0.026, 0.032]} />
-            <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+            <SoftBoxGeometry args={[0.056, 0.026, 0.032]} />
+            <ToonMaterial  color={HAND_SKIN_COLOR} />
           </mesh>
           <mesh position={[0, 0, 0]}>
-            <boxGeometry args={[0.074, 0.03, 0.076]} />
-            <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+            <SoftBoxGeometry args={[0.074, 0.03, 0.076]} />
+            <ToonMaterial  color={HAND_SKIN_COLOR} />
           </mesh>
           <mesh position={[0, -0.009, 0]}>
-            <sphereGeometry args={[0.031, 8, 6]} />
-            <meshStandardMaterial color={HAND_PALM_ACCENT} flatShading />
+            <sphereGeometry args={[0.031, 16, 12]} />
+            <ToonMaterial  color={HAND_PALM_ACCENT} outline={false} />
           </mesh>
           {/* Left Thumb (inward on +X side) */}
           <group position={[0.042, -0.004, -0.008]} rotation={[0.15, -0.35, -0.4]}>
             <mesh position={[0, 0, -0.022]}>
-              <boxGeometry args={[0.02, 0.02, 0.044]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <SoftBoxGeometry args={[0.02, 0.02, 0.044]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} />
             </mesh>
             <mesh position={[0, 0, -0.045]}>
-              <sphereGeometry args={[0.011, 6, 5]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <sphereGeometry args={[0.011, 16, 12]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
             </mesh>
           </group>
           {/* Left 4 Fingers (Index, Middle, Ring, Pinky) */}
@@ -425,12 +426,12 @@ export function Player({
           ].map((f, idx) => (
             <group key={idx} position={[f.x, 0.003, -0.038]} rotation={[f.curl, 0, 0]}>
               <mesh position={[0, 0, -f.len / 2]}>
-                <boxGeometry args={[0.015, 0.016, f.len]} />
-                <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+                <SoftBoxGeometry args={[0.015, 0.016, f.len]} />
+                <ToonMaterial  color={HAND_SKIN_COLOR} />
               </mesh>
               <mesh position={[0, 0, -f.len]}>
-                <sphereGeometry args={[0.0085, 6, 5]} />
-                <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+                <sphereGeometry args={[0.0085, 16, 12]} />
+                <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
               </mesh>
             </group>
           ))}
@@ -446,25 +447,25 @@ export function Player({
         >
           {/* Sleeve & Cuff */}
           <mesh position={[0, -0.008, 0.11]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.036, 0.042, 0.11, 8]} />
-            <meshStandardMaterial color={HAND_SLEEVE_COLOR} flatShading />
+            <cylinderGeometry args={[0.036, 0.042, 0.11, 20]} />
+            <ToonMaterial  color={HAND_SLEEVE_COLOR} />
           </mesh>
           <mesh position={[0, -0.006, 0.056]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.033, 0.035, 0.022, 8]} />
-            <meshStandardMaterial color={HAND_CUFF_COLOR} flatShading />
+            <cylinderGeometry args={[0.033, 0.035, 0.022, 20]} />
+            <ToonMaterial  color={HAND_CUFF_COLOR} />
           </mesh>
           {/* Wrist & Palm */}
           <mesh position={[0, -0.004, 0.036]}>
-            <boxGeometry args={[0.056, 0.026, 0.032]} />
-            <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+            <SoftBoxGeometry args={[0.056, 0.026, 0.032]} />
+            <ToonMaterial  color={HAND_SKIN_COLOR} />
           </mesh>
           <mesh position={[0, 0, 0]}>
-            <boxGeometry args={[0.074, 0.03, 0.076]} />
-            <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+            <SoftBoxGeometry args={[0.074, 0.03, 0.076]} />
+            <ToonMaterial  color={HAND_SKIN_COLOR} />
           </mesh>
           <mesh position={[0, -0.009, 0]}>
-            <sphereGeometry args={[0.031, 8, 6]} />
-            <meshStandardMaterial color={HAND_PALM_ACCENT} flatShading />
+            <sphereGeometry args={[0.031, 16, 12]} />
+            <ToonMaterial  color={HAND_PALM_ACCENT} outline={false} />
           </mesh>
           {/* Right Thumb (inward on -X side) */}
           <group
@@ -474,12 +475,12 @@ export function Player({
             rotation={[0.15, 0.35, 0.4]}
           >
             <mesh position={[0, 0, -0.022]}>
-              <boxGeometry args={[0.02, 0.02, 0.044]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <SoftBoxGeometry args={[0.02, 0.02, 0.044]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} />
             </mesh>
             <mesh position={[0, 0, -0.045]}>
-              <sphereGeometry args={[0.011, 6, 5]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <sphereGeometry args={[0.011, 16, 12]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
             </mesh>
           </group>
           {/* Right Index Finger (Points straight out when interacting) */}
@@ -490,12 +491,12 @@ export function Player({
             rotation={[-0.35, 0, 0]}
           >
             <mesh position={[0, 0, -0.03]}>
-              <boxGeometry args={[0.016, 0.016, 0.06]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <SoftBoxGeometry args={[0.016, 0.016, 0.06]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} />
             </mesh>
             <mesh position={[0, 0, -0.062]}>
-              <sphereGeometry args={[0.009, 6, 5]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <sphereGeometry args={[0.009, 16, 12]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
             </mesh>
           </group>
           {/* Right Middle Finger */}
@@ -506,12 +507,12 @@ export function Player({
             rotation={[-0.42, 0, 0]}
           >
             <mesh position={[0, 0, -0.031]}>
-              <boxGeometry args={[0.015, 0.016, 0.062]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <SoftBoxGeometry args={[0.015, 0.016, 0.062]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} />
             </mesh>
             <mesh position={[0, 0, -0.063]}>
-              <sphereGeometry args={[0.0085, 6, 5]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <sphereGeometry args={[0.0085, 16, 12]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
             </mesh>
           </group>
           {/* Right Ring Finger */}
@@ -522,12 +523,12 @@ export function Player({
             rotation={[-0.48, 0, 0]}
           >
             <mesh position={[0, 0, -0.028]}>
-              <boxGeometry args={[0.015, 0.016, 0.056]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <SoftBoxGeometry args={[0.015, 0.016, 0.056]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} />
             </mesh>
             <mesh position={[0, 0, -0.057]}>
-              <sphereGeometry args={[0.0085, 6, 5]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <sphereGeometry args={[0.0085, 16, 12]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
             </mesh>
           </group>
           {/* Right Pinky Finger */}
@@ -538,12 +539,12 @@ export function Player({
             rotation={[-0.54, 0, 0]}
           >
             <mesh position={[0, 0, -0.023]}>
-              <boxGeometry args={[0.014, 0.015, 0.046]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <SoftBoxGeometry args={[0.014, 0.015, 0.046]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} />
             </mesh>
             <mesh position={[0, 0, -0.047]}>
-              <sphereGeometry args={[0.008, 6, 5]} />
-              <meshStandardMaterial color={HAND_SKIN_COLOR} flatShading />
+              <sphereGeometry args={[0.008, 16, 12]} />
+              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
             </mesh>
           </group>
         </group>

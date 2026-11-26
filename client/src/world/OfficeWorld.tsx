@@ -35,6 +35,7 @@ import {
   type TvChannelIndex
 } from './tv/TvChannelManager.js';
 import { WhiteboardOverlay } from './whiteboard/WhiteboardOverlay.js';
+import { ToonGradientProvider } from './toon/toonStyle.js';
 import { CatPet, CatInteractionPrompt } from './cat/CatPet.js';
 import { CatHouse } from './cat/CatHouse.js';
 import { catInteractionStore } from './cat/catInteraction.js';
@@ -479,6 +480,7 @@ export function OfficeWorld({
           }}
         >
           <color attach="background" args={[atmosphere.skyColor]} />
+          <ToonGradientProvider>
           <DayNightCycleTicker mode={timeMode} onStepFrame={stepFrame} />
           <Suspense fallback={null}>
             <WorldAudio
@@ -533,6 +535,7 @@ export function OfficeWorld({
             />
             <TargetHighlight target={target} />
           </Suspense>
+        </ToonGradientProvider>
         </Canvas>
       </WorldErrorBoundary>
 

@@ -25,6 +25,7 @@ import {
   type PatioPlanterBoxDef
 } from './worldConfig.js';
 import { OutdoorWeather, resolvePatioWeatherMaterialSpec } from './OutdoorWeather.js';
+import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -78,11 +79,8 @@ export function PatioDeckFloor({
       {/* Sub-deck dark timber joist bed (creates visible alternating grooves between planks) */}
       <mesh position={[0, 0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[W, D]} />
-        <meshStandardMaterial
-          color="#4a2c18"
-          roughness={spec.roughness}
-          metalness={spec.metalness}
-        />
+        <ToonMaterial 
+          color="#4a2c18" outline={false} />
       </mesh>
 
       {/* Cedar timber planks running East-West with alternating tone grooves */}
@@ -93,13 +91,9 @@ export function PatioDeckFloor({
           receiveShadow
           name={`world-patio-plank-${plank.idx}`}
         >
-          <boxGeometry args={[W - 0.16, 0.018, plank.depth]} />
-          <meshStandardMaterial
-            color={plank.color}
-            roughness={spec.roughness}
-            metalness={spec.metalness}
-            flatShading
-          />
+          <SoftBoxGeometry args={[W - 0.16, 0.018, plank.depth]} />
+          <ToonMaterial 
+            color={plank.color} />
         </mesh>
       ))}
     </group>
@@ -167,12 +161,12 @@ export function PatioPerimeterRailings(): React.JSX.Element {
       ].map(([px, pz], idx) => (
         <group key={`post-${idx}`} position={[px!, 0, pz!]}>
           <mesh position={[0, H / 2, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.16, H + 0.06, 0.16]} />
-            <meshStandardMaterial color="#f8fafc" flatShading />
+            <SoftBoxGeometry args={[0.16, H + 0.06, 0.16]} />
+            <ToonMaterial  color="#f8fafc" />
           </mesh>
           <mesh position={[0, H + 0.06, 0]} castShadow>
-            <sphereGeometry args={[0.09, 8, 6]} />
-            <meshStandardMaterial color="#e2e8f0" flatShading />
+            <sphereGeometry args={[0.09, 16, 12]} />
+            <ToonMaterial  color="#e2e8f0" />
           </mesh>
         </group>
       ))}
@@ -181,17 +175,17 @@ export function PatioPerimeterRailings(): React.JSX.Element {
       <group position={[0, 0, -halfD]} name="world-patio-railing-north">
         {/* Top white wooden handrail & lower wrought-iron bar */}
         <mesh position={[0, H - 0.04, 0]} castShadow receiveShadow>
-          <boxGeometry args={[W, 0.08, T]} />
-          <meshStandardMaterial color="#f8fafc" flatShading />
+          <SoftBoxGeometry args={[W, 0.08, T]} />
+          <ToonMaterial  color="#f8fafc" />
         </mesh>
         <mesh position={[0, 0.16, 0]} castShadow>
-          <boxGeometry args={[W, 0.06, 0.07]} />
-          <meshStandardMaterial color="#334155" flatShading />
+          <SoftBoxGeometry args={[W, 0.06, 0.07]} />
+          <ToonMaterial  color="#334155" />
         </mesh>
         {northBalusters.map((bx) => (
           <mesh key={`nb-${bx}`} position={[bx, H / 2, 0]} castShadow>
-            <boxGeometry args={[0.04, H - 0.16, 0.04]} />
-            <meshStandardMaterial color="#334155" flatShading />
+            <SoftBoxGeometry args={[0.04, H - 0.16, 0.04]} />
+            <ToonMaterial  color="#334155" />
           </mesh>
         ))}
       </group>
@@ -199,17 +193,17 @@ export function PatioPerimeterRailings(): React.JSX.Element {
       {/* West Railing (X = -W/2) */}
       <group position={[-halfW, 0, 0]} name="world-patio-railing-west">
         <mesh position={[0, H - 0.04, 0]} castShadow receiveShadow>
-          <boxGeometry args={[T, 0.08, D]} />
-          <meshStandardMaterial color="#f8fafc" flatShading />
+          <SoftBoxGeometry args={[T, 0.08, D]} />
+          <ToonMaterial  color="#f8fafc" />
         </mesh>
         <mesh position={[0, 0.16, 0]} castShadow>
-          <boxGeometry args={[0.07, 0.06, D]} />
-          <meshStandardMaterial color="#334155" flatShading />
+          <SoftBoxGeometry args={[0.07, 0.06, D]} />
+          <ToonMaterial  color="#334155" />
         </mesh>
         {sideBalusters.map((bz) => (
           <mesh key={`wb-${bz}`} position={[0, H / 2, bz]} castShadow>
-            <boxGeometry args={[0.04, H - 0.16, 0.04]} />
-            <meshStandardMaterial color="#334155" flatShading />
+            <SoftBoxGeometry args={[0.04, H - 0.16, 0.04]} />
+            <ToonMaterial  color="#334155" />
           </mesh>
         ))}
       </group>
@@ -217,17 +211,17 @@ export function PatioPerimeterRailings(): React.JSX.Element {
       {/* East Railing (X = +W/2) */}
       <group position={[halfW, 0, 0]} name="world-patio-railing-east">
         <mesh position={[0, H - 0.04, 0]} castShadow receiveShadow>
-          <boxGeometry args={[T, 0.08, D]} />
-          <meshStandardMaterial color="#f8fafc" flatShading />
+          <SoftBoxGeometry args={[T, 0.08, D]} />
+          <ToonMaterial  color="#f8fafc" />
         </mesh>
         <mesh position={[0, 0.16, 0]} castShadow>
-          <boxGeometry args={[0.07, 0.06, D]} />
-          <meshStandardMaterial color="#334155" flatShading />
+          <SoftBoxGeometry args={[0.07, 0.06, D]} />
+          <ToonMaterial  color="#334155" />
         </mesh>
         {sideBalusters.map((bz) => (
           <mesh key={`eb-${bz}`} position={[0, H / 2, bz]} castShadow>
-            <boxGeometry args={[0.04, H - 0.16, 0.04]} />
-            <meshStandardMaterial color="#334155" flatShading />
+            <SoftBoxGeometry args={[0.04, H - 0.16, 0.04]} />
+            <ToonMaterial  color="#334155" />
           </mesh>
         ))}
       </group>
@@ -235,12 +229,12 @@ export function PatioPerimeterRailings(): React.JSX.Element {
       {/* South Railing segments flanking door-patio (Z = +D/2) */}
       <group position={[0, 0, halfD]} name="world-patio-railing-south">
         <mesh position={[-(doorHalfW + southSpanW / 2), H - 0.04, 0]} castShadow receiveShadow>
-          <boxGeometry args={[southSpanW, 0.08, T]} />
-          <meshStandardMaterial color="#f8fafc" flatShading />
+          <SoftBoxGeometry args={[southSpanW, 0.08, T]} />
+          <ToonMaterial  color="#f8fafc" />
         </mesh>
         <mesh position={[doorHalfW + southSpanW / 2, H - 0.04, 0]} castShadow receiveShadow>
-          <boxGeometry args={[southSpanW, 0.08, T]} />
-          <meshStandardMaterial color="#f8fafc" flatShading />
+          <SoftBoxGeometry args={[southSpanW, 0.08, T]} />
+          <ToonMaterial  color="#f8fafc" />
         </mesh>
       </group>
     </group>
@@ -272,36 +266,36 @@ export function PatioPlanterBox({ def }: { def: PatioPlanterBoxDef }): React.JSX
       />
       {/* Cedar planter box casing */}
       <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, h, d]} />
-        <meshStandardMaterial color="#8d5b4c" flatShading />
+        <SoftBoxGeometry args={[w, h, d]} />
+        <ToonMaterial  color="#8d5b4c" />
       </mesh>
       {/* Top planter rim & rich garden soil */}
       <mesh position={[0, h + 0.02, 0]} castShadow>
-        <boxGeometry args={[w + 0.08, 0.05, d + 0.08]} />
-        <meshStandardMaterial color="#5c3a21" flatShading />
+        <SoftBoxGeometry args={[w + 0.08, 0.05, d + 0.08]} />
+        <ToonMaterial  color="#5c3a21" />
       </mesh>
       {/* Emerald green shrubbery clusters */}
       <mesh position={[-0.22, h + 0.28, 0.16]} castShadow>
-        <icosahedronGeometry args={[0.34, 0]} />
-        <meshStandardMaterial color={def.foliageColor} flatShading />
+        <icosahedronGeometry args={[0.34, 2]} />
+        <ToonMaterial  color={def.foliageColor} />
       </mesh>
       <mesh position={[0.24, h + 0.25, -0.18]} castShadow>
-        <icosahedronGeometry args={[0.3, 0]} />
-        <meshStandardMaterial color="#34d399" flatShading />
+        <icosahedronGeometry args={[0.3, 2]} />
+        <ToonMaterial  color="#34d399" />
       </mesh>
       {/* Miniature tree trunk */}
       <mesh position={[0, h + 0.45, 0]} castShadow>
-        <cylinderGeometry args={[0.07, 0.1, 0.85, 7]} />
-        <meshStandardMaterial color="#6c462b" flatShading />
+        <cylinderGeometry args={[0.07, 0.1, 0.85, 20]} />
+        <ToonMaterial  color="#6c462b" />
       </mesh>
       {/* Miniature flowering tree canopy */}
       <mesh position={[0, h + 1.0, 0]} castShadow>
-        <icosahedronGeometry args={[0.48, 0]} />
-        <meshStandardMaterial color={def.foliageColor} flatShading />
+        <icosahedronGeometry args={[0.48, 2]} />
+        <ToonMaterial  color={def.foliageColor} />
       </mesh>
       <mesh position={[0.16, h + 1.24, 0.1]} castShadow>
-        <icosahedronGeometry args={[0.28, 0]} />
-        <meshStandardMaterial color={def.blossomColor} flatShading />
+        <icosahedronGeometry args={[0.28, 2]} />
+        <ToonMaterial  color={def.blossomColor} />
       </mesh>
     </RigidBody>
   );
@@ -339,28 +333,28 @@ export function PatioPicnicTable({ def }: { def: PatioPicnicTableDef }): React.J
 
       {/* Tabletop wooden planks */}
       <mesh position={[0, h, 0]} castShadow receiveShadow>
-        <boxGeometry args={[tableTopW, 0.06, d]} />
-        <meshStandardMaterial color="#d4a373" flatShading />
+        <SoftBoxGeometry args={[tableTopW, 0.06, d]} />
+        <ToonMaterial  color="#d4a373" />
       </mesh>
 
       {/* Attached West and East wooden benches */}
       <mesh position={[-0.62, benchH, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.32, 0.05, d - 0.1]} />
-        <meshStandardMaterial color="#c68b59" flatShading />
+        <SoftBoxGeometry args={[0.32, 0.05, d - 0.1]} />
+        <ToonMaterial  color="#c68b59" />
       </mesh>
       <mesh position={[0.62, benchH, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.32, 0.05, d - 0.1]} />
-        <meshStandardMaterial color="#c68b59" flatShading />
+        <SoftBoxGeometry args={[0.32, 0.05, d - 0.1]} />
+        <ToonMaterial  color="#c68b59" />
       </mesh>
 
       {/* Cross support beams & A-frame legs */}
       <mesh position={[0, benchH - 0.04, -d / 2 + 0.25]} castShadow>
-        <boxGeometry args={[w - 0.1, 0.06, 0.08]} />
-        <meshStandardMaterial color="#8d5b4c" flatShading />
+        <SoftBoxGeometry args={[w - 0.1, 0.06, 0.08]} />
+        <ToonMaterial  color="#8d5b4c" />
       </mesh>
       <mesh position={[0, benchH - 0.04, d / 2 - 0.25]} castShadow>
-        <boxGeometry args={[w - 0.1, 0.06, 0.08]} />
-        <meshStandardMaterial color="#8d5b4c" flatShading />
+        <SoftBoxGeometry args={[w - 0.1, 0.06, 0.08]} />
+        <ToonMaterial  color="#8d5b4c" />
       </mesh>
       {[
         [-0.36, -d / 2 + 0.25],
@@ -369,24 +363,24 @@ export function PatioPicnicTable({ def }: { def: PatioPicnicTableDef }): React.J
         [0.36, d / 2 - 0.25]
       ].map(([lx, lz], idx) => (
         <mesh key={`leg-${idx}`} position={[lx!, h / 2, lz!]} castShadow>
-          <boxGeometry args={[0.08, h, 0.08]} />
-          <meshStandardMaterial color="#8d5b4c" flatShading />
+          <SoftBoxGeometry args={[0.08, h, 0.08]} />
+          <ToonMaterial  color="#8d5b4c" />
         </mesh>
       ))}
 
       {/* Sun Umbrella Pole & Pastel Canvas Canopy */}
       <group name={`world-${def.id}-umbrella`}>
         <mesh position={[0, umbrellaH / 2, 0]} castShadow>
-          <cylinderGeometry args={[0.035, 0.04, umbrellaH, 8]} />
-          <meshStandardMaterial color="#f8fafc" flatShading />
+          <cylinderGeometry args={[0.035, 0.04, umbrellaH, 20]} />
+          <ToonMaterial  color="#f8fafc" />
         </mesh>
         <mesh position={[0, umbrellaH + 0.12, 0]} castShadow receiveShadow>
-          <coneGeometry args={[1.25, 0.48, 8]} />
-          <meshStandardMaterial color={def.umbrellaColor} flatShading />
+          <coneGeometry args={[1.25, 0.48, 20]} />
+          <ToonMaterial  color={def.umbrellaColor} />
         </mesh>
         <mesh position={[0, umbrellaH + 0.38, 0]}>
-          <sphereGeometry args={[0.06, 8, 6]} />
-          <meshStandardMaterial color={def.umbrellaAccentColor} flatShading />
+          <sphereGeometry args={[0.06, 16, 12]} />
+          <ToonMaterial  color={def.umbrellaAccentColor} />
         </mesh>
       </group>
     </RigidBody>

@@ -26,6 +26,7 @@ import {
   type NavNodeId
 } from './navGraph.js';
 import type { TvChannelId } from './tv/TvChannelManager.js';
+import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 export interface CreatureModelProps {
   agentId: string;
@@ -309,12 +310,12 @@ export function CreatureModel({
     >
       {/* Articulated lower legs (seated on chair/beanbag or walking along waypoints) */}
       <mesh ref={leftLegRef} position={[-0.11, 0.5, 0.12]} castShadow>
-        <boxGeometry args={[0.11, 0.1, 0.24]} />
-        <meshStandardMaterial color={primaryColor} flatShading />
+        <SoftBoxGeometry args={[0.11, 0.1, 0.24]} />
+        <ToonMaterial  color={primaryColor} />
       </mesh>
       <mesh ref={rightLegRef} position={[0.11, 0.5, 0.12]} castShadow>
-        <boxGeometry args={[0.11, 0.1, 0.24]} />
-        <meshStandardMaterial color={primaryColor} flatShading />
+        <SoftBoxGeometry args={[0.11, 0.1, 0.24]} />
+        <ToonMaterial  color={primaryColor} />
       </mesh>
 
       {/* Articulated Torso + Head + Arms + Species Anatomy */}
@@ -326,56 +327,56 @@ export function CreatureModel({
         {/* Main Torso */}
         <mesh position={[0, 0.18, 0]} castShadow>
           <icosahedronGeometry args={[0.26, 1]} />
-          <meshStandardMaterial color={primaryColor} flatShading />
+          <ToonMaterial  color={primaryColor} />
         </mesh>
 
         {/* Belly Patch */}
         <mesh position={[0, 0.17, 0.17]}>
-          <sphereGeometry args={[0.16, 8, 6]} />
-          <meshStandardMaterial color={surfaceColor} flatShading />
+          <sphereGeometry args={[0.16, 16, 12]} />
+          <ToonMaterial  color={surfaceColor} />
         </mesh>
 
         {/* Species Tail (behind torso toward -Z) */}
         {tailStyle === 'bushy' && (
           <group position={[0, 0.06, -0.26]} rotation={[-0.5, 0, 0]}>
             <mesh position={[0, 0, -0.08]} castShadow>
-              <coneGeometry args={[0.13, 0.34, 6]} />
-              <meshStandardMaterial color={primaryColor} flatShading />
+              <coneGeometry args={[0.13, 0.34, 20]} />
+              <ToonMaterial  color={primaryColor} />
             </mesh>
             <mesh position={[0, 0.14, -0.08]}>
-              <sphereGeometry args={[0.08, 6, 5]} />
-              <meshStandardMaterial color={surfaceColor} flatShading />
+              <sphereGeometry args={[0.08, 16, 12]} />
+              <ToonMaterial  color={surfaceColor} />
             </mesh>
           </group>
         )}
         {tailStyle === 'sleek' && (
           <mesh position={[0, 0.04, -0.28]} rotation={[-0.7, 0, 0]} castShadow>
-            <coneGeometry args={[0.09, 0.32, 6]} />
-            <meshStandardMaterial color={primaryColor} flatShading />
+            <coneGeometry args={[0.09, 0.32, 20]} />
+            <ToonMaterial  color={primaryColor} />
           </mesh>
         )}
         {tailStyle === 'spined' && (
           <group position={[0, 0.05, -0.26]} rotation={[-0.55, 0, 0]}>
             <mesh castShadow>
-              <coneGeometry args={[0.1, 0.34, 5]} />
-              <meshStandardMaterial color={primaryColor} flatShading />
+              <coneGeometry args={[0.1, 0.34, 20]} />
+              <ToonMaterial  color={primaryColor} />
             </mesh>
             <mesh position={[0, 0.16, 0]}>
               <octahedronGeometry args={[0.07, 0]} />
-              <meshStandardMaterial color="#fbbf24" flatShading />
+              <ToonMaterial  color="#fbbf24" />
             </mesh>
           </group>
         )}
         {tailStyle === 'feathered' && (
           <mesh position={[0, 0.04, -0.24]} rotation={[0.4, 0, 0]} castShadow>
-            <boxGeometry args={[0.22, 0.05, 0.18]} />
-            <meshStandardMaterial color={primaryColor} flatShading />
+            <SoftBoxGeometry args={[0.22, 0.05, 0.18]} />
+            <ToonMaterial  color={primaryColor} />
           </mesh>
         )}
         {tailStyle === 'fin' && (
           <mesh position={[0, 0.08, -0.27]} rotation={[0.2, 0, 0]} castShadow>
-            <boxGeometry args={[0.04, 0.22, 0.26]} />
-            <meshStandardMaterial color={surfaceColor} flatShading />
+            <SoftBoxGeometry args={[0.04, 0.22, 0.26]} />
+            <ToonMaterial  color={surfaceColor} />
           </mesh>
         )}
 
@@ -383,12 +384,12 @@ export function CreatureModel({
         {hasWings && (
           <>
             <mesh position={[-0.22, 0.22, -0.14]} rotation={[0.2, -0.4, 0.3]} castShadow>
-              <boxGeometry args={[0.18, 0.24, 0.04]} />
-              <meshStandardMaterial color={primaryColor} flatShading />
+              <SoftBoxGeometry args={[0.18, 0.24, 0.04]} />
+              <ToonMaterial  color={primaryColor} />
             </mesh>
             <mesh position={[0.22, 0.22, -0.14]} rotation={[0.2, 0.4, -0.3]} castShadow>
-              <boxGeometry args={[0.18, 0.24, 0.04]} />
-              <meshStandardMaterial color={primaryColor} flatShading />
+              <SoftBoxGeometry args={[0.18, 0.24, 0.04]} />
+              <ToonMaterial  color={primaryColor} />
             </mesh>
           </>
         )}
@@ -406,12 +407,12 @@ export function CreatureModel({
           rotation={[-posture.leftArmPitchX, 0, posture.armSpreadZ]}
         >
           <mesh position={[0, -0.11, 0]} castShadow>
-            <boxGeometry args={[0.09, 0.24, 0.09]} />
-            <meshStandardMaterial color={primaryColor} flatShading />
+            <capsuleGeometry args={[0.045, 0.15, 6, 14]} />
+            <ToonMaterial  color={primaryColor} />
           </mesh>
           <mesh position={[0, -0.23, 0]}>
-            <sphereGeometry args={[0.055, 6, 5]} />
-            <meshStandardMaterial color={surfaceColor} flatShading />
+            <sphereGeometry args={[0.055, 16, 12]} />
+            <ToonMaterial  color={surfaceColor} />
           </mesh>
         </group>
 
@@ -422,12 +423,12 @@ export function CreatureModel({
           rotation={[-posture.rightArmPitchX, 0, -posture.armSpreadZ]}
         >
           <mesh position={[0, -0.11, 0]} castShadow>
-            <boxGeometry args={[0.09, 0.24, 0.09]} />
-            <meshStandardMaterial color={primaryColor} flatShading />
+            <capsuleGeometry args={[0.045, 0.15, 6, 14]} />
+            <ToonMaterial  color={primaryColor} />
           </mesh>
           <mesh position={[0, -0.23, 0]}>
-            <sphereGeometry args={[0.055, 6, 5]} />
-            <meshStandardMaterial color={surfaceColor} flatShading />
+            <sphereGeometry args={[0.055, 16, 12]} />
+            <ToonMaterial  color={surfaceColor} />
           </mesh>
           {/* Handheld Wearable Socket */}
           <CreatureHandheld handheld={effectiveWearables.handheld} />
@@ -448,13 +449,13 @@ export function CreatureModel({
             }}
           >
             <mesh castShadow>
-              <cylinderGeometry args={[0.042, 0.036, 0.095, 8]} />
-              <meshStandardMaterial color="#ffd166" flatShading />
+              <cylinderGeometry args={[0.042, 0.036, 0.095, 20]} />
+              <ToonMaterial  color="#ffd166" />
             </mesh>
             {/* Ceramic Mug Side Handle */}
             <mesh position={[0.044, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
               <torusGeometry args={[0.022, 0.007, 6, 10, Math.PI]} />
-              <meshStandardMaterial color="#f4a261" flatShading />
+              <ToonMaterial  color="#f4a261" />
             </mesh>
           </group>
         </group>
@@ -468,25 +469,25 @@ export function CreatureModel({
           {/* Main Head */}
           <mesh castShadow>
             <icosahedronGeometry args={[0.22, 1]} />
-            <meshStandardMaterial color={primaryColor} flatShading />
+            <ToonMaterial  color={primaryColor} />
           </mesh>
 
           {/* Eyes */}
           <mesh ref={leftEyeRef} position={[-0.08, 0.04, 0.19]}>
-            <sphereGeometry args={[0.036, 8, 6]} />
+            <sphereGeometry args={[0.036, 16, 12]} />
             <meshBasicMaterial color="#1e1b4b" />
           </mesh>
           <mesh ref={rightEyeRef} position={[0.08, 0.04, 0.19]}>
-            <sphereGeometry args={[0.036, 8, 6]} />
+            <sphereGeometry args={[0.036, 16, 12]} />
             <meshBasicMaterial color="#1e1b4b" />
           </mesh>
           {/* Eye catchlights */}
           <mesh position={[-0.068, 0.052, 0.22]}>
-            <sphereGeometry args={[0.012, 6, 4]} />
+            <sphereGeometry args={[0.012, 16, 12]} />
             <meshBasicMaterial color="#ffffff" />
           </mesh>
           <mesh position={[0.092, 0.052, 0.22]}>
-            <sphereGeometry args={[0.012, 6, 4]} />
+            <sphereGeometry args={[0.012, 16, 12]} />
             <meshBasicMaterial color="#ffffff" />
           </mesh>
 
@@ -494,16 +495,16 @@ export function CreatureModel({
           {hasBeak ? (
             <mesh position={[0, -0.02, 0.23]} rotation={[Math.PI / 2, 0, 0]}>
               <coneGeometry args={[0.045, 0.1, 4]} />
-              <meshStandardMaterial color="#fbbf24" flatShading />
+              <ToonMaterial  color="#fbbf24" />
             </mesh>
           ) : (
             <group position={[0, -0.03, 0.2]}>
               <mesh>
-                <boxGeometry args={[0.12, 0.08, 0.09]} />
-                <meshStandardMaterial color={surfaceColor} flatShading />
+                <SoftBoxGeometry args={[0.12, 0.08, 0.09]} />
+                <ToonMaterial  color={surfaceColor} />
               </mesh>
               <mesh position={[0, 0.02, 0.05]}>
-                <sphereGeometry args={[0.022, 6, 5]} />
+                <sphereGeometry args={[0.022, 16, 12]} />
                 <meshBasicMaterial color="#2b2d42" />
               </mesh>
             </group>
@@ -525,11 +526,11 @@ export function CreatureModel({
             <>
               <mesh position={[-0.13, 0.22, 0]} rotation={[0, 0, 0.2]} castShadow>
                 <coneGeometry args={[0.075, 0.19, 4]} />
-                <meshStandardMaterial color={primaryColor} flatShading />
+                <ToonMaterial  color={primaryColor} />
               </mesh>
               <mesh position={[0.13, 0.22, 0]} rotation={[0, 0, -0.2]} castShadow>
                 <coneGeometry args={[0.075, 0.19, 4]} />
-                <meshStandardMaterial color={primaryColor} flatShading />
+                <ToonMaterial  color={primaryColor} />
               </mesh>
             </>
           )}
@@ -538,11 +539,11 @@ export function CreatureModel({
             <>
               <mesh position={[-0.14, 0.2, 0.02]} rotation={[0, 0, 0.35]} castShadow>
                 <coneGeometry args={[0.05, 0.14, 4]} />
-                <meshStandardMaterial color={primaryColor} flatShading />
+                <ToonMaterial  color={primaryColor} />
               </mesh>
               <mesh position={[0.14, 0.2, 0.02]} rotation={[0, 0, -0.35]} castShadow>
                 <coneGeometry args={[0.05, 0.14, 4]} />
-                <meshStandardMaterial color={primaryColor} flatShading />
+                <ToonMaterial  color={primaryColor} />
               </mesh>
             </>
           )}
@@ -550,12 +551,12 @@ export function CreatureModel({
           {earStyle === 'otter_round' && (
             <>
               <mesh position={[-0.18, 0.12, 0]} castShadow>
-                <sphereGeometry args={[0.055, 6, 5]} />
-                <meshStandardMaterial color={primaryColor} flatShading />
+                <sphereGeometry args={[0.055, 16, 12]} />
+                <ToonMaterial  color={primaryColor} />
               </mesh>
               <mesh position={[0.18, 0.12, 0]} castShadow>
-                <sphereGeometry args={[0.055, 6, 5]} />
-                <meshStandardMaterial color={primaryColor} flatShading />
+                <sphereGeometry args={[0.055, 16, 12]} />
+                <ToonMaterial  color={primaryColor} />
               </mesh>
             </>
           )}
@@ -563,12 +564,12 @@ export function CreatureModel({
           {earStyle === 'dragon_horns' && (
             <>
               <mesh position={[-0.11, 0.23, -0.02]} rotation={[-0.25, 0, 0.25]} castShadow>
-                <coneGeometry args={[0.045, 0.18, 5]} />
-                <meshStandardMaterial color="#fde68a" flatShading />
+                <coneGeometry args={[0.045, 0.18, 20]} />
+                <ToonMaterial  color="#fde68a" />
               </mesh>
               <mesh position={[0.11, 0.23, -0.02]} rotation={[-0.25, 0, -0.25]} castShadow>
-                <coneGeometry args={[0.045, 0.18, 5]} />
-                <meshStandardMaterial color="#fde68a" flatShading />
+                <coneGeometry args={[0.045, 0.18, 20]} />
+                <ToonMaterial  color="#fde68a" />
               </mesh>
             </>
           )}
@@ -576,12 +577,12 @@ export function CreatureModel({
           {earStyle === 'capybara_small' && (
             <>
               <mesh position={[-0.14, 0.16, -0.04]} castShadow>
-                <boxGeometry args={[0.06, 0.07, 0.05]} />
-                <meshStandardMaterial color={primaryColor} flatShading />
+                <SoftBoxGeometry args={[0.06, 0.07, 0.05]} />
+                <ToonMaterial  color={primaryColor} />
               </mesh>
               <mesh position={[0.14, 0.16, -0.04]} castShadow>
-                <boxGeometry args={[0.06, 0.07, 0.05]} />
-                <meshStandardMaterial color={primaryColor} flatShading />
+                <SoftBoxGeometry args={[0.06, 0.07, 0.05]} />
+                <ToonMaterial  color={primaryColor} />
               </mesh>
             </>
           )}
@@ -591,12 +592,12 @@ export function CreatureModel({
               {[-0.06, 0.02, 0.1].map((yOff, idx) => (
                 <React.Fragment key={idx}>
                   <mesh position={[-0.23, yOff, 0]} rotation={[0, 0, 0.4 + idx * 0.2]}>
-                    <boxGeometry args={[0.12, 0.035, 0.03]} />
-                    <meshStandardMaterial color="#f472b6" flatShading />
+                    <SoftBoxGeometry args={[0.12, 0.035, 0.03]} />
+                    <ToonMaterial  color="#f472b6" />
                   </mesh>
                   <mesh position={[0.23, yOff, 0]} rotation={[0, 0, -0.4 - idx * 0.2]}>
-                    <boxGeometry args={[0.12, 0.035, 0.03]} />
-                    <meshStandardMaterial color="#f472b6" flatShading />
+                    <SoftBoxGeometry args={[0.12, 0.035, 0.03]} />
+                    <ToonMaterial  color="#f472b6" />
                   </mesh>
                 </React.Fragment>
               ))}
@@ -606,16 +607,15 @@ export function CreatureModel({
           {earStyle === 'sprite_antenna' && (
             <group position={[0, 0.23, 0]}>
               <mesh position={[0, 0, 0]}>
-                <cylinderGeometry args={[0.015, 0.015, 0.12, 6]} />
-                <meshStandardMaterial color="#94a3b8" />
+                <cylinderGeometry args={[0.015, 0.015, 0.12, 20]} />
+                <ToonMaterial  color="#94a3b8" outline={false} />
               </mesh>
               <mesh position={[0, 0.08, 0]}>
-                <sphereGeometry args={[0.04, 8, 6]} />
-                <meshStandardMaterial
+                <sphereGeometry args={[0.04, 16, 12]} />
+                <ToonMaterial 
                   color="#38bdf8"
                   emissive="#38bdf8"
-                  emissiveIntensity={0.6}
-                />
+                  emissiveIntensity={0.6} outline={false} />
               </mesh>
             </group>
           )}
@@ -624,12 +624,12 @@ export function CreatureModel({
           {hasHeadProp && effectiveWearables.headwear === 'none' && (
             <group position={[0, 0.22, 0.02]}>
               <mesh>
-                <sphereGeometry args={[0.055, 8, 6]} />
-                <meshStandardMaterial color="#facc15" flatShading />
+                <sphereGeometry args={[0.055, 16, 12]} />
+                <ToonMaterial  color="#facc15" />
               </mesh>
               <mesh position={[0.02, 0.055, 0]} rotation={[0, 0, -0.4]}>
-                <boxGeometry args={[0.04, 0.015, 0.02]} />
-                <meshStandardMaterial color="#4ade80" flatShading />
+                <SoftBoxGeometry args={[0.04, 0.015, 0.02]} />
+                <ToonMaterial  color="#4ade80" />
               </mesh>
             </group>
           )}
@@ -650,62 +650,54 @@ export function CreatureModel({
           {posture.indicator === 'working_pulse' && (
             <mesh>
               <octahedronGeometry args={[0.075, 0]} />
-              <meshStandardMaterial
+              <ToonMaterial 
                 color="#38bdf8"
                 emissive="#38bdf8"
-                emissiveIntensity={0.85}
-                flatShading
-              />
+                emissiveIntensity={0.85} outline={false} />
             </mesh>
           )}
           {posture.indicator === 'question_mark' && (
             <group>
               <mesh position={[0, 0.05, 0]}>
                 <torusGeometry args={[0.055, 0.02, 6, 12, Math.PI * 1.35]} />
-                <meshStandardMaterial
+                <ToonMaterial 
                   color="#fbbf24"
                   emissive="#f59e0b"
-                  emissiveIntensity={0.8}
-                />
+                  emissiveIntensity={0.8} outline={false} />
               </mesh>
               <mesh position={[0, -0.05, 0]}>
-                <sphereGeometry args={[0.022, 6, 5]} />
-                <meshStandardMaterial
+                <sphereGeometry args={[0.022, 16, 12]} />
+                <ToonMaterial 
                   color="#fbbf24"
                   emissive="#f59e0b"
-                  emissiveIntensity={0.8}
-                />
+                  emissiveIntensity={0.8} outline={false} />
               </mesh>
             </group>
           )}
           {posture.indicator === 'celebration_star' && (
             <mesh>
               <octahedronGeometry args={[0.095, 0]} />
-              <meshStandardMaterial
+              <ToonMaterial 
                 color="#34d399"
                 emissive="#10b981"
-                emissiveIntensity={0.9}
-                flatShading
-              />
+                emissiveIntensity={0.9} outline={false} />
             </mesh>
           )}
           {posture.indicator === 'warning_bang' && (
             <group>
               <mesh position={[0, 0.05, 0]}>
-                <cylinderGeometry args={[0.024, 0.018, 0.11, 6]} />
-                <meshStandardMaterial
+                <cylinderGeometry args={[0.024, 0.018, 0.11, 20]} />
+                <ToonMaterial 
                   color="#f87171"
                   emissive="#ef4444"
-                  emissiveIntensity={0.9}
-                />
+                  emissiveIntensity={0.9} outline={false} />
               </mesh>
               <mesh position={[0, -0.045, 0]}>
-                <sphereGeometry args={[0.024, 6, 5]} />
-                <meshStandardMaterial
+                <sphereGeometry args={[0.024, 16, 12]} />
+                <ToonMaterial 
                   color="#f87171"
                   emissive="#ef4444"
-                  emissiveIntensity={0.9}
-                />
+                  emissiveIntensity={0.9} outline={false} />
               </mesh>
             </group>
           )}
