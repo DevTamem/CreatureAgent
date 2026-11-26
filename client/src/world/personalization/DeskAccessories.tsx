@@ -16,6 +16,7 @@ import { DESK_ANCHORS, type Workstation } from '../worldConfig.js';
 import { resolveDeskAccessories } from '../workstationBinding.js';
 import { getPosterTexture } from './posterTextures.js';
 import { createStickyNoteTexture } from './StickyNoteTexture.js';
+import { SoftBoxGeometry, ToonMaterial } from '../toon/toonStyle.js';
 
 /* -------------------------------------------------------------------------- */
 /*                                Desk Plants                                 */
@@ -34,35 +35,35 @@ export function DeskPlantSlot({ plant }: { plant: DeskPlant }): React.JSX.Elemen
         <group>
           {/* Ceramic shallow planter pot */}
           <mesh position={[0, 0.035, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.13, 0.1, 0.07, 8]} />
-            <meshStandardMaterial color="#1e293b" flatShading roughness={0.6} />
+            <cylinderGeometry args={[0.13, 0.1, 0.07, 20]} />
+            <ToonMaterial  color="#1e293b" />
           </mesh>
           {/* Soil surface */}
           <mesh position={[0, 0.068, 0]}>
-            <cylinderGeometry args={[0.12, 0.12, 0.008, 8]} />
-            <meshStandardMaterial color="#451a03" flatShading />
+            <cylinderGeometry args={[0.12, 0.12, 0.008, 20]} />
+            <ToonMaterial  color="#451a03" />
           </mesh>
           {/* Gnarled trunk */}
           <mesh position={[0, 0.12, 0]} rotation={[0.08, 0.2, 0.12]} castShadow>
-            <cylinderGeometry args={[0.024, 0.036, 0.11, 6]} />
-            <meshStandardMaterial color="#78350f" flatShading roughness={0.8} />
+            <cylinderGeometry args={[0.024, 0.036, 0.11, 20]} />
+            <ToonMaterial  color="#78350f" />
           </mesh>
           <mesh position={[0.03, 0.18, 0]} rotation={[-0.15, -0.3, -0.22]} castShadow>
-            <cylinderGeometry args={[0.018, 0.024, 0.08, 6]} />
-            <meshStandardMaterial color="#78350f" flatShading roughness={0.8} />
+            <cylinderGeometry args={[0.018, 0.024, 0.08, 20]} />
+            <ToonMaterial  color="#78350f" outline={false} />
           </mesh>
           {/* Foliage clusters */}
           <mesh position={[-0.03, 0.22, 0.02]} castShadow>
-            <icosahedronGeometry args={[0.075, 0]} />
-            <meshStandardMaterial color="#15803d" flatShading />
+            <icosahedronGeometry args={[0.075, 2]} />
+            <ToonMaterial  color="#15803d" />
           </mesh>
           <mesh position={[0.07, 0.21, -0.02]} castShadow>
-            <icosahedronGeometry args={[0.06, 0]} />
-            <meshStandardMaterial color="#166534" flatShading />
+            <icosahedronGeometry args={[0.06, 2]} />
+            <ToonMaterial  color="#166534" />
           </mesh>
           <mesh position={[0.01, 0.27, 0]} castShadow>
-            <icosahedronGeometry args={[0.055, 0]} />
-            <meshStandardMaterial color="#22c55e" flatShading />
+            <icosahedronGeometry args={[0.055, 2]} />
+            <ToonMaterial  color="#22c55e" />
           </mesh>
         </group>
       )}
@@ -71,13 +72,13 @@ export function DeskPlantSlot({ plant }: { plant: DeskPlant }): React.JSX.Elemen
         <group>
           {/* Hexagonal ceramic saucer */}
           <mesh position={[0, 0.025, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.11, 0.08, 0.05, 6]} />
-            <meshStandardMaterial color="#f8fafc" flatShading roughness={0.4} />
+            <cylinderGeometry args={[0.11, 0.08, 0.05, 20]} />
+            <ToonMaterial  color="#f8fafc" />
           </mesh>
           {/* Soil */}
           <mesh position={[0, 0.048, 0]}>
-            <cylinderGeometry args={[0.095, 0.095, 0.006, 6]} />
-            <meshStandardMaterial color="#573012" flatShading />
+            <cylinderGeometry args={[0.095, 0.095, 0.006, 20]} />
+            <ToonMaterial  color="#573012" />
           </mesh>
           {/* Rosette fleshy leaves */}
           {[0, 60, 120, 180, 240, 300].map((deg) => {
@@ -89,15 +90,15 @@ export function DeskPlantSlot({ plant }: { plant: DeskPlant }): React.JSX.Elemen
                 rotation={[0.35 * Math.sin(rad), -rad, 0.35 * Math.cos(rad)]}
                 castShadow
               >
-                <coneGeometry args={[0.028, 0.06, 5]} />
-                <meshStandardMaterial color="#14b8a6" flatShading />
+                <coneGeometry args={[0.028, 0.06, 20]} />
+                <ToonMaterial  color="#14b8a6" />
               </mesh>
             );
           })}
           {/* Center heart rosette */}
           <mesh position={[0, 0.075, 0]} castShadow>
             <dodecahedronGeometry args={[0.035, 0]} />
-            <meshStandardMaterial color="#86efac" flatShading />
+            <ToonMaterial  color="#86efac" />
           </mesh>
         </group>
       )}
@@ -106,28 +107,28 @@ export function DeskPlantSlot({ plant }: { plant: DeskPlant }): React.JSX.Elemen
         <group>
           {/* Miniature terracotta pot */}
           <mesh position={[0, 0.045, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.09, 0.065, 0.09, 8]} />
-            <meshStandardMaterial color="#ea580c" flatShading roughness={0.7} />
+            <cylinderGeometry args={[0.09, 0.065, 0.09, 20]} />
+            <ToonMaterial  color="#ea580c" />
           </mesh>
           {/* Column cactus main body */}
           <mesh position={[0, 0.15, 0]} castShadow>
-            <cylinderGeometry args={[0.05, 0.05, 0.15, 8]} />
-            <meshStandardMaterial color="#16a34a" flatShading />
+            <cylinderGeometry args={[0.05, 0.05, 0.15, 20]} />
+            <ToonMaterial  color="#16a34a" />
           </mesh>
           {/* Side arm left */}
           <mesh position={[-0.05, 0.16, 0]} rotation={[0, 0, 0.6]} castShadow>
-            <cylinderGeometry args={[0.022, 0.022, 0.06, 6]} />
-            <meshStandardMaterial color="#15803d" flatShading />
+            <cylinderGeometry args={[0.022, 0.022, 0.06, 20]} />
+            <ToonMaterial  color="#15803d" outline={false} />
           </mesh>
           {/* Side arm right */}
           <mesh position={[0.05, 0.18, 0]} rotation={[0, 0, -0.6]} castShadow>
-            <cylinderGeometry args={[0.02, 0.02, 0.05, 6]} />
-            <meshStandardMaterial color="#15803d" flatShading />
+            <cylinderGeometry args={[0.02, 0.02, 0.05, 20]} />
+            <ToonMaterial  color="#15803d" outline={false} />
           </mesh>
           {/* Bright pink desert flower on top */}
           <mesh position={[0, 0.235, 0]}>
             <dodecahedronGeometry args={[0.028, 0]} />
-            <meshStandardMaterial color="#ec4899" flatShading />
+            <ToonMaterial  color="#ec4899" />
           </mesh>
         </group>
       )}
@@ -136,29 +137,26 @@ export function DeskPlantSlot({ plant }: { plant: DeskPlant }): React.JSX.Elemen
         <group>
           {/* Stone base disc */}
           <mesh position={[0, 0.015, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.09, 0.1, 0.03, 8]} />
-            <meshStandardMaterial color="#475569" flatShading roughness={0.8} />
+            <cylinderGeometry args={[0.09, 0.1, 0.03, 20]} />
+            <ToonMaterial  color="#475569" />
           </mesh>
           {/* Moss mound inside */}
           <mesh position={[0, 0.045, 0]}>
             <sphereGeometry args={[0.065, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <meshStandardMaterial color="#65a30d" flatShading />
+            <ToonMaterial  color="#65a30d" />
           </mesh>
           {/* Tiny quartz crystal */}
           <mesh position={[0.02, 0.06, 0.01]} rotation={[0.1, 0.3, 0.15]}>
-            <coneGeometry args={[0.016, 0.045, 5]} />
-            <meshStandardMaterial color="#c084fc" emissive="#c084fc" emissiveIntensity={0.3} />
+            <coneGeometry args={[0.016, 0.045, 20]} />
+            <ToonMaterial  color="#c084fc" emissive="#c084fc" emissiveIntensity={0.3} outline={false} />
           </mesh>
           {/* Transparent glass sphere dome */}
           <mesh position={[0, 0.11, 0]}>
-            <sphereGeometry args={[0.11, 14, 10]} />
-            <meshStandardMaterial
+            <sphereGeometry args={[0.11, 16, 12]} />
+            <ToonMaterial 
               color="#e0f2fe"
               transparent
-              opacity={0.35}
-              roughness={0.1}
-              metalness={0.1}
-            />
+              opacity={0.35} outline={false} />
           </mesh>
         </group>
       )}
@@ -183,26 +181,26 @@ export function DeskToySlot({ toy }: { toy: DeskToy }): React.JSX.Element | null
         <group>
           {/* Yellow duck body */}
           <mesh position={[0, 0.055, 0]} castShadow>
-            <sphereGeometry args={[0.065, 8, 6]} />
-            <meshStandardMaterial color="#fbbf24" roughness={0.3} />
+            <sphereGeometry args={[0.065, 16, 12]} />
+            <ToonMaterial  color="#fbbf24" />
           </mesh>
           {/* Head */}
           <mesh position={[0, 0.11, 0.03]} castShadow>
-            <sphereGeometry args={[0.042, 8, 6]} />
-            <meshStandardMaterial color="#fbbf24" roughness={0.3} />
+            <sphereGeometry args={[0.042, 16, 12]} />
+            <ToonMaterial  color="#fbbf24" />
           </mesh>
           {/* Orange beak */}
           <mesh position={[0, 0.105, 0.075]} rotation={[Math.PI / 2, 0, 0]}>
-            <coneGeometry args={[0.018, 0.035, 6]} />
-            <meshStandardMaterial color="#f97316" />
+            <coneGeometry args={[0.018, 0.035, 20]} />
+            <ToonMaterial  color="#f97316" />
           </mesh>
           {/* Tiny black bead eyes */}
           <mesh position={[-0.024, 0.12, 0.055]}>
-            <sphereGeometry args={[0.007, 4, 4]} />
+            <sphereGeometry args={[0.007, 16, 12]} />
             <meshBasicMaterial color="#0f172a" />
           </mesh>
           <mesh position={[0.024, 0.12, 0.055]}>
-            <sphereGeometry args={[0.007, 4, 4]} />
+            <sphereGeometry args={[0.007, 16, 12]} />
             <meshBasicMaterial color="#0f172a" />
           </mesh>
         </group>
@@ -212,17 +210,17 @@ export function DeskToySlot({ toy }: { toy: DeskToy }): React.JSX.Element | null
         <group>
           {/* Base plate */}
           <mesh position={[0, 0.01, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.18, 0.016, 0.11]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.5} />
+            <SoftBoxGeometry args={[0.18, 0.016, 0.11]} />
+            <ToonMaterial  color="#1e293b" />
           </mesh>
           {/* 2 Chrome frame arch posts */}
           <mesh position={[-0.075, 0.08, 0]}>
-            <boxGeometry args={[0.008, 0.13, 0.09]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.2} />
+            <SoftBoxGeometry args={[0.008, 0.13, 0.09]} />
+            <ToonMaterial  color="#94a3b8" />
           </mesh>
           <mesh position={[0.075, 0.08, 0]}>
-            <boxGeometry args={[0.008, 0.13, 0.09]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.2} />
+            <SoftBoxGeometry args={[0.008, 0.13, 0.09]} />
+            <ToonMaterial  color="#94a3b8" />
           </mesh>
           {/* 5 Suspended metallic ball bearings */}
           {[-0.048, -0.024, 0, 0.024, 0.048].map((x, idx) => (
@@ -234,8 +232,8 @@ export function DeskToySlot({ toy }: { toy: DeskToy }): React.JSX.Element | null
               </mesh>
               {/* Chrome ball */}
               <mesh position={[x, 0.045, 0]} castShadow>
-                <sphereGeometry args={[0.014, 8, 6]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.1} />
+                <sphereGeometry args={[0.014, 16, 12]} />
+                <ToonMaterial  color="#cbd5e1" outline={false} />
               </mesh>
             </group>
           ))}
@@ -246,48 +244,48 @@ export function DeskToySlot({ toy }: { toy: DeskToy }): React.JSX.Element | null
         <group>
           {/* Boxy torso */}
           <mesh position={[0, 0.075, 0]} castShadow>
-            <boxGeometry args={[0.085, 0.09, 0.06]} />
-            <meshStandardMaterial color="#0284c7" flatShading roughness={0.4} />
+            <SoftBoxGeometry args={[0.085, 0.09, 0.06]} />
+            <ToonMaterial  color="#0284c7" />
           </mesh>
           {/* Head */}
           <mesh position={[0, 0.15, 0]} castShadow>
-            <boxGeometry args={[0.065, 0.055, 0.055]} />
-            <meshStandardMaterial color="#0284c7" flatShading roughness={0.4} />
+            <SoftBoxGeometry args={[0.065, 0.055, 0.055]} />
+            <ToonMaterial  color="#0284c7" />
           </mesh>
           {/* Eyes */}
           <mesh position={[-0.018, 0.155, 0.03]}>
-            <sphereGeometry args={[0.008, 6, 4]} />
-            <meshStandardMaterial color="#facc15" emissive="#facc15" emissiveIntensity={0.6} />
+            <sphereGeometry args={[0.008, 16, 12]} />
+            <ToonMaterial  color="#facc15" emissive="#facc15" emissiveIntensity={0.6} outline={false} />
           </mesh>
           <mesh position={[0.018, 0.155, 0.03]}>
-            <sphereGeometry args={[0.008, 6, 4]} />
-            <meshStandardMaterial color="#facc15" emissive="#facc15" emissiveIntensity={0.6} />
+            <sphereGeometry args={[0.008, 16, 12]} />
+            <ToonMaterial  color="#facc15" emissive="#facc15" emissiveIntensity={0.6} outline={false} />
           </mesh>
           {/* Antenna */}
           <mesh position={[0, 0.19, 0]}>
-            <cylinderGeometry args={[0.004, 0.004, 0.03, 6]} />
-            <meshStandardMaterial color="#94a3b8" />
+            <cylinderGeometry args={[0.004, 0.004, 0.03, 20]} />
+            <ToonMaterial  color="#94a3b8" outline={false} />
           </mesh>
           <mesh position={[0, 0.21, 0]}>
-            <sphereGeometry args={[0.01, 6, 6]} />
-            <meshStandardMaterial color="#ef4444" />
+            <sphereGeometry args={[0.01, 16, 12]} />
+            <ToonMaterial  color="#ef4444" outline={false} />
           </mesh>
           {/* Arms & Legs */}
           <mesh position={[-0.052, 0.075, 0]}>
-            <boxGeometry args={[0.018, 0.07, 0.02]} />
-            <meshStandardMaterial color="#64748b" />
+            <SoftBoxGeometry args={[0.018, 0.07, 0.02]} />
+            <ToonMaterial  color="#64748b" />
           </mesh>
           <mesh position={[0.052, 0.075, 0]}>
-            <boxGeometry args={[0.018, 0.07, 0.02]} />
-            <meshStandardMaterial color="#64748b" />
+            <SoftBoxGeometry args={[0.018, 0.07, 0.02]} />
+            <ToonMaterial  color="#64748b" />
           </mesh>
           <mesh position={[-0.024, 0.018, 0]}>
-            <boxGeometry args={[0.025, 0.035, 0.035]} />
-            <meshStandardMaterial color="#334155" />
+            <SoftBoxGeometry args={[0.025, 0.035, 0.035]} />
+            <ToonMaterial  color="#334155" />
           </mesh>
           <mesh position={[0.024, 0.018, 0]}>
-            <boxGeometry args={[0.025, 0.035, 0.035]} />
-            <meshStandardMaterial color="#334155" />
+            <SoftBoxGeometry args={[0.025, 0.035, 0.035]} />
+            <ToonMaterial  color="#334155" />
           </mesh>
         </group>
       )}
@@ -296,32 +294,30 @@ export function DeskToySlot({ toy }: { toy: DeskToy }): React.JSX.Element | null
         <group>
           {/* Tapered metallic base */}
           <mesh position={[0, 0.03, 0]} castShadow>
-            <cylinderGeometry args={[0.045, 0.06, 0.06, 8]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.7} roughness={0.3} />
+            <cylinderGeometry args={[0.045, 0.06, 0.06, 20]} />
+            <ToonMaterial  color="#94a3b8" />
           </mesh>
           {/* Translucent glass cylinder bottle */}
           <mesh position={[0, 0.13, 0]}>
-            <cylinderGeometry args={[0.036, 0.044, 0.15, 8]} />
-            <meshStandardMaterial
+            <cylinderGeometry args={[0.036, 0.044, 0.15, 20]} />
+            <ToonMaterial 
               color="#f43f5e"
               transparent
-              opacity={0.45}
-              roughness={0.1}
-            />
+              opacity={0.45} outline={false} />
           </mesh>
           {/* Glowing wax blobs */}
           <mesh position={[0, 0.09, 0]}>
-            <sphereGeometry args={[0.022, 8, 6]} />
-            <meshStandardMaterial color="#fb7185" emissive="#fb7185" emissiveIntensity={0.8} />
+            <sphereGeometry args={[0.022, 16, 12]} />
+            <ToonMaterial  color="#fb7185" emissive="#fb7185" emissiveIntensity={0.8} outline={false} />
           </mesh>
           <mesh position={[0.008, 0.14, 0]}>
-            <sphereGeometry args={[0.016, 8, 6]} />
-            <meshStandardMaterial color="#fb7185" emissive="#fb7185" emissiveIntensity={0.9} />
+            <sphereGeometry args={[0.016, 16, 12]} />
+            <ToonMaterial  color="#fb7185" emissive="#fb7185" emissiveIntensity={0.9} outline={false} />
           </mesh>
           {/* Top metal cone cap */}
           <mesh position={[0, 0.22, 0]} castShadow>
-            <coneGeometry args={[0.038, 0.04, 8]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.7} roughness={0.3} />
+            <coneGeometry args={[0.038, 0.04, 20]} />
+            <ToonMaterial  color="#94a3b8" />
           </mesh>
         </group>
       )}
@@ -349,13 +345,13 @@ export function DeskKeyboardSlot({
         <group>
           {/* Slim dark keyboard base */}
           <mesh position={[0, 0.012, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.45, 0.024, 0.15]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.6} />
+            <SoftBoxGeometry args={[0.45, 0.024, 0.15]} />
+            <ToonMaterial  color="#1e293b" />
           </mesh>
           {/* Matte keycap block */}
           <mesh position={[0, 0.025, 0]}>
-            <boxGeometry args={[0.43, 0.008, 0.13]} />
-            <meshStandardMaterial color="#334155" roughness={0.5} />
+            <SoftBoxGeometry args={[0.43, 0.008, 0.13]} />
+            <ToonMaterial  color="#334155" />
           </mesh>
         </group>
       )}
@@ -364,23 +360,23 @@ export function DeskKeyboardSlot({
         <group>
           {/* Soft lavender case */}
           <mesh position={[0, 0.015, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.46, 0.03, 0.16]} />
-            <meshStandardMaterial color="#c084fc" roughness={0.4} />
+            <SoftBoxGeometry args={[0.46, 0.03, 0.16]} />
+            <ToonMaterial  color="#c084fc" />
           </mesh>
           {/* Mint green alphanumeric rows */}
           <mesh position={[0, 0.032, 0.015]}>
-            <boxGeometry args={[0.42, 0.012, 0.08]} />
-            <meshStandardMaterial color="#a7f3d0" roughness={0.5} />
+            <SoftBoxGeometry args={[0.42, 0.012, 0.08]} />
+            <ToonMaterial  color="#a7f3d0" />
           </mesh>
           {/* Cream function & modifier rows */}
           <mesh position={[0, 0.032, -0.045]}>
-            <boxGeometry args={[0.42, 0.012, 0.03]} />
-            <meshStandardMaterial color="#fef3c7" roughness={0.5} />
+            <SoftBoxGeometry args={[0.42, 0.012, 0.03]} />
+            <ToonMaterial  color="#fef3c7" />
           </mesh>
           {/* Lavender spacebar accent */}
           <mesh position={[0, 0.038, 0.055]}>
-            <boxGeometry args={[0.16, 0.01, 0.02]} />
-            <meshStandardMaterial color="#d8b4fe" roughness={0.4} />
+            <SoftBoxGeometry args={[0.16, 0.01, 0.02]} />
+            <ToonMaterial  color="#d8b4fe" />
           </mesh>
         </group>
       )}
@@ -391,22 +387,21 @@ export function DeskKeyboardSlot({
           <group position={[-0.13, 0, 0]} rotation={[0, 0.18, 0]}>
             {/* Glowing cyan RGB underglow base */}
             <mesh position={[0, 0.005, 0]}>
-              <boxGeometry args={[0.205, 0.01, 0.155]} />
-              <meshStandardMaterial
+              <SoftBoxGeometry args={[0.205, 0.01, 0.155]} />
+              <ToonMaterial 
                 color="#06b6d4"
                 emissive="#06b6d4"
-                emissiveIntensity={0.85}
-              />
+                emissiveIntensity={0.85} outline={false} />
             </mesh>
             {/* Carbon chassis */}
             <mesh position={[0, 0.016, 0]} castShadow receiveShadow>
-              <boxGeometry args={[0.195, 0.022, 0.145]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.3} />
+              <SoftBoxGeometry args={[0.195, 0.022, 0.145]} />
+              <ToonMaterial  color="#0f172a" />
             </mesh>
             {/* Keycaps */}
             <mesh position={[0, 0.03, 0]}>
-              <boxGeometry args={[0.175, 0.01, 0.125]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.5} />
+              <SoftBoxGeometry args={[0.175, 0.01, 0.125]} />
+              <ToonMaterial  color="#1e293b" />
             </mesh>
           </group>
 
@@ -414,22 +409,21 @@ export function DeskKeyboardSlot({
           <group position={[0.13, 0, 0]} rotation={[0, -0.18, 0]}>
             {/* Glowing magenta RGB underglow base */}
             <mesh position={[0, 0.005, 0]}>
-              <boxGeometry args={[0.205, 0.01, 0.155]} />
-              <meshStandardMaterial
+              <SoftBoxGeometry args={[0.205, 0.01, 0.155]} />
+              <ToonMaterial 
                 color="#d946ef"
                 emissive="#d946ef"
-                emissiveIntensity={0.85}
-              />
+                emissiveIntensity={0.85} outline={false} />
             </mesh>
             {/* Carbon chassis */}
             <mesh position={[0, 0.016, 0]} castShadow receiveShadow>
-              <boxGeometry args={[0.195, 0.022, 0.145]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.3} />
+              <SoftBoxGeometry args={[0.195, 0.022, 0.145]} />
+              <ToonMaterial  color="#0f172a" />
             </mesh>
             {/* Keycaps */}
             <mesh position={[0, 0.03, 0]}>
-              <boxGeometry args={[0.175, 0.01, 0.125]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.5} />
+              <SoftBoxGeometry args={[0.175, 0.01, 0.125]} />
+              <ToonMaterial  color="#1e293b" />
             </mesh>
           </group>
         </group>
@@ -439,23 +433,23 @@ export function DeskKeyboardSlot({
         <group>
           {/* Thick 1980s mechanical beige chassis */}
           <mesh position={[0, 0.022, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.48, 0.044, 0.19]} />
-            <meshStandardMaterial color="#d6c7b2" roughness={0.7} />
+            <SoftBoxGeometry args={[0.48, 0.044, 0.19]} />
+            <ToonMaterial  color="#d6c7b2" />
           </mesh>
           {/* Light beige alphanumeric keyblock */}
           <mesh position={[-0.065, 0.046, 0]}>
-            <boxGeometry args={[0.31, 0.012, 0.15]} />
-            <meshStandardMaterial color="#f5f0eb" roughness={0.6} />
+            <SoftBoxGeometry args={[0.31, 0.012, 0.15]} />
+            <ToonMaterial  color="#f5f0eb" />
           </mesh>
           {/* Slate grey numpad block */}
           <mesh position={[0.155, 0.046, 0]}>
-            <boxGeometry args={[0.11, 0.012, 0.15]} />
-            <meshStandardMaterial color="#78716c" roughness={0.6} />
+            <SoftBoxGeometry args={[0.11, 0.012, 0.15]} />
+            <ToonMaterial  color="#78716c" />
           </mesh>
           {/* Vintage red badge logo */}
           <mesh position={[-0.2, 0.045, -0.07]}>
-            <boxGeometry args={[0.022, 0.005, 0.016]} />
-            <meshStandardMaterial color="#dc2626" />
+            <SoftBoxGeometry args={[0.022, 0.005, 0.016]} />
+            <ToonMaterial  color="#dc2626" />
           </mesh>
         </group>
       )}
@@ -562,17 +556,15 @@ export function DeskPosterSlot({
     >
       {/* Outer frame */}
       <mesh castShadow receiveShadow>
-        <boxGeometry args={[0.54, 0.74, 0.02]} />
-        <meshStandardMaterial
+        <SoftBoxGeometry args={[0.54, 0.74, 0.02]} />
+        <ToonMaterial 
           color={
             poster === 'pixel_mountains'
               ? '#78350f'
               : poster === 'git_push'
                 ? '#f8fafc'
                 : '#0f172a'
-          }
-          roughness={0.5}
-        />
+          } />
       </mesh>
       {/* Poster artwork canvas surface (facing outward from wall) */}
       <mesh position={[0, 0, 0.011]}>
@@ -580,7 +572,7 @@ export function DeskPosterSlot({
         {texture ? (
           <meshBasicMaterial map={texture} />
         ) : (
-          <meshStandardMaterial color="#334155" />
+          <ToonMaterial  color="#334155" outline={false} />
         )}
       </mesh>
     </group>

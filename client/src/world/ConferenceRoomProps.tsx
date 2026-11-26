@@ -22,6 +22,7 @@ import {
   getSharedConferenceWhiteboardCanvas,
   type WhiteboardCanvas
 } from './whiteboard/WhiteboardCanvas.js';
+import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -94,22 +95,22 @@ function ConferenceChairModel({ def }: { def: ConferenceChairDef }): React.JSX.E
     >
       {/* Seat cushion */}
       <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.48, 0.08, 0.48]} />
-        <meshStandardMaterial color={PALETTE.chair} flatShading />
+        <SoftBoxGeometry args={[0.48, 0.08, 0.48]} />
+        <ToonMaterial  color={PALETTE.chair} />
       </mesh>
       {/* Backrest */}
       <mesh position={[0, 0.75, -0.21]} castShadow receiveShadow>
-        <boxGeometry args={[0.48, 0.52, 0.08]} />
-        <meshStandardMaterial color={PALETTE.chair} flatShading />
+        <SoftBoxGeometry args={[0.48, 0.52, 0.08]} />
+        <ToonMaterial  color={PALETTE.chair} />
       </mesh>
       {/* Pedestal column & base */}
       <mesh position={[0, 0.21, 0]} castShadow>
-        <cylinderGeometry args={[0.04, 0.04, 0.42, 8]} />
-        <meshStandardMaterial color={PALETTE.monitor} flatShading />
+        <cylinderGeometry args={[0.04, 0.04, 0.42, 20]} />
+        <ToonMaterial  color={PALETTE.monitor} />
       </mesh>
       <mesh position={[0, 0.03, 0]}>
-        <cylinderGeometry args={[0.24, 0.24, 0.04, 10]} />
-        <meshStandardMaterial color={PALETTE.monitor} flatShading />
+        <cylinderGeometry args={[0.24, 0.24, 0.04, 20]} />
+        <ToonMaterial  color={PALETTE.monitor} />
       </mesh>
     </group>
   );
@@ -133,21 +134,21 @@ function ConferenceTableModel(): React.JSX.Element {
       {/* Oval / rounded tabletop */}
       <mesh position={[0, h - 0.04, 0]} scale={[w / 2, 1, d / 2]} castShadow receiveShadow>
         <cylinderGeometry args={[1, 0.96, 0.08, 24]} />
-        <meshStandardMaterial color={PALETTE.deskTop} flatShading />
+        <ToonMaterial  color={PALETTE.deskTop} />
       </mesh>
       {/* Center inlay strip */}
       <mesh position={[0, h + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[w * 0.55, d * 0.28]} />
-        <meshStandardMaterial color={PALETTE.desk} flatShading />
+        <ToonMaterial  color={PALETTE.desk} outline={false} />
       </mesh>
       {/* Dual support pedestals */}
       <mesh position={[-w * 0.26, (h - 0.08) / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.22, 0.3, h - 0.08, 12]} />
-        <meshStandardMaterial color={PALETTE.desk} flatShading />
+        <cylinderGeometry args={[0.22, 0.3, h - 0.08, 20]} />
+        <ToonMaterial  color={PALETTE.desk} />
       </mesh>
       <mesh position={[w * 0.26, (h - 0.08) / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.22, 0.3, h - 0.08, 12]} />
-        <meshStandardMaterial color={PALETTE.desk} flatShading />
+        <cylinderGeometry args={[0.22, 0.3, h - 0.08, 20]} />
+        <ToonMaterial  color={PALETTE.desk} />
       </mesh>
     </RigidBody>
   );
@@ -404,8 +405,8 @@ export function ConferenceWhiteboardModel({
           size: [w, h, d]
         }}
       >
-        <boxGeometry args={[w - cornerRadius, h - cornerRadius, d]} />
-        <meshStandardMaterial color="#94a3b8" metalness={0.55} roughness={0.35} flatShading />
+        <SoftBoxGeometry args={[w - cornerRadius, h - cornerRadius, d]} />
+        <ToonMaterial  color="#94a3b8" />
       </mesh>
 
       {/* Rounded cartoon corners along the four edges */}
@@ -424,8 +425,8 @@ export function ConferenceWhiteboardModel({
           name={`world-whiteboard-corner-${idx}`}
           castShadow
         >
-          <cylinderGeometry args={[cornerRadius, cornerRadius, d, 10]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.6} roughness={0.3} flatShading />
+          <cylinderGeometry args={[cornerRadius, cornerRadius, d, 20]} />
+          <ToonMaterial  color="#94a3b8" />
         </mesh>
       ))}
 
@@ -443,12 +444,9 @@ export function ConferenceWhiteboardModel({
         }}
       >
         <planeGeometry args={[w - 0.12, h - 0.12]} />
-        <meshStandardMaterial
+        <ToonMaterial 
           map={engine.texture}
-          color="#f8fafc"
-          roughness={0.14}
-          metalness={0.05}
-        />
+          color="#f8fafc" outline={false} />
       </mesh>
 
       {/* Lower aluminum marker tray (#64748b) holding 3 markers and a felt block eraser */}
@@ -463,13 +461,13 @@ export function ConferenceWhiteboardModel({
         }}
       >
         <mesh castShadow receiveShadow name="world-whiteboard-tray-ledge">
-          <boxGeometry args={[w * 0.72, 0.04, 0.1]} />
-          <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.4} flatShading />
+          <SoftBoxGeometry args={[w * 0.72, 0.04, 0.1]} />
+          <ToonMaterial  color="#64748b" />
         </mesh>
         {/* Front lip on marker tray */}
         <mesh position={[0, 0.025, 0.042]} castShadow>
-          <boxGeometry args={[w * 0.72, 0.03, 0.016]} />
-          <meshStandardMaterial color="#64748b" metalness={0.5} roughness={0.4} flatShading />
+          <SoftBoxGeometry args={[w * 0.72, 0.03, 0.016]} />
+          <ToonMaterial  color="#64748b" />
         </mesh>
 
         {/* 3 colorful dry-erase marker pens (blue, green, red) resting horizontally in tray */}
@@ -486,13 +484,13 @@ export function ConferenceWhiteboardModel({
           >
             {/* White marker barrel */}
             <mesh castShadow>
-              <cylinderGeometry args={[0.014, 0.014, 0.14, 8]} />
-              <meshStandardMaterial color="#f8fafc" flatShading />
+              <cylinderGeometry args={[0.014, 0.014, 0.14, 20]} />
+              <ToonMaterial  color="#f8fafc" outline={false} />
             </mesh>
             {/* Colored cap */}
             <mesh position={[0, 0.06, 0]} castShadow>
-              <cylinderGeometry args={[0.016, 0.016, 0.045, 8]} />
-              <meshStandardMaterial color={marker.color} flatShading />
+              <cylinderGeometry args={[0.016, 0.016, 0.045, 20]} />
+              <ToonMaterial  color={marker.color} outline={false} />
             </mesh>
           </group>
         ))}
@@ -504,12 +502,12 @@ export function ConferenceWhiteboardModel({
           userData={{ testId: 'world-whiteboard-eraser' }}
         >
           <mesh position={[0, 0.01, 0]} castShadow>
-            <boxGeometry args={[0.13, 0.032, 0.055]} />
-            <meshStandardMaterial color="#334155" flatShading />
+            <SoftBoxGeometry args={[0.13, 0.032, 0.055]} />
+            <ToonMaterial  color="#334155" />
           </mesh>
           <mesh position={[0, -0.01, 0]}>
-            <boxGeometry args={[0.13, 0.014, 0.055]} />
-            <meshStandardMaterial color="#cbd5e1" flatShading />
+            <SoftBoxGeometry args={[0.13, 0.014, 0.055]} />
+            <ToonMaterial  color="#cbd5e1" />
           </mesh>
         </group>
       </group>
@@ -596,50 +594,48 @@ export function ConferenceRoomProps({
       >
         {/* Warm wooden cartoon frame bezel matching TaskBoardModel & office furniture */}
         <mesh position={[-0.02, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[tx, ty + 0.16, tz + 0.16]} />
-          <meshStandardMaterial color={PALETTE.desk} flatShading />
+          <SoftBoxGeometry args={[tx, ty + 0.16, tz + 0.16]} />
+          <ToonMaterial  color={PALETTE.desk} />
         </mesh>
         {/* Inner cream trim border */}
         <mesh position={[0.0, 0, 0]}>
-          <boxGeometry args={[tx, ty + 0.06, tz + 0.06]} />
-          <meshStandardMaterial color={PALETTE.trim} flatShading />
+          <SoftBoxGeometry args={[tx, ty + 0.06, tz + 0.06]} />
+          <ToonMaterial  color={PALETTE.trim} />
         </mesh>
         {/* Top cartoon projector roller housing + end caps */}
         <mesh position={[0.05, ty / 2 + 0.11, 0]} castShadow>
-          <boxGeometry args={[0.18, 0.14, tz + 0.28]} />
-          <meshStandardMaterial color={PALETTE.monitor} flatShading />
+          <SoftBoxGeometry args={[0.18, 0.14, tz + 0.28]} />
+          <ToonMaterial  color={PALETTE.monitor} />
         </mesh>
         {/* Bottom pull-bar & little pull ring handle */}
         <mesh position={[0.04, -ty / 2 - 0.08, 0]} castShadow>
-          <boxGeometry args={[0.1, 0.07, tz + 0.18]} />
-          <meshStandardMaterial color={PALETTE.monitor} flatShading />
+          <SoftBoxGeometry args={[0.1, 0.07, tz + 0.18]} />
+          <ToonMaterial  color={PALETTE.monitor} />
         </mesh>
         <mesh position={[0.08, -ty / 2 - 0.16, 0]}>
           <torusGeometry args={[0.045, 0.014, 6, 12]} />
-          <meshStandardMaterial color="#ffd166" flatShading />
+          <ToonMaterial  color="#ffd166" />
         </mesh>
         {/* Illuminated warm cartoon projection canvas facing +X (also visible in 3D when far away) */}
         <mesh position={[tx / 2 + 0.005, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
           <planeGeometry args={[tz, ty]} />
-          <meshStandardMaterial
+          <ToonMaterial 
             color="#fff8ed"
             emissive="#fef3c7"
-            emissiveIntensity={0.35}
-            flatShading
-          />
+            emissiveIntensity={0.35} outline={false} />
         </mesh>
         {/* Low-poly 3D chart accent bars on the screen surface so it looks great even when HTML is hidden at a distance */}
         <group position={[tx / 2 + 0.012, 0, 0]}>
           <mesh position={[0, 0.56, 0]}>
-            <boxGeometry args={[0.01, 0.18, tz - 0.35]} />
+            <SoftBoxGeometry args={[0.01, 0.18, tz - 0.35]} />
             <meshBasicMaterial color="#fde68a" />
           </mesh>
           <mesh position={[0, -0.08, -0.7]}>
-            <boxGeometry args={[0.01, 0.65, 1.1]} />
+            <SoftBoxGeometry args={[0.01, 0.65, 1.1]} />
             <meshBasicMaterial color="#dbeafe" />
           </mesh>
           <mesh position={[0, -0.08, 0.7]}>
-            <boxGeometry args={[0.01, 0.65, 1.1]} />
+            <SoftBoxGeometry args={[0.01, 0.65, 1.1]} />
             <meshBasicMaterial color="#d1fae5" />
           </mesh>
         </group>

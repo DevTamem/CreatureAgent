@@ -37,6 +37,7 @@ function makeMockRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
     shadowMap: { enabled: false, type: THREE.PCFSoftShadowMap },
     setSize: () => {},
     setPixelRatio: () => {},
+    getDrawingBufferSize: (target: { set: (x: number, y: number) => unknown }) => target.set(800, 600),
     setClearAlpha: () => {},
     render: () => {},
     dispose: () => {},

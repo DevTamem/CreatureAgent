@@ -7,6 +7,7 @@ import {
   resolveCreatureWearables
 } from '../../world/workstationBinding.js';
 import { CreatureModel } from '../../world/CreatureModel.js';
+import { ToonGradientProvider, ToonMaterial } from '../../world/toon/toonStyle.js';
 
 export interface AvatarPreviewTurntableProps {
   speciesId?: string;
@@ -121,6 +122,7 @@ export function AvatarPreviewTurntable({
               style={{ width: '100%', height: '100%' }}
             >
               <Suspense fallback={null}>
+                <ToonGradientProvider>
                 <ambientLight intensity={0.9} />
                 <directionalLight position={[2, 3, 2]} intensity={1.2} />
                 <directionalLight position={[-2, 1, -1]} intensity={0.4} />
@@ -128,7 +130,7 @@ export function AvatarPreviewTurntable({
                 {/* Pedestal / Contact Disc */}
                 <mesh position={[0, -0.46, 0]} rotation={[-Math.PI / 2, 0, 0]}>
                   <circleGeometry args={[0.55, 32]} />
-                  <meshStandardMaterial color="#e2e8f0" roughness={0.8} />
+                  <ToonMaterial  color="#e2e8f0" outline={false} />
                 </mesh>
 
                 <group rotation={[0, rotationRad, 0]}>
@@ -141,6 +143,7 @@ export function AvatarPreviewTurntable({
                     wearables={resolvedWearables}
                   />
                 </group>
+                </ToonGradientProvider>
               </Suspense>
             </Canvas>
           </TurntableErrorBoundary>

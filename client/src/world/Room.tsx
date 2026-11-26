@@ -48,6 +48,7 @@ import { ServerRoomProps } from './ServerRoomProps.js';
 import { ConferenceRoomProps } from './ConferenceRoomProps.js';
 import { BreakroomProps } from './BreakroomProps.js';
 import { PatioProps } from './PatioProps.js';
+import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -55,17 +56,19 @@ function Box({
   size,
   position,
   color,
-  shadow = true
+  shadow = true,
+  rounded = false
 }: {
   size: [number, number, number];
   position: [number, number, number];
   color: string;
   shadow?: boolean;
+  rounded?: boolean;
 }): React.JSX.Element {
   return (
     <mesh position={position} castShadow={shadow} receiveShadow>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} flatShading />
+      {rounded ? <SoftBoxGeometry args={size} /> : <boxGeometry args={size} />}
+      <ToonMaterial  color={color} />
     </mesh>
   );
 }
@@ -103,21 +106,20 @@ function Window({ cx }: { cx: number }): React.JSX.Element {
   const cy = s + h / 2;
   return (
     <group position={[cx, 0, 0]}>
-      <Box size={[w + 2 * f, f, T + 0.06]} position={[0, s - f / 2, 0]} color={PALETTE.trim} />
-      <Box size={[w + 2 * f, f, T + 0.06]} position={[0, s + h + f / 2, 0]} color={PALETTE.trim} />
-      <Box size={[f, h, T + 0.06]} position={[-w / 2 - f / 2, cy, 0]} color={PALETTE.trim} />
-      <Box size={[f, h, T + 0.06]} position={[w / 2 + f / 2, cy, 0]} color={PALETTE.trim} />
-      <Box size={[0.04, h, 0.04]} position={[0, cy, 0]} color={PALETTE.trim} />
+      <Box rounded size={[w + 2 * f, f, T + 0.06]} position={[0, s - f / 2, 0]} color={PALETTE.trim} />
+      <Box rounded size={[w + 2 * f, f, T + 0.06]} position={[0, s + h + f / 2, 0]} color={PALETTE.trim} />
+      <Box rounded size={[f, h, T + 0.06]} position={[-w / 2 - f / 2, cy, 0]} color={PALETTE.trim} />
+      <Box rounded size={[f, h, T + 0.06]} position={[w / 2 + f / 2, cy, 0]} color={PALETTE.trim} />
+      <Box rounded size={[0.04, h, 0.04]} position={[0, cy, 0]} color={PALETTE.trim} />
       <mesh position={[0, cy, 0]}>
         <planeGeometry args={[w, h]} />
-        <meshStandardMaterial
+        <ToonMaterial 
           color={PALETTE.sky}
           transparent
           opacity={0.25}
           depthWrite={false}
           emissive={PALETTE.sky}
-          emissiveIntensity={0.2}
-        />
+          emissiveIntensity={0.2} outline={false} />
       </mesh>
     </group>
   );
@@ -144,13 +146,13 @@ export function DoorwayArch({ doorway }: { doorway: DoorwayDef }): React.JSX.Ele
       {/* Connecting threshold floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.008, 0]} receiveShadow>
         <planeGeometry args={[w + 0.08, span + 0.2]} />
-        <meshStandardMaterial color={PALETTE.trim} />
+        <ToonMaterial  color={PALETTE.trim} outline={false} />
       </mesh>
       {/* Doorway side jamb trims (flush with wall thickness) */}
-      <Box size={[0.06, h, span + 0.18]} position={[-w / 2, h / 2, 0]} color={PALETTE.trim} />
-      <Box size={[0.06, h, span + 0.18]} position={[w / 2, h / 2, 0]} color={PALETTE.trim} />
+      <Box rounded size={[0.06, h, span + 0.18]} position={[-w / 2, h / 2, 0]} color={PALETTE.trim} />
+      <Box rounded size={[0.06, h, span + 0.18]} position={[w / 2, h / 2, 0]} color={PALETTE.trim} />
       {/* Doorway top lintel trim */}
-      <Box size={[w + 0.14, 0.1, span + 0.2]} position={[0, h + 0.03, 0]} color={PALETTE.trim} />
+      <Box rounded size={[w + 0.14, 0.1, span + 0.2]} position={[0, h + 0.03, 0]} color={PALETTE.trim} />
     </group>
   );
 }
@@ -213,12 +215,12 @@ export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
       {/* Floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[W, D]} />
-        <meshStandardMaterial color={room.floorColor} />
+        <ToonMaterial  color={room.floorColor} outline={false} />
       </mesh>
       {room.floorAccentColor && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, room.id === 'main' ? 0.5 : 0]} receiveShadow>
           <planeGeometry args={[Math.max(2, W - 4), room.id === 'main' ? 2 : Math.max(2, D - 3)]} />
-          <meshStandardMaterial color={room.floorAccentColor} />
+          <ToonMaterial  color={room.floorAccentColor} outline={false} />
         </mesh>
       )}
 
@@ -300,15 +302,15 @@ function Sky({ atmosphere }: { atmosphere: AtmosphereSample }): React.JSX.Elemen
         <meshBasicMaterial color={atmosphere.hemisphereGroundColor} />
       </mesh>
       <mesh position={[atmosphere.sunPosition[0] * 0.45, Math.max(2.5, atmosphere.sunPosition[1] * 0.55), 0.5]}>
-        <sphereGeometry args={[1.2, 12, 8]} />
+        <sphereGeometry args={[1.2, 16, 12]} />
         <meshBasicMaterial color={atmosphere.sunColor} />
       </mesh>
       <mesh position={[5, 4, 0.5]}>
-        <icosahedronGeometry args={[1.4, 0]} />
+        <icosahedronGeometry args={[1.4, 2]} />
         <meshBasicMaterial color={atmosphere.horizonColor} />
       </mesh>
       <mesh position={[7, 3.6, 0.5]}>
-        <icosahedronGeometry args={[1, 0]} />
+        <icosahedronGeometry args={[1, 2]} />
         <meshBasicMaterial color={atmosphere.horizonColor} />
       </mesh>
     </group>
@@ -344,22 +346,21 @@ export function CeilingPendantLight({
     >
       {/* Suspension cord */}
       <mesh position={[0, 0.08, 0]}>
-        <cylinderGeometry args={[0.015, 0.015, 0.22, 6]} />
-        <meshStandardMaterial color={PALETTE.monitor} flatShading />
+        <cylinderGeometry args={[0.015, 0.015, 0.22, 20]} />
+        <ToonMaterial  color={PALETTE.monitor} outline={false} />
       </mesh>
       {/* Lamp shade cone */}
       <mesh position={[0, -0.06, 0]}>
-        <coneGeometry args={[0.26, 0.16, 10]} />
-        <meshStandardMaterial color={PALETTE.monitor} flatShading />
+        <coneGeometry args={[0.26, 0.16, 20]} />
+        <ToonMaterial  color={PALETTE.monitor} />
       </mesh>
       {/* Glowing bulb */}
       <mesh position={[0, -0.14, 0]}>
-        <sphereGeometry args={[0.09, 10, 8]} />
-        <meshStandardMaterial
+        <sphereGeometry args={[0.09, 16, 12]} />
+        <ToonMaterial 
           color={active ? color : '#e9ecef'}
           emissive={active ? color : '#000000'}
-          emissiveIntensity={intensity}
-        />
+          emissiveIntensity={intensity} outline={false} />
       </mesh>
       {active && (
         <pointLight
@@ -384,16 +385,16 @@ export function Plant({ def }: { def: PlanterDef }): React.JSX.Element {
         collisionGroups={WORLD_GROUPS}
       />
       <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[r, r * 0.8, h, 8]} />
-        <meshStandardMaterial color={PALETTE.plantPot} flatShading />
+        <cylinderGeometry args={[r, r * 0.8, h, 20]} />
+        <ToonMaterial  color={PALETTE.plantPot} />
       </mesh>
       <mesh position={[0, h + 0.35, 0]} castShadow>
-        <icosahedronGeometry args={[r * 1.3, 0]} />
-        <meshStandardMaterial color={PALETTE.plantLeaf} flatShading />
+        <icosahedronGeometry args={[r * 1.3, 2]} />
+        <ToonMaterial  color={PALETTE.plantLeaf} />
       </mesh>
       <mesh position={[r * 0.4, h + 0.75, 0]} castShadow>
-        <icosahedronGeometry args={[r * 0.8, 0]} />
-        <meshStandardMaterial color="#74c69d" flatShading />
+        <icosahedronGeometry args={[r * 0.8, 2]} />
+        <ToonMaterial  color="#74c69d" />
       </mesh>
     </RigidBody>
   );
@@ -425,13 +426,11 @@ function LockScreenMonitorSurface({
   return (
     <mesh>
       <planeGeometry args={[0.62, 0.37]} />
-      <meshStandardMaterial
+      <ToonMaterial 
         map={manager.texture}
         emissiveMap={manager.texture}
         emissive="#ffffff"
-        emissiveIntensity={0.65}
-        roughness={0.25}
-      />
+        emissiveIntensity={0.65} outline={false} />
     </mesh>
   );
 }
@@ -478,11 +477,10 @@ function MonitorScreenSurface({
       ) : (
         <mesh>
           <planeGeometry args={[0.62, 0.37]} />
-          <meshStandardMaterial
+          <ToonMaterial 
             color={screen.baseColor}
             emissive={screen.emissiveColor}
-            emissiveIntensity={screen.emissiveIntensity}
-          />
+            emissiveIntensity={screen.emissiveIntensity} outline={false} />
         </mesh>
       )}
 
@@ -581,13 +579,13 @@ export function WorkstationModel({
         collisionGroups={WORLD_GROUPS}
       />
       {/* Desk: top + two side panels */}
-      <Box size={[w, 0.06, d]} position={[0, h - 0.03, 0]} color={PALETTE.deskTop} />
-      <Box size={[0.06, h - 0.06, d - 0.06]} position={[-w / 2 + 0.05, (h - 0.06) / 2, 0]} color={PALETTE.desk} />
-      <Box size={[0.06, h - 0.06, d - 0.06]} position={[w / 2 - 0.05, (h - 0.06) / 2, 0]} color={PALETTE.desk} />
+      <Box rounded size={[w, 0.06, d]} position={[0, h - 0.03, 0]} color={PALETTE.deskTop} />
+      <Box rounded size={[0.06, h - 0.06, d - 0.06]} position={[-w / 2 + 0.05, (h - 0.06) / 2, 0]} color={PALETTE.desk} />
+      <Box rounded size={[0.06, h - 0.06, d - 0.06]} position={[w / 2 - 0.05, (h - 0.06) / 2, 0]} color={PALETTE.desk} />
 
       {/* Monitor stand + bezel facing creature side (-Z) */}
-      <Box size={[0.08, 0.2, 0.08]} position={[0, h + 0.1, 0.05]} color={PALETTE.monitor} />
-      <Box size={[0.7, 0.45, 0.05]} position={[0, h + 0.4, 0.05]} color={PALETTE.monitor} />
+      <Box rounded size={[0.08, 0.2, 0.08]} position={[0, h + 0.1, 0.05]} color={PALETTE.monitor} />
+      <Box rounded size={[0.7, 0.45, 0.05]} position={[0, h + 0.4, 0.05]} color={PALETTE.monitor} />
 
       {/* Monitor screen: creature side (-Z) */}
       <group
@@ -604,12 +602,11 @@ export function WorkstationModel({
         <MonitorScreenSurface screen={screen} zOffset={-0.028} flipY deskId={ws.deskId} />
         {/* Power LED indicator on lower-right bezel from creature's perspective (-X, -Z) */}
         <mesh position={[-0.28, -0.19, -0.028]}>
-          <sphereGeometry args={[0.014, 6, 5]} />
-          <meshStandardMaterial
+          <sphereGeometry args={[0.014, 16, 12]} />
+          <ToonMaterial 
             color={screen.ledColor}
             emissive={screen.lit ? screen.ledColor : '#000000'}
-            emissiveIntensity={screen.lit ? 0.9 : 0}
-          />
+            emissiveIntensity={screen.lit ? 0.9 : 0} outline={false} />
         </mesh>
       </group>
 
@@ -617,7 +614,7 @@ export function WorkstationModel({
       <DeskAccessoriesModel accessories={accessories} ws={ws} />
       {/* PC Tower Case on side, facing creature side (-Z) */}
       <group position={[-w / 2 + 0.25, h + 0.2, 0]}>
-        <Box size={[0.2, 0.4, 0.4]} position={[0, 0, 0]} color="#adb5bd" />
+        <Box rounded size={[0.2, 0.4, 0.4]} position={[0, 0, 0]} color="#adb5bd" />
         {/* Front drive bay & power switch facing creature side (-Z) */}
         <mesh position={[0, 0.12, -0.201]}>
           <planeGeometry args={[0.14, 0.04]} />
@@ -632,18 +629,18 @@ export function WorkstationModel({
       {/* Occupied workstation desk accessory (warm coffee mug near creature: creature side -Z) */}
       {occupied && (
         <mesh position={[w / 2 - 0.26, h + 0.055, -0.14]} castShadow>
-          <cylinderGeometry args={[0.045, 0.04, 0.11, 8]} />
-          <meshStandardMaterial color="#ffd166" flatShading />
+          <cylinderGeometry args={[0.045, 0.04, 0.11, 20]} />
+          <ToonMaterial  color="#ffd166" />
         </mesh>
       )}
 
       {/* Chair at the creature seat (behind the desk, facing +Z) */}
       <group position={[0, 0, -0.9]}>
-        <Box size={[0.5, 0.08, 0.5]} position={[0, 0.45, 0]} color={PALETTE.chair} />
-        <Box size={[0.5, 0.5, 0.08]} position={[0, 0.74, -0.22]} color={PALETTE.chair} />
-        <Box size={[0.08, 0.4, 0.08]} position={[0, 0.2, 0]} color={PALETTE.monitor} />
-        <Box size={[0.5, 0.05, 0.05]} position={[0, 0.03, 0]} color={PALETTE.monitor} />
-        <Box size={[0.05, 0.05, 0.5]} position={[0, 0.03, 0]} color={PALETTE.monitor} />
+        <Box rounded size={[0.5, 0.08, 0.5]} position={[0, 0.45, 0]} color={PALETTE.chair} />
+        <Box rounded size={[0.5, 0.5, 0.08]} position={[0, 0.74, -0.22]} color={PALETTE.chair} />
+        <Box rounded size={[0.08, 0.4, 0.08]} position={[0, 0.2, 0]} color={PALETTE.monitor} />
+        <Box rounded size={[0.5, 0.05, 0.05]} position={[0, 0.03, 0]} color={PALETTE.monitor} />
+        <Box rounded size={[0.05, 0.05, 0.5]} position={[0, 0.03, 0]} color={PALETTE.monitor} />
       </group>
 
       <Html position={[0, h + 0.95, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
@@ -668,8 +665,8 @@ export function TaskBoardModel(): React.JSX.Element {
   const [tx, ty, tz] = TASK_BOARD.size;
   return (
     <group position={TASK_BOARD.position}>
-      <Box size={[tx, ty + 0.12, tz + 0.12]} position={[-0.01, 0, 0]} color={PALETTE.desk} />
-      <Box size={[0.03, ty, tz]} position={[tx / 2, 0, 0]} color="#e9c995" shadow={false} />
+      <Box rounded size={[tx, ty + 0.12, tz + 0.12]} position={[-0.01, 0, 0]} color={PALETTE.desk} />
+      <Box rounded size={[0.03, ty, tz]} position={[tx / 2, 0, 0]} color="#e9c995" shadow={false} />
       {NOTE_COLORS.map((color, i) => (
         <Box
           key={color}
@@ -738,11 +735,11 @@ export function WallClock({ position }: { position: [number, number, number] }):
   return (
     <group position={position} name="world-wall-clock">
       <mesh geometry={CLOCK_FACE} rotation={[Math.PI / 2, 0, 0]}>
-        <meshStandardMaterial color="#fffaf0" flatShading />
+        <ToonMaterial  color="#fffaf0" />
       </mesh>
       <mesh position={[0, 0, 0.005]}>
         <torusGeometry args={[0.29, 0.03, 8, 24]} />
-        <meshStandardMaterial color={PALETTE.desk} flatShading />
+        <ToonMaterial  color={PALETTE.desk} />
       </mesh>
       <group ref={hourRef} position={[0, 0, 0.035]}>
         <mesh position={[0, 0.07, 0]}>
@@ -767,12 +764,12 @@ export function Bookshelf(): React.JSX.Element {
   return (
     <RigidBody type="fixed" position={BOOKSHELF.position} colliders={false} name={BOOKSHELF.id}>
       <CuboidCollider args={[dx / 2, dy / 2, dz / 2]} collisionGroups={WORLD_GROUPS} />
-      <Box size={[dx, dy, 0.05]} position={[0, 0, -dz / 2 + 0.025]} color={PALETTE.desk} />
-      <Box size={[dx, dy, 0.05]} position={[0, 0, dz / 2 - 0.025]} color={PALETTE.desk} />
-      <Box size={[dx * 0.2, dy, dz]} position={[dx * 0.4, 0, 0]} color={PALETTE.desk} />
+      <Box rounded size={[dx, dy, 0.05]} position={[0, 0, -dz / 2 + 0.025]} color={PALETTE.desk} />
+      <Box rounded size={[dx, dy, 0.05]} position={[0, 0, dz / 2 - 0.025]} color={PALETTE.desk} />
+      <Box rounded size={[dx * 0.2, dy, dz]} position={[dx * 0.4, 0, 0]} color={PALETTE.desk} />
       {shelves.map((y, row) => (
         <React.Fragment key={y}>
-          <Box size={[dx, 0.04, dz]} position={[0, y - dy / 2, 0]} color={PALETTE.deskTop} />
+          <Box rounded size={[dx, 0.04, dz]} position={[0, y - dy / 2, 0]} color={PALETTE.deskTop} />
           {[0, 1, 2, 3, 4].map((i) => (
             <Box
               key={i}
