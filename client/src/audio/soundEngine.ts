@@ -97,6 +97,31 @@ export function calculateTvSpatialVolume(
   return Math.max(0, Math.min(1, 1 - (distance - 2.5) / 6.5));
 }
 
+export const MAIN_OFFICE_SPEAKER_BOUNDS = {
+  minX: -7,
+  maxX: 7,
+  minZ: -6,
+  maxZ: 6
+} as const;
+
+/**
+ * Calculates spatial audio volume attenuation (0..1) for the Main Open Office corner speakers.
+ * Full volume anywhere inside the Main Open Office, fading linearly to 0 at 9m outside its bounds.
+ */
+export function calculateOfficeSpeakerSpatialVolume(playerX: number, playerZ: number): number {
+  if (!Number.isFinite(playerX) || !Number.isFinite(playerZ)) return 0;
+  const clampedX = Math.max(
+    MAIN_OFFICE_SPEAKER_BOUNDS.minX,
+    Math.min(MAIN_OFFICE_SPEAKER_BOUNDS.maxX, playerX)
+  );
+  const clampedZ = Math.max(
+    MAIN_OFFICE_SPEAKER_BOUNDS.minZ,
+    Math.min(MAIN_OFFICE_SPEAKER_BOUNDS.maxZ, playerZ)
+  );
+  const distFromRoom = Math.hypot(playerX - clampedX, playerZ - clampedZ);
+  return Math.max(0, Math.min(1, 1 - distFromRoom / 9));
+}
+
 export const RAIN_LOOP_TRACK = 'rain_loop.mp3';
 
 export interface AudioPreferences {

@@ -844,12 +844,35 @@ export const PATIO_PICNIC_TABLES: readonly PatioPicnicTableDef[] = [
   }
 ];
 
-/** Wall-mounted RGB perimeter light switch on the main office west wall, facing +X. */
+/** Wall-mounted RGB perimeter light touch pad on the shared west-wall smart panel, facing +X. */
 export const RGB_LIGHT_SWITCH = {
   id: 'rgb-light-switch',
-  position: [-6.94, 1.35, 2.2] as Vec3,
+  position: [-6.94, 1.35, 2.38] as Vec3,
   /** Full size (x thickness, y height, z width). */
-  size: [0.08, 0.24, 0.16] as Vec3,
+  size: [0.06, 0.22, 0.16] as Vec3,
+  interactionRadius: 2.8
+} as const;
+
+export interface CornerSpeakerSpec {
+  readonly id: string;
+  readonly position: Vec3;
+  readonly rotY: number;
+}
+
+/** Four wall/ceiling-mounted corner speakers in the Main Open Office, angled toward room center. */
+export const OFFICE_CORNER_SPEAKERS: readonly CornerSpeakerSpec[] = [
+  { id: 'speaker-main-nw', position: [-6.65, 2.68, -5.65], rotY: Math.PI / 4 },
+  { id: 'speaker-main-ne', position: [6.65, 2.68, -5.65], rotY: -Math.PI / 4 },
+  { id: 'speaker-main-se', position: [6.65, 2.68, 5.65], rotY: (-3 * Math.PI) / 4 },
+  { id: 'speaker-main-sw', position: [-6.65, 2.68, 5.65], rotY: (3 * Math.PI) / 4 }
+] as const;
+
+/** Wall-mounted office speaker touch pad on the shared west-wall smart panel beside the RGB pad. */
+export const OFFICE_SPEAKER_SWITCH = {
+  id: 'office-speaker-switch',
+  position: [-6.94, 1.35, 2.62] as Vec3,
+  /** Full size (x thickness, y height, z width). */
+  size: [0.06, 0.22, 0.16] as Vec3,
   interactionRadius: 2.8
 } as const;
 
@@ -861,7 +884,8 @@ export const INTERACTABLES = {
   BREAKROOM_COFFEE,
   BREAKROOM_TV,
   CONFERENCE_WHITEBOARD,
-  RGB_LIGHT_SWITCH
+  RGB_LIGHT_SWITCH,
+  OFFICE_SPEAKER_SWITCH
 } as const;
 
 /* ---------------- Pure movement / camera logic ---------------- */

@@ -187,6 +187,7 @@ export function OfficeWorld({
   const [whiteboardOpen, setWhiteboardOpen] = useState(false);
   const [arcadeGame, setArcadeGame] = useState<ArcadeGameId | null>(null);
   const [rgbLightsOn, setRgbLightsOn] = useState(true);
+  const [officeSpeakersEnabled, setOfficeSpeakersEnabled] = useState(true);
   const effectiveOverlayOpen = overlayOpen || whiteboardOpen || arcadeGame !== null;
   const tvStaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -328,6 +329,9 @@ export function OfficeWorld({
     } else if (resolved.kind === 'rgb_toggle') {
       soundEngine.play('activate');
       setRgbLightsOn((v) => !v);
+    } else if (resolved.kind === 'speaker_toggle') {
+      soundEngine.play('activate');
+      setOfficeSpeakersEnabled((v) => !v);
     } else {
       soundEngine.play('activate');
       if (resolved.kind === 'projector_cycle') {
@@ -505,6 +509,7 @@ export function OfficeWorld({
               tvChannelIndex={tvChannelIndex}
               tvIsStatic={tvIsStatic}
               tvPoweredOn={tvPoweredOn}
+              officeSpeakersEnabled={officeSpeakersEnabled}
             />
             <Physics gravity={[0, -12, 0]} debug={debug} timeStep="vary">
               <Room
@@ -523,6 +528,8 @@ export function OfficeWorld({
                 tvIsStatic={tvIsStatic}
                 tvCctvExpanded={tvCctvExpanded}
                 rgbLightsOn={rgbLightsOn}
+                officeSpeakersEnabled={officeSpeakersEnabled}
+                targetedInteractableId={targetId}
               />
               <CatHouse />
               <Player
@@ -564,7 +571,13 @@ export function OfficeWorld({
         />
         {target && (
           <div className="world-interact-prompt" data-testid="world-interact-prompt" role="status">
-            <kbd>E</kbd> {interactionPrompt(target, { agentName: targetAgentName, tvPoweredOn, rgbLightsOn })}
+            <kbd>E</kbd>{' '}
+            {interactionPrompt(target, {
+              agentName: targetAgentName,
+              tvPoweredOn,
+              rgbLightsOn,
+              officeSpeakersEnabled
+            })}
             {target.type === 'breakroom-tv' && (
               <span
                 style={{

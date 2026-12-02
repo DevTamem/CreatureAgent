@@ -4,6 +4,7 @@ import {
   AMBIENT_SOUND_KINDS,
   AMBIENT_SOUND_ROOM,
   RAIN_LOOP_TRACK,
+  calculateOfficeSpeakerSpatialVolume,
   calculateTvSpatialVolume,
   soundEngine
 } from '../audio/soundEngine.js';
@@ -44,7 +45,8 @@ export function WorldAudio({
   weather = 'clear',
   tvChannelIndex = 0,
   tvIsStatic = false,
-  tvPoweredOn = true
+  tvPoweredOn = true,
+  officeSpeakersEnabled = true
 }: {
   boundWorkstations: readonly BoundWorkstation[];
   audio: AudioPreferences;
@@ -54,6 +56,7 @@ export function WorldAudio({
   tvChannelIndex?: number;
   tvIsStatic?: boolean;
   tvPoweredOn?: boolean;
+  officeSpeakersEnabled?: boolean;
 }): React.JSX.Element | null {
   const camera = useThree((s) => s.camera);
   const last = useRef({ x: camera.position.x, z: camera.position.z, init: false });
@@ -180,13 +183,19 @@ export function WorldAudio({
     soundEngine.setTvSpatialVolume(tvSpatialVol);
     soundEngine.setTvChannel(tvChannelIndex, tvPoweredOn);
 
-    // Sync real YouTube Lo-Fi Radio stream with 3D TV spatial proximity & mute
+    // Sync real YouTube Lo-Fi Radio stream with Breakroom TV + Office Corner Speakers spatial proximity & mute
     const isLofiActive = tvChannelIndex === 2 && !tvIsStatic && tvPoweredOn;
-    if (isLofiActive && audio.soundEnabled && !soundEngine.isTabHidden() && tvSpatialVol > 0.001) {
-      const breakroomAttenuation = acousticEngine.getZoneState('breakroom').attenuationGain;
-      const targetVolume = Math.round(
-        tvSpatialVol * breakroomAttenuation * audio.soundVolume * 100
-      );
+    const breakroomAttenuation = acousticEngine.getZoneState('breakroom').attenuationGain;
+    const tvContribution = tvSpatialVol * breakroomAttenuation;
+    const speakerSpatialVol = officeSpeakersEnabled
+      ? calculateOfficeSpeakerSpatialVolume(cx, cz)
+      : 0;
+    const mainAttenuation = acousticEngine.getZoneState('main').attenuationGain;
+    const speakerContribution = speakerSpatialVol * mainAttenuation;
+    const combinedLofiGain = Math.max(tvContribution, speakerContribution);
+
+    if (isLofiActive && audio.soundEnabled && !soundEngine.isTabHidden() && combinedLofiGain > 0.001) {
+      const targetVolume = Math.round(combinedLofiGain * audio.soundVolume * 100);
       setYouTubeAudioVolume(targetVolume);
       playYouTubeAudio();
     } else {

@@ -13,6 +13,7 @@ import {
   CONFERENCE_WHITEBOARD,
   DESK_DIMENSIONS,
   INTERACTION_RANGE,
+  OFFICE_SPEAKER_SWITCH,
   PLANTERS,
   PLAYER,
   PROJECTOR_SCREEN,
@@ -37,7 +38,8 @@ export type InteractableType =
   | 'breakroom-tv'
   | 'breakroom-arcade'
   | 'conference-whiteboard'
-  | 'rgb-switch';
+  | 'rgb-switch'
+  | 'speaker-switch';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
 export interface Obb {
@@ -400,6 +402,23 @@ export function buildInteractables(
     ignoreOccluderId: null,
     interactionRadius: RGB_LIGHT_SWITCH.interactionRadius
   });
+  list.push({
+    id: OFFICE_SPEAKER_SWITCH.id,
+    type: 'speaker-switch',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: OFFICE_SPEAKER_SWITCH.position,
+      half: [
+        OFFICE_SPEAKER_SWITCH.size[0] / 2,
+        OFFICE_SPEAKER_SWITCH.size[1] / 2,
+        OFFICE_SPEAKER_SWITCH.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: null,
+    interactionRadius: OFFICE_SPEAKER_SWITCH.interactionRadius
+  });
   return list;
 }
 
@@ -496,7 +515,8 @@ export type InteractionPanelKind =
   | 'tv_channel'
   | 'arcade_game'
   | 'conference_whiteboard'
-  | 'rgb_toggle';
+  | 'rgb_toggle'
+  | 'speaker_toggle';
 
 export interface InteractionRequest {
   kind: InteractionPanelKind;
@@ -509,6 +529,7 @@ export interface InteractionContext {
   agentName?: string | null;
   tvPoweredOn?: boolean;
   rgbLightsOn?: boolean;
+  officeSpeakersEnabled?: boolean;
 }
 
 interface RegistryEntry {
@@ -562,6 +583,11 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
   'rgb-switch': {
     prompt: ({ rgbLightsOn }) => (rgbLightsOn === false ? 'Turn On RGB Lights' : 'Turn Off RGB Lights'),
     panel: () => 'rgb_toggle'
+  },
+  'speaker-switch': {
+    prompt: ({ officeSpeakersEnabled }) =>
+      officeSpeakersEnabled === false ? 'Unmute Office Speakers' : 'Mute Office Speakers',
+    panel: () => 'speaker_toggle'
   }
 };
 
