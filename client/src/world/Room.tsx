@@ -34,6 +34,9 @@ import {
   resolveLockScreenTheme,
   type LockScreenBackgroundTheme
 } from './lockScreenTexture.js';
+import { createLiveTerminalTexture } from './liveTerminalTexture.js';
+import type { SocketConnectionManager } from '../realtime/socketManager.js';
+import { getTerminalStreamStore } from '../realtime/terminalStreamStore.js';
 import { DeskAccessoriesModel } from './personalization/DeskAccessories.js';
 import {
   CEILING_PENDANTS,
@@ -435,23 +438,86 @@ function LockScreenMonitorSurface({
   );
 }
 
+function LiveTerminalMonitorSurface({
+  agentId,
+  agentName,
+  status,
+  socketManager
+}: {
+  agentId: string;
+  agentName?: string | null;
+  status: 'working' | 'waiting';
+  socketManager: SocketConnectionManager;
+}): React.JSX.Element {
+  const manager = useMemo(() => createLiveTerminalTexture(), []);
+  const store = useMemo(() => getTerminalStreamStore(socketManager), [socketManager]);
+
+  useEffect(() => {
+    return store.acquire(agentId);
+  }, [store, agentId]);
+
+  useFrame(() => {
+    const entry = store.getEntry(agentId);
+    if (!entry) return;
+    manager.tick(
+      entry.xterm,
+      entry.dirty,
+      entry.markClean,
+      {
+        agentName: agentName ?? undefined,
+        status: entry.exited ? 'exited' : status
+      }
+    );
+  });
+
+  useEffect(() => {
+    return () => {
+      manager.dispose();
+    };
+  }, [manager]);
+
+  return (
+    <mesh name={`live-terminal-screen-${agentId}`}>
+      <planeGeometry args={[0.62, 0.37]} />
+      <ToonMaterial
+        map={manager.texture}
+        emissiveMap={manager.texture}
+        emissive="#ffffff"
+        emissiveIntensity={0.75}
+        outline={false}
+      />
+    </mesh>
+  );
+}
+
 function MonitorScreenSurface({
   screen,
   zOffset,
   flipY = false,
-  deskId
+  deskId,
+  agentId,
+  agentName,
+  socketManager
 }: {
   screen: ScreenVisualSpec;
   zOffset: number;
   flipY?: boolean;
   deskId?: string;
+  agentId?: string | null;
+  agentName?: string | null;
+  socketManager?: SocketConnectionManager;
 }): React.JSX.Element {
   const shimmerGroupRef = useRef<THREE.Group>(null);
   const promptCursorRef = useRef<THREE.Mesh>(null);
+  const isLiveTerminal = Boolean(
+    socketManager &&
+      agentId &&
+      (screen.state === 'working' || screen.state === 'waiting')
+  );
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    if (screen.hasScrollingText && shimmerGroupRef.current) {
+    if (!isLiveTerminal && screen.hasScrollingText && shimmerGroupRef.current) {
       const children = shimmerGroupRef.current.children;
       for (let i = 0; i < children.length; i++) {
         const line = children[i];
@@ -462,7 +528,7 @@ function MonitorScreenSurface({
         line.scale.x = 0.75 + 0.25 * Math.sin(t * 5 + i * 1.4);
       }
     }
-    if (screen.hasWaitingPrompt && promptCursorRef.current) {
+    if (!isLiveTerminal && screen.hasWaitingPrompt && promptCursorRef.current) {
       promptCursorRef.current.visible = Math.sin(t * 6) >= 0;
     }
   });
@@ -474,6 +540,13 @@ function MonitorScreenSurface({
     <group position={[0, 0, zOffset]} rotation={[0, flipY ? Math.PI : 0, 0]}>
       {isLockScreen ? (
         <LockScreenMonitorSurface theme={screen.lockScreenTheme} deskId={deskId} />
+      ) : isLiveTerminal && agentId && socketManager ? (
+        <LiveTerminalMonitorSurface
+          agentId={agentId}
+          agentName={agentName}
+          status={screen.state === 'waiting' ? 'waiting' : 'working'}
+          socketManager={socketManager}
+        />
       ) : (
         <mesh>
           <planeGeometry args={[0.62, 0.37]} />
@@ -498,8 +571,8 @@ function MonitorScreenSurface({
         </group>
       )}
 
-      {/* Working Scrolling Text Shimmer */}
-      {screen.hasScrollingText && (
+      {/* Working Scrolling Text Shimmer (fallback when no live socket/agent) */}
+      {!isLiveTerminal && screen.hasScrollingText && (
         <group ref={shimmerGroupRef} position={[0, 0, overlayZ]}>
           {CODE_LINE_WIDTHS.map((width, idx) => (
             <mesh key={idx} position={[-0.26 + width / 2, CODE_LINE_BASE_Y[idx] ?? 0, 0]}>
@@ -510,8 +583,8 @@ function MonitorScreenSurface({
         </group>
       )}
 
-      {/* Waiting Prompt Indicator */}
-      {screen.hasWaitingPrompt && (
+      {/* Waiting Prompt Indicator (fallback when no live socket/agent) */}
+      {!isLiveTerminal && screen.hasWaitingPrompt && (
         <group position={[0, 0, overlayZ]}>
           <mesh position={[-0.06, 0.03, 0]}>
             <planeGeometry args={[0.34, 0.04]} />
@@ -553,10 +626,12 @@ function MonitorScreenSurface({
 
 export function WorkstationModel({
   ws,
-  bound
+  bound,
+  socketManager
 }: {
   ws: Workstation;
   bound?: BoundWorkstation;
+  socketManager?: SocketConnectionManager;
 }): React.JSX.Element {
   const { width: w, depth: d, height: h } = DESK_DIMENSIONS;
   const rot = (ws.rotationDeg * Math.PI) / 180;
@@ -599,7 +674,15 @@ export function WorkstationModel({
           lockScreenTheme: screen.lockScreenTheme ?? resolveLockScreenTheme(ws.deskId)
         }}
       >
-        <MonitorScreenSurface screen={screen} zOffset={-0.028} flipY deskId={ws.deskId} />
+        <MonitorScreenSurface
+          screen={screen}
+          zOffset={-0.028}
+          flipY
+          deskId={ws.deskId}
+          agentId={bound?.agent?.id ?? null}
+          agentName={agentName}
+          socketManager={socketManager}
+        />
         {/* Power LED indicator on lower-right bezel from creature's perspective (-X, -Z) */}
         <mesh position={[-0.28, -0.19, -0.028]}>
           <sphereGeometry args={[0.014, 16, 12]} />
@@ -793,6 +876,7 @@ export interface RoomProps {
   agents?: readonly Agent[];
   tasks?: readonly Task[];
   systemMetrics?: SystemMetrics | null;
+  socketManager?: SocketConnectionManager;
   projectorSlideIndex?: number;
   onCycleProjectorSlide?: () => void;
   caffeinated?: boolean;
@@ -809,6 +893,7 @@ export function Room({
   agents = [],
   tasks = [],
   systemMetrics = null,
+  socketManager,
   projectorSlideIndex = 0,
   onCycleProjectorSlide,
   caffeinated = false,
@@ -892,7 +977,7 @@ export function Room({
       {effectiveBounds.map((bound) => (
         <React.Fragment key={bound.ws.deskId}>
           <BlobShadow position={bound.ws.position} scale={[1.1, 0.8]} />
-          <WorkstationModel ws={bound.ws} bound={bound} />
+          <WorkstationModel ws={bound.ws} bound={bound} socketManager={socketManager} />
         </React.Fragment>
       ))}
       {PLANTERS.map((p) => (

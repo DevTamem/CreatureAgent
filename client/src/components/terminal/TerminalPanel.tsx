@@ -6,6 +6,7 @@ import type {
   ConnectionStateSnapshot,
   SocketConnectionManager
 } from '../../realtime/socketManager.js';
+import { getTerminalStreamStore } from '../../realtime/terminalStreamStore.js';
 import type { StartAgentRequestDto } from '../../api/apiClient.js';
 import { sanitizeErrorMessage } from '../../domain/creatures.js';
 
@@ -384,7 +385,7 @@ export function TerminalPanel({
       unsubExit();
       unsubError();
       unsubReconnect();
-      if (sessionIdRef.current) {
+      if (sessionIdRef.current && !getTerminalStreamStore(socketManager).hasSubscribers(agent.id)) {
         socketManager.detachTerminal(sessionIdRef.current, agent.id);
       }
     };

@@ -948,6 +948,7 @@ export function App({
           agents={agents}
           tasks={tasks}
           systemMetrics={systemMetrics}
+          socketManager={socketManager}
           onInteract={handleWorldInteract}
           audio={{
             soundEnabled: uiPreferences.soundEnabled,

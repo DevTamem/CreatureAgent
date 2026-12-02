@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import type { Agent, Desk, SystemMetrics, Task } from '@creature/shared';
+import type { SocketConnectionManager } from '../realtime/socketManager.js';
 import { Player } from './Player.js';
 import { Room } from './Room.js';
 import { nextProjectorSlideIndex } from './ConferenceRoomProps.js';
@@ -125,6 +126,8 @@ export interface OfficeWorldProps {
   tasks?: readonly Task[];
   /** Live backend system telemetry (CPU, memory RSS, SQLite DB size) for Server Room & Conference Room (P18.3). */
   systemMetrics?: SystemMetrics | null;
+  /** Shared Socket.IO manager for streaming live terminal output to 3D workstation monitors. */
+  socketManager?: SocketConnectionManager;
   /** Controlled or initial Conference Room projector slide index (0..2). */
   projectorSlideIndex?: number;
   /** Called when the Conference Room projector slide cycles. */
@@ -163,6 +166,7 @@ export function OfficeWorld({
   agents = EMPTY_AGENTS,
   tasks = EMPTY_TASKS,
   systemMetrics = null,
+  socketManager,
   projectorSlideIndex: controlledSlideIndex,
   onProjectorSlideChange,
   onInteract,
@@ -506,6 +510,7 @@ export function OfficeWorld({
                 agents={agents}
                 tasks={tasks}
                 systemMetrics={systemMetrics}
+                socketManager={socketManager}
                 projectorSlideIndex={projectorSlideIndex}
                 onCycleProjectorSlide={cycleProjectorSlide}
                 caffeinated={buffState.caffeinated}
