@@ -186,6 +186,7 @@ export function OfficeWorld({
   const [tvCctvExpanded, setTvCctvExpanded] = useState(false);
   const [whiteboardOpen, setWhiteboardOpen] = useState(false);
   const [arcadeGame, setArcadeGame] = useState<ArcadeGameId | null>(null);
+  const [rgbLightsOn, setRgbLightsOn] = useState(true);
   const effectiveOverlayOpen = overlayOpen || whiteboardOpen || arcadeGame !== null;
   const tvStaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -324,6 +325,9 @@ export function OfficeWorld({
       const machine = BREAKROOM_ARCADE_MACHINES.find((m) => m.id === resolved.interactableId);
       soundEngine.play('activate');
       setArcadeGame(machine?.game ?? 'snake');
+    } else if (resolved.kind === 'rgb_toggle') {
+      soundEngine.play('activate');
+      setRgbLightsOn((v) => !v);
     } else {
       soundEngine.play('activate');
       if (resolved.kind === 'projector_cycle') {
@@ -518,6 +522,7 @@ export function OfficeWorld({
                 tvChannelIndex={tvChannelIndex}
                 tvIsStatic={tvIsStatic}
                 tvCctvExpanded={tvCctvExpanded}
+                rgbLightsOn={rgbLightsOn}
               />
               <CatHouse />
               <Player
@@ -559,7 +564,7 @@ export function OfficeWorld({
         />
         {target && (
           <div className="world-interact-prompt" data-testid="world-interact-prompt" role="status">
-            <kbd>E</kbd> {interactionPrompt(target, { agentName: targetAgentName, tvPoweredOn })}
+            <kbd>E</kbd> {interactionPrompt(target, { agentName: targetAgentName, tvPoweredOn, rgbLightsOn })}
             {target.type === 'breakroom-tv' && (
               <span
                 style={{

@@ -16,6 +16,7 @@ import {
   PLANTERS,
   PLAYER,
   PROJECTOR_SCREEN,
+  RGB_LIGHT_SWITCH,
   ROOM,
   SERVER_RACKS,
   SERVER_TERMINAL,
@@ -35,7 +36,8 @@ export type InteractableType =
   | 'breakroom-coffee'
   | 'breakroom-tv'
   | 'breakroom-arcade'
-  | 'conference-whiteboard';
+  | 'conference-whiteboard'
+  | 'rgb-switch';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
 export interface Obb {
@@ -381,6 +383,23 @@ export function buildInteractables(
       interactionRadius: arcade.interactionRadius
     });
   }
+  list.push({
+    id: RGB_LIGHT_SWITCH.id,
+    type: 'rgb-switch',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: RGB_LIGHT_SWITCH.position,
+      half: [
+        RGB_LIGHT_SWITCH.size[0] / 2,
+        RGB_LIGHT_SWITCH.size[1] / 2,
+        RGB_LIGHT_SWITCH.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: null,
+    interactionRadius: RGB_LIGHT_SWITCH.interactionRadius
+  });
   return list;
 }
 
@@ -476,7 +495,8 @@ export type InteractionPanelKind =
   | 'coffee_brew'
   | 'tv_channel'
   | 'arcade_game'
-  | 'conference_whiteboard';
+  | 'conference_whiteboard'
+  | 'rgb_toggle';
 
 export interface InteractionRequest {
   kind: InteractionPanelKind;
@@ -488,6 +508,7 @@ export interface InteractionRequest {
 export interface InteractionContext {
   agentName?: string | null;
   tvPoweredOn?: boolean;
+  rgbLightsOn?: boolean;
 }
 
 interface RegistryEntry {
@@ -537,6 +558,10 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
   'conference-whiteboard': {
     prompt: () => 'Draw on Whiteboard',
     panel: () => 'conference_whiteboard'
+  },
+  'rgb-switch': {
+    prompt: ({ rgbLightsOn }) => (rgbLightsOn === false ? 'Turn On RGB Lights' : 'Turn Off RGB Lights'),
+    panel: () => 'rgb_toggle'
   }
 };
 

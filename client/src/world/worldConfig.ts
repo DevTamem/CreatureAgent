@@ -844,6 +844,15 @@ export const PATIO_PICNIC_TABLES: readonly PatioPicnicTableDef[] = [
   }
 ];
 
+/** Wall-mounted RGB perimeter light switch on the main office west wall, facing +X. */
+export const RGB_LIGHT_SWITCH = {
+  id: 'rgb-light-switch',
+  position: [-6.94, 1.35, 2.2] as Vec3,
+  /** Full size (x thickness, y height, z width). */
+  size: [0.08, 0.24, 0.16] as Vec3,
+  interactionRadius: 2.8
+} as const;
+
 /** Static interactable prop registry across all office rooms. */
 export const INTERACTABLES = {
   TASK_BOARD,
@@ -851,7 +860,8 @@ export const INTERACTABLES = {
   PROJECTOR_SCREEN,
   BREAKROOM_COFFEE,
   BREAKROOM_TV,
-  CONFERENCE_WHITEBOARD
+  CONFERENCE_WHITEBOARD,
+  RGB_LIGHT_SWITCH
 } as const;
 
 /* ---------------- Pure movement / camera logic ---------------- */

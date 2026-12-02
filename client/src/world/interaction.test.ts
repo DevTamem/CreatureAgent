@@ -12,7 +12,7 @@ import {
   segmentBlocked
 } from './interaction.js';
 import type { Interactable, Obb, Occluder } from './interaction.js';
-import { INTERACTION_RANGE, WORKSTATIONS } from './worldConfig.js';
+import { INTERACTION_RANGE, RGB_LIGHT_SWITCH, WORKSTATIONS } from './worldConfig.js';
 import type { Vec3 } from './worldConfig.js';
 
 const occluders = buildOccluders();
@@ -183,5 +183,21 @@ describe('interaction registry', () => {
     expect(isActivationKey({ code: 'KeyE', repeat: false })).toBe(true);
     expect(isActivationKey({ code: 'KeyE', repeat: true })).toBe(false);
     expect(isActivationKey({ code: 'KeyW', repeat: false })).toBe(false);
+  });
+
+  it('targets and toggles the RGB wall switch', () => {
+    const sw = byId(noAgents, RGB_LIGHT_SWITCH.id);
+    expect(sw.type).toBe('rgb-switch');
+    expect(resolveInteraction(sw).kind).toBe('rgb_toggle');
+    expect(interactionPrompt(sw, { rgbLightsOn: true })).toBe('Turn Off RGB Lights');
+    expect(interactionPrompt(sw, { rgbLightsOn: false })).toBe('Turn On RGB Lights');
+
+    const hit = findTarget(
+      [RGB_LIGHT_SWITCH.position[0] + 1.5, RGB_LIGHT_SWITCH.position[1], RGB_LIGHT_SWITCH.position[2]],
+      [-1, 0, 0],
+      noAgents,
+      occluders
+    );
+    expect(hit?.interactable.id).toBe(RGB_LIGHT_SWITCH.id);
   });
 });
