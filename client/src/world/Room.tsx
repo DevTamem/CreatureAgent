@@ -51,6 +51,7 @@ import { ServerRoomProps } from './ServerRoomProps.js';
 import { ConferenceRoomProps } from './ConferenceRoomProps.js';
 import { BreakroomProps } from './BreakroomProps.js';
 import { PatioProps } from './PatioProps.js';
+import { RgbPerimeterLights, RgbWallSwitch } from './RgbPerimeterLights.js';
 import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
@@ -881,6 +882,7 @@ export interface RoomProps {
   tvChannelIndex?: number;
   tvIsStatic?: boolean;
   tvCctvExpanded?: boolean;
+  rgbLightsOn?: boolean;
 }
 
 export function Room({
@@ -897,7 +899,8 @@ export function Room({
   tvPoweredOn = true,
   tvChannelIndex,
   tvIsStatic,
-  tvCctvExpanded
+  tvCctvExpanded,
+  rgbLightsOn = true
 }: RoomProps): React.JSX.Element {
   const { depth: D } = ROOM;
   const effectiveBounds = useMemo(
@@ -946,6 +949,8 @@ export function Room({
       <WeatherLayer weather={weather} atmosphere={atmosphere} />
       <TaskBoardModel />
       <Bookshelf />
+      <RgbPerimeterLights enabled={rgbLightsOn} />
+      <RgbWallSwitch enabled={rgbLightsOn} />
       <WallClock position={[-2, 2.45, -D / 2 + 0.04]} />
       <BlobShadow position={[BOOKSHELF.position[0], 0, BOOKSHELF.position[2]]} scale={[0.6, 1.2]} />
 
