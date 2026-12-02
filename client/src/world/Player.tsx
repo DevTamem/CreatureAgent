@@ -16,7 +16,7 @@ import {
 } from './worldConfig.js';
 import type { MoveKeys } from './worldConfig.js';
 import { playerBuffStore } from './navGraph.js';
-import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
+import { ToonMaterial } from './toon/toonStyle.js';
 
 export interface PlayerProps {
   sensitivity: number;
@@ -58,6 +58,52 @@ export function computeHandPointWeight(remainingTimer: number): number {
 const CAPSULE_HALF = (PLAYER.height - 2 * PLAYER.radius) / 2;
 const BODY_Y = PLAYER.height / 2 + 0.02;
 
+/** Shared sleeve, cuff, and plump rounded wrist/palm shared by both player hands. */
+function HandBase(): React.JSX.Element {
+  return (
+    <>
+      {/* Sleeve & Cuff */}
+      <mesh position={[0, -0.008, 0.11]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.036, 0.042, 0.11, 20]} />
+        <ToonMaterial color={HAND_SLEEVE_COLOR} />
+      </mesh>
+      <mesh position={[0, -0.006, 0.056]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.034, 0.036, 0.022, 20]} />
+        <ToonMaterial color={HAND_CUFF_COLOR} />
+      </mesh>
+      {/* Plump Wrist & Chubby Palm */}
+      <mesh position={[0, -0.004, 0.036]} scale={[1.25, 0.75, 1.0]}>
+        <sphereGeometry args={[0.026, 20, 14]} />
+        <ToonMaterial color={HAND_SKIN_COLOR} />
+      </mesh>
+      <mesh position={[0, 0, 0]} scale={[1.08, 0.58, 1.06]}>
+        <sphereGeometry args={[0.044, 24, 18]} />
+        <ToonMaterial color={HAND_SKIN_COLOR} />
+      </mesh>
+      <mesh position={[0, -0.009, 0.006]} scale={[1.05, 0.65, 1.0]}>
+        <sphereGeometry args={[0.03, 18, 12]} />
+        <ToonMaterial color={HAND_PALM_ACCENT} outline={false} />
+      </mesh>
+    </>
+  );
+}
+
+/** Chubby capsule finger/thumb segment oriented along -Z. */
+function RoundFingerMesh({
+  radius,
+  bodyLen
+}: {
+  radius: number;
+  bodyLen: number;
+}): React.JSX.Element {
+  return (
+    <mesh position={[0, 0, -(bodyLen / 2 + radius * 0.45)]} rotation={[Math.PI / 2, 0, 0]}>
+      <capsuleGeometry args={[radius, bodyLen, 10, 18]} />
+      <ToonMaterial color={HAND_SKIN_COLOR} />
+    </mesh>
+  );
+}
+
 /**
  * First-person controller: explicit click -> pointer lock, mouse look with pitch clamp,
  * normalized WASD, damped velocity applied to a Rapier dynamic capsule (no jumping),
@@ -81,14 +127,12 @@ export function Player({
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
 
-  // First-person cartoon hand & speed trail refs
+  // First-person cartoon hand refs
   const handsRootRef = useRef<THREE.Group>(null);
-  const speedTrailsRef = useRef<THREE.Group>(null);
   const leftHandRef = useRef<THREE.Group>(null);
   const rightHandRef = useRef<THREE.Group>(null);
   const rightIndexRef = useRef<THREE.Group>(null);
   const rightMiddleRef = useRef<THREE.Group>(null);
-  const rightRingRef = useRef<THREE.Group>(null);
   const rightPinkyRef = useRef<THREE.Group>(null);
   const rightThumbRef = useRef<THREE.Group>(null);
 
@@ -247,12 +291,6 @@ export function Player({
     const walkBobY = Math.abs(Math.sin(elapsed * (isCaffeinated ? 10.5 : 8.5))) * 0.014 * walkRatio;
     const walkSwayX = Math.cos(elapsed * (isCaffeinated ? 5.25 : 4.25)) * 0.01 * walkRatio;
 
-    if (speedTrailsRef.current) {
-      speedTrailsRef.current.visible = isCaffeinated;
-      speedTrailsRef.current.userData.caffeinated = isCaffeinated;
-      speedTrailsRef.current.userData.effectiveWalkSpeed = effectiveWalkSpeed;
-    }
-
     const leftHand = leftHandRef.current;
     if (leftHand) {
       leftHand.position.set(
@@ -279,18 +317,15 @@ export function Player({
     }
 
     // Articulate right-hand fingers for human pointing gesture:
-    // Index finger extends straight forward while middle, ring, and pinky curl into the palm.
+    // Index finger extends straight forward while middle and outer fingers curl into the palm.
     if (rightIndexRef.current) {
       rightIndexRef.current.rotation.x = -0.35 * (1 - p) + 0.04 * p;
     }
     if (rightMiddleRef.current) {
       rightMiddleRef.current.rotation.x = -0.42 * (1 - p) - 1.35 * p;
     }
-    if (rightRingRef.current) {
-      rightRingRef.current.rotation.x = -0.48 * (1 - p) - 1.42 * p;
-    }
     if (rightPinkyRef.current) {
-      rightPinkyRef.current.rotation.x = -0.54 * (1 - p) - 1.48 * p;
+      rightPinkyRef.current.rotation.x = -0.5 * (1 - p) - 1.45 * p;
     }
     if (rightThumbRef.current) {
       rightThumbRef.current.rotation.set(
@@ -353,29 +388,6 @@ export function Player({
         name="player-hands"
         userData={{ testId: 'player-hands' }}
       >
-        {/* Subtle cartoon speed trails shown during the 30-second caffeinated buff */}
-        <group
-          ref={speedTrailsRef}
-          name="player-speed-trails"
-          visible={Boolean(caffeinated)}
-          userData={{
-            testId: 'player-speed-trails',
-            caffeinated: Boolean(caffeinated),
-            effectiveWalkSpeed: caffeinated
-              ? PLAYER.walkSpeed * CAFFEINATED_SPEED_MULTIPLIER
-              : PLAYER.walkSpeed
-          }}
-        >
-          <mesh position={[-0.38, -0.06, -0.45]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.004, 0.001, 0.28, 20]} />
-            <meshBasicMaterial color="#fbbf24" transparent opacity={0.55} />
-          </mesh>
-          <mesh position={[0.38, -0.06, -0.45]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.004, 0.001, 0.28, 20]} />
-            <meshBasicMaterial color="#fbbf24" transparent opacity={0.55} />
-          </mesh>
-        </group>
-
         {/* Left Cartoon Hand */}
         <group
           ref={leftHandRef}
@@ -384,55 +396,19 @@ export function Player({
           rotation={[0.22, 0.2, -0.1]}
           userData={{ testId: 'player-hand-left', side: 'left' }}
         >
-          {/* Sleeve & Cuff */}
-          <mesh position={[0, -0.008, 0.11]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.036, 0.042, 0.11, 20]} />
-            <ToonMaterial  color={HAND_SLEEVE_COLOR} />
-          </mesh>
-          <mesh position={[0, -0.006, 0.056]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.033, 0.035, 0.022, 20]} />
-            <ToonMaterial  color={HAND_CUFF_COLOR} />
-          </mesh>
-          {/* Wrist & Palm */}
-          <mesh position={[0, -0.004, 0.036]}>
-            <SoftBoxGeometry args={[0.056, 0.026, 0.032]} />
-            <ToonMaterial  color={HAND_SKIN_COLOR} />
-          </mesh>
-          <mesh position={[0, 0, 0]}>
-            <SoftBoxGeometry args={[0.074, 0.03, 0.076]} />
-            <ToonMaterial  color={HAND_SKIN_COLOR} />
-          </mesh>
-          <mesh position={[0, -0.009, 0]}>
-            <sphereGeometry args={[0.031, 16, 12]} />
-            <ToonMaterial  color={HAND_PALM_ACCENT} outline={false} />
-          </mesh>
+          <HandBase />
           {/* Left Thumb (inward on +X side) */}
-          <group position={[0.042, -0.004, -0.008]} rotation={[0.15, -0.35, -0.4]}>
-            <mesh position={[0, 0, -0.022]}>
-              <SoftBoxGeometry args={[0.02, 0.02, 0.044]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} />
-            </mesh>
-            <mesh position={[0, 0, -0.045]}>
-              <sphereGeometry args={[0.011, 16, 12]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
-            </mesh>
+          <group position={[0.043, -0.004, -0.006]} rotation={[0.15, -0.35, -0.4]}>
+            <RoundFingerMesh radius={0.0155} bodyLen={0.028} />
           </group>
-          {/* Left 4 Fingers (Index, Middle, Ring, Pinky) */}
+          {/* Left 3 Fingers (Index, Middle, Outer) */}
           {[
-            { x: 0.025, len: 0.056, curl: -0.35 },
-            { x: 0.008, len: 0.062, curl: -0.42 },
-            { x: -0.009, len: 0.056, curl: -0.48 },
-            { x: -0.026, len: 0.046, curl: -0.54 }
+            { x: 0.023, y: 0.003, radius: 0.0132, bodyLen: 0.042, curl: -0.35 },
+            { x: 0, y: 0.004, radius: 0.0135, bodyLen: 0.047, curl: -0.42 },
+            { x: -0.023, y: 0.001, radius: 0.0122, bodyLen: 0.036, curl: -0.5 }
           ].map((f, idx) => (
-            <group key={idx} position={[f.x, 0.003, -0.038]} rotation={[f.curl, 0, 0]}>
-              <mesh position={[0, 0, -f.len / 2]}>
-                <SoftBoxGeometry args={[0.015, 0.016, f.len]} />
-                <ToonMaterial  color={HAND_SKIN_COLOR} />
-              </mesh>
-              <mesh position={[0, 0, -f.len]}>
-                <sphereGeometry args={[0.0085, 16, 12]} />
-                <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
-              </mesh>
+            <group key={idx} position={[f.x, f.y, -0.032]} rotation={[f.curl, 0, 0]}>
+              <RoundFingerMesh radius={f.radius} bodyLen={f.bodyLen} />
             </group>
           ))}
         </group>
@@ -445,107 +421,42 @@ export function Player({
           rotation={[0.22, -0.2, 0.1]}
           userData={{ testId: 'player-hand-right', side: 'right', pointingWeight: 0 }}
         >
-          {/* Sleeve & Cuff */}
-          <mesh position={[0, -0.008, 0.11]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.036, 0.042, 0.11, 20]} />
-            <ToonMaterial  color={HAND_SLEEVE_COLOR} />
-          </mesh>
-          <mesh position={[0, -0.006, 0.056]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.033, 0.035, 0.022, 20]} />
-            <ToonMaterial  color={HAND_CUFF_COLOR} />
-          </mesh>
-          {/* Wrist & Palm */}
-          <mesh position={[0, -0.004, 0.036]}>
-            <SoftBoxGeometry args={[0.056, 0.026, 0.032]} />
-            <ToonMaterial  color={HAND_SKIN_COLOR} />
-          </mesh>
-          <mesh position={[0, 0, 0]}>
-            <SoftBoxGeometry args={[0.074, 0.03, 0.076]} />
-            <ToonMaterial  color={HAND_SKIN_COLOR} />
-          </mesh>
-          <mesh position={[0, -0.009, 0]}>
-            <sphereGeometry args={[0.031, 16, 12]} />
-            <ToonMaterial  color={HAND_PALM_ACCENT} outline={false} />
-          </mesh>
+          <HandBase />
           {/* Right Thumb (inward on -X side) */}
           <group
             ref={rightThumbRef}
             name="player-hand-right-thumb"
-            position={[-0.042, -0.004, -0.008]}
+            position={[-0.043, -0.004, -0.006]}
             rotation={[0.15, 0.35, 0.4]}
           >
-            <mesh position={[0, 0, -0.022]}>
-              <SoftBoxGeometry args={[0.02, 0.02, 0.044]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} />
-            </mesh>
-            <mesh position={[0, 0, -0.045]}>
-              <sphereGeometry args={[0.011, 16, 12]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
-            </mesh>
+            <RoundFingerMesh radius={0.0155} bodyLen={0.028} />
           </group>
           {/* Right Index Finger (Points straight out when interacting) */}
           <group
             ref={rightIndexRef}
             name="player-hand-right-index"
-            position={[-0.025, 0.003, -0.038]}
+            position={[-0.023, 0.003, -0.032]}
             rotation={[-0.35, 0, 0]}
           >
-            <mesh position={[0, 0, -0.03]}>
-              <SoftBoxGeometry args={[0.016, 0.016, 0.06]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} />
-            </mesh>
-            <mesh position={[0, 0, -0.062]}>
-              <sphereGeometry args={[0.009, 16, 12]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
-            </mesh>
+            <RoundFingerMesh radius={0.0132} bodyLen={0.042} />
           </group>
           {/* Right Middle Finger */}
           <group
             ref={rightMiddleRef}
             name="player-hand-right-middle"
-            position={[-0.008, 0.003, -0.038]}
+            position={[0, 0.004, -0.032]}
             rotation={[-0.42, 0, 0]}
           >
-            <mesh position={[0, 0, -0.031]}>
-              <SoftBoxGeometry args={[0.015, 0.016, 0.062]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} />
-            </mesh>
-            <mesh position={[0, 0, -0.063]}>
-              <sphereGeometry args={[0.0085, 16, 12]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
-            </mesh>
+            <RoundFingerMesh radius={0.0135} bodyLen={0.047} />
           </group>
-          {/* Right Ring Finger */}
-          <group
-            ref={rightRingRef}
-            name="player-hand-right-ring"
-            position={[0.009, 0.002, -0.038]}
-            rotation={[-0.48, 0, 0]}
-          >
-            <mesh position={[0, 0, -0.028]}>
-              <SoftBoxGeometry args={[0.015, 0.016, 0.056]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} />
-            </mesh>
-            <mesh position={[0, 0, -0.057]}>
-              <sphereGeometry args={[0.0085, 16, 12]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
-            </mesh>
-          </group>
-          {/* Right Pinky Finger */}
+          {/* Right Outer Finger */}
           <group
             ref={rightPinkyRef}
             name="player-hand-right-pinky"
-            position={[0.026, 0.001, -0.038]}
-            rotation={[-0.54, 0, 0]}
+            position={[0.023, 0.001, -0.032]}
+            rotation={[-0.5, 0, 0]}
           >
-            <mesh position={[0, 0, -0.023]}>
-              <SoftBoxGeometry args={[0.014, 0.015, 0.046]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} />
-            </mesh>
-            <mesh position={[0, 0, -0.047]}>
-              <sphereGeometry args={[0.008, 16, 12]} />
-              <ToonMaterial  color={HAND_SKIN_COLOR} outline={false} />
-            </mesh>
+            <RoundFingerMesh radius={0.0122} bodyLen={0.036} />
           </group>
         </group>
       </group>

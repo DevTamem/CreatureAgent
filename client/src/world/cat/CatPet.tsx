@@ -111,7 +111,7 @@ function CatPetInner({
 
 export const CatPet = memo(CatPetInner);
 
-/** HUD prompt: `[E] Pet Cat` when pettable, plus the quiet "Shh..." notice near a sleeping cat. */
+/** HUD prompt: `E Pet Cat` when pettable, plus the quiet "Shh..." notice near a sleeping cat. */
 export function CatInteractionPrompt({
   store = catInteractionStore
 }: {
@@ -128,7 +128,7 @@ export function CatInteractionPrompt({
   if (!snap.canPet) return null;
   return (
     <div className="world-interact-prompt" data-testid="cat-pet-prompt" role="status">
-      [<kbd>E</kbd>] Pet Cat
+      <kbd>E</kbd> Pet Cat
     </div>
   );
 }

@@ -2,6 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapier';
 import { Html } from '@react-three/drei';
+import { ObjectLabel } from './ObjectLabel.js';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import {
   CONFERENCE_CHAIRS,
@@ -512,15 +513,13 @@ export function ConferenceWhiteboardModel({
         </group>
       </group>
 
-      <Html position={[0, h / 2 + 0.24, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
-        <div
-          className="world-desk-label"
-          data-testid="world-label-conference-whiteboard"
-        >
-          <span>🖍️ Conference Whiteboard</span>
-          <small> · Draw on Whiteboard (E)</small>
-        </div>
-      </Html>
+      <ObjectLabel
+        position={[0, h / 2 + 0.24, 0]}
+        data-testid="world-label-conference-whiteboard"
+      >
+        <span>🖍️ Conference Whiteboard</span>
+        <small> · Draw on Whiteboard (E)</small>
+      </ObjectLabel>
     </RigidBody>
   );
 }

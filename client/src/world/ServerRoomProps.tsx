@@ -1,8 +1,8 @@
 import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapier';
-import { Html } from '@react-three/drei';
 import * as THREE from 'three';
+import { ObjectLabel } from './ObjectLabel.js';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import { LAYER, PALETTE, SERVER_RACKS, SERVER_TERMINAL } from './worldConfig.js';
 import type { ServerRackDef } from './worldConfig.js';
@@ -216,16 +216,14 @@ function ServerDiagnosticConsole({
         <SoftBoxGeometry args={[0.48, 0.03, 0.16]} />
         <ToonMaterial  color="#e5e7eb" />
       </mesh>
-      <Html position={[0, deskH + 0.82, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
-        <div
-          className="world-desk-label"
-          data-testid="world-label-server-terminal"
-          data-led-mode={ledMode}
-        >
-          <span>CRT Console</span>
-          <small>{` · CPU ${cpuText} · RAM ${memText}`}</small>
-        </div>
-      </Html>
+      <ObjectLabel
+        position={[0, deskH + 0.82, 0]}
+        data-testid="world-label-server-terminal"
+        data-led-mode={ledMode}
+      >
+        <span>CRT Console</span>
+        <small>{` · CPU ${cpuText} · RAM ${memText}`}</small>
+      </ObjectLabel>
     </RigidBody>
   );
 }
