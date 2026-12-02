@@ -31,12 +31,12 @@ const catSpawn = createCatBrain({ isSleepTime: false, rng });
 afterEach(() => vi.useRealTimers());
 
 describe('CatInteractionPrompt', () => {
-  it('shows [E] Pet Cat only while the store reports a pettable cat', () => {
+  it('shows E Pet Cat only while the store reports a pettable cat', () => {
     const store = new CatInteractionStore();
     render(<CatInteractionPrompt store={store} />);
     expect(screen.queryByTestId('cat-pet-prompt')).toBeNull();
     rtlAct(() => store.setStatus(true, false));
-    expect(screen.getByTestId('cat-pet-prompt').textContent).toBe('[E] Pet Cat');
+    expect(screen.getByTestId('cat-pet-prompt').textContent).toBe('E Pet Cat');
     rtlAct(() => store.setStatus(false, false));
     expect(screen.queryByTestId('cat-pet-prompt')).toBeNull();
   });

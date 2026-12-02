@@ -81,9 +81,8 @@ export function Player({
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
 
-  // First-person cartoon hand & speed trail refs
+  // First-person cartoon hand refs
   const handsRootRef = useRef<THREE.Group>(null);
-  const speedTrailsRef = useRef<THREE.Group>(null);
   const leftHandRef = useRef<THREE.Group>(null);
   const rightHandRef = useRef<THREE.Group>(null);
   const rightIndexRef = useRef<THREE.Group>(null);
@@ -247,12 +246,6 @@ export function Player({
     const walkBobY = Math.abs(Math.sin(elapsed * (isCaffeinated ? 10.5 : 8.5))) * 0.014 * walkRatio;
     const walkSwayX = Math.cos(elapsed * (isCaffeinated ? 5.25 : 4.25)) * 0.01 * walkRatio;
 
-    if (speedTrailsRef.current) {
-      speedTrailsRef.current.visible = isCaffeinated;
-      speedTrailsRef.current.userData.caffeinated = isCaffeinated;
-      speedTrailsRef.current.userData.effectiveWalkSpeed = effectiveWalkSpeed;
-    }
-
     const leftHand = leftHandRef.current;
     if (leftHand) {
       leftHand.position.set(
@@ -353,29 +346,6 @@ export function Player({
         name="player-hands"
         userData={{ testId: 'player-hands' }}
       >
-        {/* Subtle cartoon speed trails shown during the 30-second caffeinated buff */}
-        <group
-          ref={speedTrailsRef}
-          name="player-speed-trails"
-          visible={Boolean(caffeinated)}
-          userData={{
-            testId: 'player-speed-trails',
-            caffeinated: Boolean(caffeinated),
-            effectiveWalkSpeed: caffeinated
-              ? PLAYER.walkSpeed * CAFFEINATED_SPEED_MULTIPLIER
-              : PLAYER.walkSpeed
-          }}
-        >
-          <mesh position={[-0.38, -0.06, -0.45]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.004, 0.001, 0.28, 20]} />
-            <meshBasicMaterial color="#fbbf24" transparent opacity={0.55} />
-          </mesh>
-          <mesh position={[0.38, -0.06, -0.45]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.004, 0.001, 0.28, 20]} />
-            <meshBasicMaterial color="#fbbf24" transparent opacity={0.55} />
-          </mesh>
-        </group>
-
         {/* Left Cartoon Hand */}
         <group
           ref={leftHandRef}
