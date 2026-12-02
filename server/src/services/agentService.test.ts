@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DatabaseManager } from '../db/connection.js';
 import { SqliteAgentRepository } from '../repositories/sqlite/agentRepository.js';
 import { SqliteDeskRepository } from '../repositories/sqlite/deskRepository.js';
@@ -491,6 +491,35 @@ describe('AgentService (P03.4)', () => {
       const preservedTask2 = await taskRepo.findById(task2.id);
       expect(preservedTask2).not.toBeNull();
       expect(preservedTask2?.status).toBe('failed');
+    });
+  });
+
+  describe('Model & Effort Metadata Resolution', () => {
+    it('forwards metadata.model and metadata.effort to ProcessManager.start and allows explicit overrides', async () => {
+      const startSpy = vi.spyOn(agentService.getProcessManager(), 'start');
+
+      await agentService.createAgent({
+        id: 'agent-model-meta',
+        name: 'Model Agent',
+        metadata: { model: 'gemini-4-hydrogen', effort: 'medium' }
+      });
+
+      await agentService.startAgent('agent-model-meta');
+      expect(startSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: 'agent-model-meta' }),
+        expect.objectContaining({ model: 'gemini-4-hydrogen', effort: 'medium' })
+      );
+
+      await agentService.stopAgent('agent-model-meta');
+
+      await agentService.startAgent('agent-model-meta', {
+        model: 'gemini-4-neon',
+        effort: 'low'
+      });
+      expect(startSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ id: 'agent-model-meta' }),
+        expect.objectContaining({ model: 'gemini-4-neon', effort: 'low' })
+      );
     });
   });
 });

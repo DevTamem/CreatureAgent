@@ -708,9 +708,28 @@ export class AgentService {
     transitionProcess(runtime.processStatus, 'starting');
     runtime.processStatus = 'starting';
 
+    // Resolve model & effort from explicit start options or saved agent metadata
+    const meta = (existing.metadata ?? {}) as Record<string, unknown>;
+    const resolvedModel =
+      options?.model ??
+      (typeof meta.model === 'string' && meta.model.trim().length > 0
+        ? meta.model.trim()
+        : undefined);
+    const validEfforts = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+    const resolvedEffort =
+      options?.effort ??
+      (typeof meta.effort === 'string' && validEfforts.has(meta.effort)
+        ? (meta.effort as StartProcessOptions['effort'])
+        : undefined);
+    const resolvedOptions: StartProcessOptions = {
+      ...options,
+      ...(resolvedModel !== undefined ? { model: resolvedModel } : {}),
+      ...(resolvedEffort !== undefined ? { effort: resolvedEffort } : {})
+    };
+
     // Attempt process spawn via ProcessManager
     try {
-      await this.processManager.start(existing, options);
+      await this.processManager.start(existing, resolvedOptions);
     } catch (err) {
       // Spawn failed: mark running ONLY after successful spawn!
       const now = new Date().toISOString();

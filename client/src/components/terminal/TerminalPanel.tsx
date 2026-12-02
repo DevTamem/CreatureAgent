@@ -6,8 +6,14 @@ import type {
   ConnectionStateSnapshot,
   SocketConnectionManager
 } from '../../realtime/socketManager.js';
+import { getTerminalStreamStore } from '../../realtime/terminalStreamStore.js';
 import type { StartAgentRequestDto } from '../../api/apiClient.js';
-import { sanitizeErrorMessage } from '../../domain/creatures.js';
+import {
+  AGENT_EFFORT_OPTIONS,
+  ANTIGRAVITY_MODEL_PRESETS,
+  getAgentMetadataModelAndEffort,
+  sanitizeErrorMessage
+} from '../../domain/creatures.js';
 
 export interface TerminalPanelProps {
   agent: Agent;
@@ -103,6 +109,18 @@ export function TerminalPanel({
   const [attachError, setAttachError] = useState<string | null>(null);
   const [isBusyAction, setIsBusyAction] = useState<boolean>(false);
   const [confirmingRealStart, setConfirmingRealStart] = useState<boolean>(false);
+  const [launchModel, setLaunchModel] = useState<string>(
+    () => getAgentMetadataModelAndEffort(agent).model
+  );
+  const [launchEffort, setLaunchEffort] = useState<string>(
+    () => getAgentMetadataModelAndEffort(agent).effort
+  );
+
+  useEffect(() => {
+    const saved = getAgentMetadataModelAndEffort(agent);
+    setLaunchModel(saved.model);
+    setLaunchEffort(saved.effort);
+  }, [agent.id, agent.metadata]);
 
   const updateViewerState = useCallback(
     (next: 'attaching' | 'attached' | 'detached' | 'exited') => {
@@ -384,7 +402,7 @@ export function TerminalPanel({
       unsubExit();
       unsubError();
       unsubReconnect();
-      if (sessionIdRef.current) {
+      if (sessionIdRef.current && !getTerminalStreamStore(socketManager).hasSubscribers(agent.id)) {
         socketManager.detachTerminal(sessionIdRef.current, agent.id);
       }
     };
@@ -509,10 +527,16 @@ export function TerminalPanel({
     setAttachError(null);
     setExitInfo(null);
     try {
-      await onStartProcess(
-        agent.id,
-        agent.profileId === 'mock' ? { mockScenario: 'input_echo' } : {}
-      );
+      const startOpts: StartAgentRequestDto =
+        agent.profileId === 'mock'
+          ? { mockScenario: 'input_echo' }
+          : {
+              ...(launchModel.trim() ? { model: launchModel.trim() } : {}),
+              ...(launchEffort
+                ? { effort: launchEffort as StartAgentRequestDto['effort'] }
+                : {})
+            };
+      await onStartProcess(agent.id, startOpts);
       updateViewerState('attaching');
       socketManager.attachTerminal(agent.id, dimensions.cols, dimensions.rows);
     } finally {
@@ -740,6 +764,40 @@ export function TerminalPanel({
           <div>
             <strong>⚠️ Confirm Real CLI Launch:</strong> Start allowlisted CLI{' '}
             <code>{agent.profileId}</code> in workspace <code>{agent.workspace}</code>?
+          </div>
+          <div className="form-row-2" style={{ marginTop: '8px', marginBottom: '8px' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85em' }}>
+              <span>AI Model (Optional)</span>
+              <input
+                type="text"
+                className="game-input"
+                list="terminal-model-presets"
+                value={launchModel}
+                onChange={(e) => setLaunchModel(e.target.value)}
+                placeholder="CLI default (or type model ID)"
+                data-testid="terminal-launch-model-input"
+              />
+              <datalist id="terminal-model-presets">
+                {ANTIGRAVITY_MODEL_PRESETS.map((preset) => (
+                  <option key={preset} value={preset} />
+                ))}
+              </datalist>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85em' }}>
+              <span>Reasoning Effort</span>
+              <select
+                className="game-select"
+                value={launchEffort}
+                onChange={(e) => setLaunchEffort(e.target.value)}
+                data-testid="terminal-launch-effort-select"
+              >
+                {AGENT_EFFORT_OPTIONS.map((opt) => (
+                  <option key={opt.value || 'default'} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
           <div className="real-process-confirm-actions">
             <button

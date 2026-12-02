@@ -15,7 +15,7 @@
 
 <!-- Quality, Build & License Badges -->
 [![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen?style=flat-square&logo=github-actions&logoColor=white)](#-verification--quality-gates)
-[![Tests Status](https://img.shields.io/badge/Vitest-62%20Suites%20%2F%20455%20Passed-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
+[![Tests Status](https://img.shields.io/badge/Vitest-78%20Suites%20%2F%20602%20Passed-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
 [![Phase Status](https://img.shields.io/badge/Phases%2000--21%20Complete-100%25%20Verified-brightgreen?style=flat-square&logo=target)](#-project-status--future-evolution-notice)
 [![Security Hardened](https://img.shields.io/badge/Security-Hardened%20(Localhost%20Only)-blue?style=flat-square&logo=shield)](#-security-boundaries--hardening)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
@@ -24,7 +24,7 @@
 <br/>
 
 **A local-first, playable full-screen 3D AI office with animated first-person cartoon hands and a unified cel-shaded low-poly aesthetic.**<br/>
-*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, customize their outfits and desk accessories in real time, pet the autonomous cartoon office cat, play Neon Snake & Pixel Breaker on the breakroom arcade machines, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and monitor live ConPTY terminal execution in real time.*
+*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, customize their outfits and desk accessories in real time, pet the autonomous cartoon office cat, play Neon Snake & Pixel Breaker on the breakroom arcade machines, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and watch real-time ConPTY CLI terminal output rendered directly onto 3D workstation monitors.*
 
 <br/>
 
@@ -43,7 +43,7 @@
 > ### 🔮 Project Status & Evolution Notice
 > **All core MVP and facility/personalization phases (P00 through P21) plus the Autonomous Office Cat Pet are 100% implemented and verified.**
 > 
-> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors), an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule, a **Unified Cel-Shaded Cartoon Visual Overhaul** (`toonStyle.tsx` with 2-tone gradient shading, `#3a332c` ink outlines, and `SoftBoxGeometry` rounded edges across all 3D models and rooms), and **2 Playable Breakroom Arcade Machines** (**Neon Snake** & **Pixel Breaker**) with `localStorage` high-score persistence.
+> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors), an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule, a **Unified Cel-Shaded Cartoon Visual Overhaul** (`toonStyle.tsx` with 2-tone gradient shading, `#3a332c` ink outlines, and `SoftBoxGeometry` rounded edges across all 3D models and rooms), **2 Playable Breakroom Arcade Machines** (**Neon Snake** & **Pixel Breaker**) with `localStorage` high-score persistence, and **Live CLI Terminal Rendering on 3D Workstation Monitors** (`TerminalStreamStore` + `liveTerminalTexture.ts` rendering live ANSI 16/256/RGB terminal buffers onto `1024×640` `THREE.CanvasTexture` screens).
 > 
 > Check out the [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap) section to see upcoming ideas such as multi-agent team swarms, additional CLI profiles (Claude Code, Codex), and persistent replay scrubbers. Feedback, ideas, and contributions are warmly welcomed!
 
@@ -77,6 +77,7 @@
   - [21. Dynamic Workstation Lock Screens](#21-dynamic-workstation-lock-screens)
   - [22. Autonomous Cartoon Office Cat & Cat House](#22-autonomous-cartoon-office-cat--cat-house)
   - [23. Playable Breakroom Arcade Machines](#23-playable-breakroom-arcade-machines)
+  - [24. Live CLI Terminal Rendering on 3D Monitors](#24-live-cli-terminal-rendering-on-3d-monitors)
 - [🎮 Controls Quick Reference](#-controls-quick-reference)
 - [🏗️ Architecture & Data Flow](#️-architecture--data-flow)
 - [🛠️ Complete Tech Stack](#️-complete-tech-stack)
@@ -135,8 +136,8 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | Posture | State | Visual Representation & In-World Behavior |
 |:---:|:---:|---|
 | 🟢 | **`idle`** | Relaxed posture, dynamic procedural lock screen with live local clock & date, subtle `"Ready"` bubble. |
-| 🔵 | **`working`** | Active typing posture, illuminated screen with animated scrolling code shimmer, pulsing overhead activity indicator. |
-| 🟡 | **`waiting`** | Questioning head tilt, waiting prompt cursor, speech bubble displaying exact blocked reason (e.g. prompt confirmation needed). |
+| 🔵 | **`working`** | Active typing posture, live 3D monitor rendering the real-time ANSI CLI terminal session (`1024×640` `CanvasTexture`) with green status bar and blinking cursor (falling back to animated shimmer when offline), pulsing overhead activity indicator. |
+| 🟡 | **`waiting`** | Questioning head tilt, live 3D monitor terminal with amber waiting status indicator, speech bubble displaying exact blocked reason (e.g. prompt confirmation needed). |
 | 🌟 | **`completed`** | Cheerful celebration posture, celebratory star indicator, task complete banner on screen. |
 | 🔴 | **`error`** | Alerted posture, warning indicator, screen alert stripe, sanitized error speech bubble. |
 
@@ -182,6 +183,7 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | **Keyboard Isolation** | While typing in the terminal, keyboard inputs (`WASD`, hotkeys) are isolated to the terminal session so you never accidentally move your character. |
 | **Clean Escape & Pointer Recovery** | Pressing `[Escape]` detaches the terminal viewer without stopping background agent execution and immediately presents a focusable prompt to re-engage pointer lock. |
 | **Live ConPTY Streaming** | Connected via Socket.IO with sequence-deduplicated history, monotonic sequence numbers, 4KB chunking, and rate limiting (100 inputs/sec). |
+| **Shared 3D Monitor Stream** | Reference-counted `TerminalStreamStore` shares live PTY sessions between the 3D desk monitor (`LiveTerminalMonitorSurface`) and the slide-over `TerminalPanel`, so closing the 2D viewer never detaches the in-world monitor feed. |
 | **Process Status Telemetry** | Live process runtime counter, truthful status badges (`running`, `exited`, `crashed`, `stopped`), exit code banners, and auto-reconnect reconciliation. |
 
 </details>
@@ -461,6 +463,19 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 </details>
 
+<details open>
+<summary><b>24. Live CLI Terminal Rendering on 3D Monitors</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+| Live Monitor System | Architecture & Rendering Details |
+|---|---|
+| **Full ANSI/VT Emulation** | Active workstation monitors (`LiveTerminalMonitorSurface` in `Room.tsx`) display the creature's real `@xterm/xterm` terminal buffer (`80×24`, 1,000-line scrollback) instead of placeholder bars, supporting ANSI 16/256/truecolor RGB, bold text, inverse styling, and a blinking cursor. |
+| **Reference-Counted Stream Store** | Shared `TerminalStreamStore` (`client/src/realtime/terminalStreamStore.ts`) coordinates per-agent Socket.IO subscriptions (`acquire`/`release`), sequence deduplication (`lastSeq`), and auto-reconnect re-attachment so opening or closing `TerminalPanel` never interrupts the 3D monitor stream. |
+| **High-DPI `1024×640` CanvasTexture** | `createLiveTerminalTexture` (`client/src/world/liveTerminalTexture.ts`) paints contiguous styled text runs onto an offscreen `1024×640` HTML5 `<canvas>` with a compact status header (`agy — <agentName>` with green working / amber waiting / gray exited dot) and `anisotropy = 8` mipmap filtering. |
+| **Dirty-Flagged ~15 FPS Throttling** | Repaints and flags `texture.needsUpdate = true` only when terminal output changes or the cursor blinks, throttled to `66ms` (`~15 FPS`) to preserve smooth 3D frame budgets across concurrent running agents. |
+
+</details>
+
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
 ---
@@ -532,6 +547,7 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 │  │ • Workstation Desks & Creatures   │    │ • Wardrobe & Desk Decorator       │  │
 │  │ • Creature Wearables & Desk Decor │    │                                   │  │
 │  │ • Dynamic Lock Screens (7 Themes) │    │                                   │  │
+│  │ • Live CLI on 3D Monitors (xterm) │    │                                   │  │
 │  │ • Autonomous Cat Pet & Cat House  │    │                                   │  │
 │  │ • Breakroom Arcade (Snake/Breaker)│    │                                   │  │
 │  │ • Unified Cel-Shaded Toon Pipeline│    │                                   │  │
@@ -835,7 +851,7 @@ AI Creature Office enforces a comprehensive testing regime across all workspaces
 
 ### Test Suite Commands
 ```bash
-# Run all unit and integration test suites (62 standalone test files, 455 tests passed)
+# Run all unit and integration test suites (78 standalone test files, 602 tests passed)
 npm test
 
 # Run client tests (including 3D scene, character, and Web Audio synthesizer tests)
@@ -892,6 +908,7 @@ All 12 edge cases and failure modes are automatically verified in `server/src/ha
 | **Live Demo Walkthrough Script** | [`docs/demo-script.md`](./docs/demo-script.md) | Step-by-step 5–7 minute live presentation and walkthrough guide. |
 | **Backend Reference Guide** | [`docs/backend.md`](./docs/backend.md) | Deep dive into backend architecture, SQLite WAL operations, and ConPTY mechanics. |
 | **3D World Conventions** | [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) | Coordinate systems, Rapier physics collision layers, and 3D art direction rules. |
+| **Live 3D Monitor Terminal Design** | [`docs/live-monitor-terminal-plan.md`](./docs/live-monitor-terminal-plan.md) | Architecture and implementation plan for rendering live CLI terminals on 3D monitors. |
 | **Antigravity Profile Specification**| [`docs/profiles/antigravity.md`](./docs/profiles/antigravity.md) | Real Google Antigravity CLI profile configuration and argument specification. |
 | **Phase Milestone Specifications** | [`phases/`](./phases/) | Granular phase specifications and checklists from P00 to P21. |
 

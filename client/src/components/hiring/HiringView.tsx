@@ -9,6 +9,8 @@ import {
   type CreatureWearables
 } from '@creature/shared';
 import {
+  AGENT_EFFORT_OPTIONS,
+  ANTIGRAVITY_MODEL_PRESETS,
   CREATURE_SPECIES_CATALOG,
   getSpeciesMeta,
   PROFILE_DISPLAY_INFO,
@@ -61,6 +63,8 @@ export function HiringView({
     'Curious, thorough with tests, and writes clean commits.'
   );
   const [profileId, setProfileId] = useState<ApprovedProfileId>('mock');
+  const [aiModel, setAiModel] = useState<string>('');
+  const [aiEffort, setAiEffort] = useState<string>('');
   const [selectedRoot, setSelectedRoot] = useState<string>(allowedRoots[0]);
   const [subFolder, setSubFolder] = useState<string>('default');
   const [deskId, setDeskId] = useState<string>(initialDeskId ?? '');
@@ -120,7 +124,9 @@ export function HiringView({
         profileId,
         workspace: resolvedWorkspace,
         metadata: {
-          personality: personalityNote.trim()
+          personality: personalityNote.trim(),
+          ...(profileId !== 'mock' && aiModel.trim() ? { model: aiModel.trim() } : {}),
+          ...(profileId !== 'mock' && aiEffort ? { effort: aiEffort } : {})
         }
       });
       if (
@@ -474,14 +480,53 @@ export function HiringView({
               {PROFILE_DISPLAY_INFO[profileId]?.description}
             </small>
             {profileId !== 'mock' && (
-              <div
-                className="real-cli-profile-notice"
-                data-testid="hire-real-cli-notice"
-              >
-                🔒 <strong>Real CLI Profile:</strong> Hiring saves the agent in <code>idle</code> /{' '}
-                <code>stopped</code> state. Starting a real CLI process requires explicit
-                confirmation.
-              </div>
+              <>
+                <div className="form-row-2" style={{ marginTop: '10px' }}>
+                  <div className="form-field">
+                    <label htmlFor="hire-model-input">AI Model (Optional)</label>
+                    <input
+                      id="hire-model-input"
+                      type="text"
+                      className="game-input"
+                      list="hire-model-presets"
+                      value={aiModel}
+                      onChange={(e) => setAiModel(e.target.value)}
+                      placeholder="CLI default (or type model ID)"
+                      data-testid="hire-model-input"
+                    />
+                    <datalist id="hire-model-presets">
+                      {ANTIGRAVITY_MODEL_PRESETS.map((preset) => (
+                        <option key={preset} value={preset} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div className="form-field">
+                    <label htmlFor="hire-effort-select">Reasoning Effort</label>
+                    <select
+                      id="hire-effort-select"
+                      className="game-select"
+                      value={aiEffort}
+                      onChange={(e) => setAiEffort(e.target.value)}
+                      data-testid="hire-effort-select"
+                    >
+                      {AGENT_EFFORT_OPTIONS.map((opt) => (
+                        <option key={opt.value || 'default'} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div
+                  className="real-cli-profile-notice"
+                  data-testid="hire-real-cli-notice"
+                >
+                  🔒 <strong>Real CLI Profile:</strong> Hiring saves the agent in <code>idle</code> /{' '}
+                  <code>stopped</code> state. Starting a real CLI process requires explicit
+                  confirmation.
+                </div>
+              </>
             )}
           </div>
 

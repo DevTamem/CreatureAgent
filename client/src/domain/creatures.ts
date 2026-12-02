@@ -37,6 +37,33 @@ export const ROLE_PRESETS: readonly string[] = [
   'Performance & Build Specialist'
 ];
 
+export const AGENT_EFFORT_OPTIONS = [
+  { value: '', label: 'CLI Default' },
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' }
+] as const;
+
+export const ANTIGRAVITY_MODEL_PRESETS: readonly string[] = [
+  'gemini-4-neon',
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
+  'gemini-4-carbon',
+  'gemini-3.8-flash',
+  'gemini-3.1-pro',
+  'claude-sonnet-5.5',
+  'claude-opus-5.5'
+];
+
+export function getAgentMetadataModelAndEffort(
+  agent: Pick<Agent, 'metadata'> | null | undefined
+): { model: string; effort: string } {
+  const meta = (agent?.metadata ?? {}) as Record<string, unknown>;
+  const model = typeof meta.model === 'string' ? meta.model : '';
+  const effort = typeof meta.effort === 'string' ? meta.effort : '';
+  return { model, effort };
+}
+
 export const PROFILE_DISPLAY_INFO: Record<
   ApprovedProfileId,
   { label: string; badge: string; description: string }
