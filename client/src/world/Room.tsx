@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, CylinderCollider, RigidBody, interactionGroups } from '@react-three/rapier';
-import { Html } from '@react-three/drei';
 import * as THREE from 'three';
+import { ObjectLabel } from './ObjectLabel.js';
 import {
   BOOKSHELF,
   DESK_DIMENSIONS,
@@ -726,17 +726,16 @@ export function WorkstationModel({
         <Box rounded size={[0.05, 0.05, 0.5]} position={[0, 0.03, 0]} color={PALETTE.monitor} />
       </group>
 
-      <Html position={[0, h + 0.95, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
-        <div
-          className={`world-desk-label ${occupied ? 'world-desk-occupied' : 'world-desk-vacant'}`}
-          data-testid={`world-label-${ws.deskId}`}
-          data-occupied={occupied ? '1' : '0'}
-          data-screen-state={screen.state}
-        >
-          <span>{ws.deskId}</span>
-          <small>{agentName ? ` · ${agentName}` : ' · Vacant'}</small>
-        </div>
-      </Html>
+      <ObjectLabel
+        position={[0, h + 0.95, 0]}
+        className={occupied ? 'world-desk-occupied' : 'world-desk-vacant'}
+        data-testid={`world-label-${ws.deskId}`}
+        data-occupied={occupied ? '1' : '0'}
+        data-screen-state={screen.state}
+      >
+        <span>{ws.deskId}</span>
+        <small>{agentName ? ` · ${agentName}` : ' · Vacant'}</small>
+      </ObjectLabel>
     </RigidBody>
   );
 }
@@ -759,11 +758,9 @@ export function TaskBoardModel(): React.JSX.Element {
           shadow={false}
         />
       ))}
-      <Html position={[0.2, ty / 2 + 0.3, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
-        <div className="world-desk-label" data-testid="world-label-task-board">
-          Task Board
-        </div>
-      </Html>
+      <ObjectLabel position={[0.2, ty / 2 + 0.3, 0]} data-testid="world-label-task-board">
+        Task Board
+      </ObjectLabel>
     </group>
   );
 }

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapier';
-import { Html } from '@react-three/drei';
 import * as THREE from 'three';
+import { ObjectLabel } from './ObjectLabel.js';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import type { WeatherMode } from './environmentConfig.js';
 import {
@@ -129,16 +129,14 @@ function CoffeeStationModel({ caffeinated = false }: { caffeinated?: boolean }):
         </group>
       ))}
 
-      <Html position={[0, h + 0.35, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
-        <div
-          className="world-desk-label"
-          data-testid="world-label-breakroom-coffee"
-          data-caffeinated={caffeinated ? '1' : '0'}
-        >
-          <span>☕ Espresso Bar</span>
-          <small>{caffeinated ? ' · ⚡ +20% Speed Active' : ' · Press [E] to Brew'}</small>
-        </div>
-      </Html>
+      <ObjectLabel
+        position={[0, h + 0.35, 0]}
+        data-testid="world-label-breakroom-coffee"
+        data-caffeinated={caffeinated ? '1' : '0'}
+      >
+        <span>☕ Espresso Bar</span>
+        <small>{caffeinated ? ' · ⚡ +20% Speed Active' : ' · Press [E] to Brew'}</small>
+      </ObjectLabel>
     </RigidBody>
   );
 }
@@ -646,22 +644,20 @@ export function BreakroomTvModel({
         </group>
       </group>
 
-      <Html position={[0, h / 2 + 0.56, 0]} center distanceFactor={6} zIndexRange={[10, 0]}>
-        <div
-          className="world-desk-label"
-          data-testid="world-label-breakroom-tv"
-          data-powered-on={effectivePoweredOn ? '1' : '0'}
-          data-channel-id={channelSpec.id}
-          data-channel-index={String(channelSpec.index)}
-        >
-          <span>📺 Breakroom TV</span>
-          <small>
-            {effectivePoweredOn
-              ? ` · ${channelSpec.label} · Change Channel (E)`
-              : ' · Turn On TV (E)'}
-          </small>
-        </div>
-      </Html>
+      <ObjectLabel
+        position={[0, h / 2 + 0.56, 0]}
+        data-testid="world-label-breakroom-tv"
+        data-powered-on={effectivePoweredOn ? '1' : '0'}
+        data-channel-id={channelSpec.id}
+        data-channel-index={String(channelSpec.index)}
+      >
+        <span>📺 Breakroom TV</span>
+        <small>
+          {effectivePoweredOn
+            ? ` · ${channelSpec.label} · Change Channel (E)`
+            : ' · Turn On TV (E)'}
+        </small>
+      </ObjectLabel>
     </RigidBody>
   );
 }
