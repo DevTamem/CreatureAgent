@@ -24,6 +24,49 @@ import {
   renderWhiteboardToContext
 } from './WhiteboardCanvas.js';
 
+interface StickyNoteTextareaProps {
+  stickyId: string;
+  text: string;
+  onChangeText: (nextText: string) => void;
+}
+
+function StickyNoteTextarea({
+  stickyId,
+  text,
+  onChangeText
+}: StickyNoteTextareaProps): React.JSX.Element {
+  const [draftText, setDraftText] = useState(text);
+
+  useEffect(() => {
+    setDraftText(text);
+  }, [text]);
+
+  return (
+    <textarea
+      aria-label="Sticky note text"
+      data-testid={`whiteboard-sticky-input-${stickyId}`}
+      value={draftText}
+      placeholder="Write a note..."
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraftText(next);
+        onChangeText(next);
+      }}
+      rows={3}
+      style={{
+        width: '100%',
+        border: 'none',
+        background: 'transparent',
+        color: '#0f172a',
+        fontSize: '12px',
+        fontWeight: 600,
+        resize: 'none',
+        outline: 'none'
+      }}
+    />
+  );
+}
+
 export interface WhiteboardOverlayProps {
   isOpen: boolean;
   onClose: () => void;
@@ -63,7 +106,7 @@ export function WhiteboardOverlay({
     const canvas = displayCanvasRef.current;
     if (!canvas) return;
     const ctx = getSafe2dContext(canvas);
-    renderWhiteboardToContext(ctx, engine.getSnapshot());
+    renderWhiteboardToContext(ctx, engine.getSnapshot(), engine.getInProgressStroke());
   }, [engine]);
 
   // Release pointer lock when opening the whiteboard modal
@@ -82,12 +125,29 @@ export function WhiteboardOverlay({
 
   useEffect(() => {
     if (!isOpen) return;
+    let rafId: number | null = null;
+    const scheduleDisplaySync = (): void => {
+      if (typeof requestAnimationFrame !== 'function') {
+        syncDisplayCanvas();
+        return;
+      }
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        syncDisplayCanvas();
+      });
+    };
     const unsub = engine.subscribe((nextSnap) => {
       setSnapshot(nextSnap);
-      syncDisplayCanvas();
+      scheduleDisplaySync();
     });
     syncDisplayCanvas();
-    return unsub;
+    return () => {
+      unsub();
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+    };
   }, [engine, isOpen, syncDisplayCanvas]);
 
   const selectMarkerColor = useCallback(
@@ -578,24 +638,11 @@ export function WhiteboardOverlay({
                   ✕
                 </button>
               </div>
-              <textarea
-                aria-label="Sticky note text"
-                data-testid={`whiteboard-sticky-input-${sticky.id}`}
-                value={sticky.text}
-                placeholder="Write a note..."
-                onChange={(e) => {
-                  engine.updateStickyText(sticky.id, e.target.value);
-                }}
-                rows={3}
-                style={{
-                  width: '100%',
-                  border: 'none',
-                  background: 'transparent',
-                  color: '#0f172a',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  resize: 'none',
-                  outline: 'none'
+              <StickyNoteTextarea
+                stickyId={sticky.id}
+                text={sticky.text}
+                onChangeText={(nextText) => {
+                  engine.updateStickyText(sticky.id, nextText);
                 }}
               />
             </div>
