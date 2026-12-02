@@ -4,8 +4,19 @@ import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapie
 import * as THREE from 'three';
 import { ObjectLabel } from './ObjectLabel.js';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
-import { LAYER, PALETTE, SERVER_RACKS, SERVER_TERMINAL } from './worldConfig.js';
+import {
+  LAYER,
+  NOC_MONITOR_WALL,
+  PALETTE,
+  SERVER_COOLING_UNIT,
+  SERVER_DOOR_KEYPAD,
+  SERVER_DOOR_KEYPAD_INSIDE,
+  SERVER_RACKS,
+  SERVER_SECURITY_DOOR,
+  SERVER_TERMINAL
+} from './worldConfig.js';
 import type { ServerRackDef } from './worldConfig.js';
+import type { ServerCoolingMode } from './ServerRoomModals.js';
 import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
@@ -112,6 +123,7 @@ function ServerRackEnclosure({
     <RigidBody
       type="fixed"
       position={def.position}
+      rotation={[0, ((def.rotationDeg ?? 0) * Math.PI) / 180, 0]}
       colliders={false}
       name={def.id}
       userData={{
@@ -228,21 +240,284 @@ function ServerDiagnosticConsole({
   );
 }
 
+/** Perforated raised floor cold-aisle tiles + overhead cable trays bridging the 2 rack rows. */
+function ColdAisleFloorAndTrays(): React.JSX.Element {
+  return (
+    <group name="world-server-cold-aisle" userData={{ testId: 'world-server-cold-aisle' }}>
+      {/* Raised perforated floor strip along the cold aisle (Z = -4.5) */}
+      <mesh position={[12.2, 0.012, -4.5]} receiveShadow>
+        <boxGeometry args={[5.4, 0.024, 2.2]} />
+        <ToonMaterial color="#90a4ae" />
+      </mesh>
+      {[10.4, 11.3, 12.2, 13.1, 14.0].map((x) => (
+        <mesh key={x} position={[x, 0.026, -4.5]} receiveShadow>
+          <boxGeometry args={[0.78, 0.006, 1.95]} />
+          <ToonMaterial color="#78909c" />
+        </mesh>
+      ))}
+
+      {/* Overhead cable trays above north row, south row, and 3 cross-aisle bridges */}
+      <mesh position={[12.0, 2.58, -6.4]} castShadow>
+        <SoftBoxGeometry args={[4.4, 0.08, 0.42]} />
+        <ToonMaterial color="#374151" />
+      </mesh>
+      <mesh position={[12.0, 2.58, -2.6]} castShadow>
+        <SoftBoxGeometry args={[4.4, 0.08, 0.42]} />
+        <ToonMaterial color="#374151" />
+      </mesh>
+      {[10.4, 12.0, 13.6].map((x) => (
+        <group key={x} position={[x, 2.58, -4.5]}>
+          <mesh castShadow>
+            <SoftBoxGeometry args={[0.36, 0.07, 3.8]} />
+            <ToonMaterial color="#475569" />
+          </mesh>
+          {/* Fiber & power cable bundles */}
+          <mesh position={[-0.07, 0.05, 0]}>
+            <boxGeometry args={[0.07, 0.04, 3.7]} />
+            <ToonMaterial color="#0ea5e9" />
+          </mesh>
+          <mesh position={[0.07, 0.05, 0]}>
+            <boxGeometry args={[0.07, 0.04, 3.7]} />
+            <ToonMaterial color="#f59e0b" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** East-wall multi-panel NOC Telemetry Wall (X = 17.88, Z = -3.0). */
+function NocMonitoringWall({
+  ledMode,
+  metrics,
+  activeSubagents
+}: {
+  ledMode: ServerRackLedMode;
+  metrics: SystemMetrics | null;
+  activeSubagents: number;
+}): React.JSX.Element {
+  const [sx, sy, sz] = NOC_MONITOR_WALL.size;
+  const cpuText = metrics ? `${metrics.cpuPercent.toFixed(0)}%` : '0%';
+  const memText = metrics ? `${metrics.memoryRssMb.toFixed(0)}MB` : '0MB';
+  const accentColor =
+    ledMode === 'red' ? '#ef4444' : ledMode === 'amber' ? '#f59e0b' : '#38bdf8';
+
+  return (
+    <group
+      position={NOC_MONITOR_WALL.position}
+      name={NOC_MONITOR_WALL.id}
+      userData={{ testId: `world-${NOC_MONITOR_WALL.id}` }}
+    >
+      {/* Wall-mounted dark bezel */}
+      <mesh castShadow receiveShadow>
+        <SoftBoxGeometry args={[sx, sy, sz]} />
+        <ToonMaterial color="#0f172a" />
+      </mesh>
+      {/* 3 side-by-side NOC display panels facing -X */}
+      {[-1.08, 0, 1.08].map((zOffset, idx) => (
+        <group key={zOffset} position={[-sx / 2 - 0.012, 0, zOffset]}>
+          <mesh>
+            <boxGeometry args={[0.02, sy - 0.24, 0.96]} />
+            <meshBasicMaterial color={idx === 1 ? '#082f49' : '#0b192c'} />
+          </mesh>
+          <mesh position={[-0.012, sy * 0.25, 0]}>
+            <boxGeometry args={[0.008, 0.08, 0.82]} />
+            <meshBasicMaterial color={accentColor} />
+          </mesh>
+          <mesh position={[-0.012, -0.1, 0]}>
+            <boxGeometry args={[0.008, 0.36, 0.78]} />
+            <meshBasicMaterial color={idx === 2 ? '#22c55e' : '#0284c7'} />
+          </mesh>
+        </group>
+      ))}
+      <ObjectLabel position={[-0.35, sy / 2 + 0.28, 0]} data-testid="world-label-noc-wall">
+        <span>NOC Telemetry Wall</span>
+        <small>{` · CPU ${cpuText} · ${memText} · ${activeSubagents} Active`}</small>
+      </ObjectLabel>
+    </group>
+  );
+}
+
+/** South-wall CRAC Cooling & UPS Power Unit with spinning fans. */
+function ServerCoolingUnit({ coolingMode }: { coolingMode: ServerCoolingMode }): React.JSX.Element {
+  const [w, h, d] = SERVER_COOLING_UNIT.size;
+  const fanLeftRef = useRef<THREE.Mesh>(null);
+  const fanRightRef = useRef<THREE.Mesh>(null);
+
+  useFrame((_, dt) => {
+    const speed = coolingMode === 'high' ? 12 : coolingMode === 'eco' ? 2.5 : 6;
+    if (fanLeftRef.current) fanLeftRef.current.rotation.z += dt * speed;
+    if (fanRightRef.current) fanRightRef.current.rotation.z -= dt * speed;
+  });
+
+  const statusColor =
+    coolingMode === 'high' ? '#38bdf8' : coolingMode === 'eco' ? '#f59e0b' : '#22c55e';
+
+  return (
+    <RigidBody
+      type="fixed"
+      position={SERVER_COOLING_UNIT.position}
+      colliders={false}
+      name={SERVER_COOLING_UNIT.id}
+      userData={{ testId: `world-${SERVER_COOLING_UNIT.id}`, coolingMode }}
+    >
+      <CuboidCollider
+        args={[w / 2, h / 2, d / 2]}
+        position={[0, h / 2, 0]}
+        collisionGroups={WORLD_GROUPS}
+      />
+      {/* Main CRAC + UPS chassis */}
+      <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
+        <SoftBoxGeometry args={[w, h, d]} />
+        <ToonMaterial color="#334155" />
+      </mesh>
+      {/* Front intake grille (-Z faces into room) */}
+      <mesh position={[-0.35, h * 0.52, -d / 2 - 0.01]}>
+        <boxGeometry args={[0.85, 1.3, 0.02]} />
+        <ToonMaterial color="#0f172a" />
+      </mesh>
+      {/* Two animated cooling fans */}
+      <mesh ref={fanLeftRef} position={[-0.55, 1.18, -d / 2 - 0.025]}>
+        <boxGeometry args={[0.28, 0.06, 0.02]} />
+        <ToonMaterial color="#94a3b8" />
+      </mesh>
+      <mesh ref={fanRightRef} position={[-0.15, 1.18, -d / 2 - 0.025]}>
+        <boxGeometry args={[0.28, 0.06, 0.02]} />
+        <ToonMaterial color="#94a3b8" />
+      </mesh>
+      {/* UPS power & breaker bay on right half */}
+      <mesh position={[0.48, h * 0.5, -d / 2 - 0.01]}>
+        <boxGeometry args={[0.62, 1.4, 0.02]} />
+        <ToonMaterial color="#1e293b" />
+      </mesh>
+      <mesh position={[0.48, 1.48, -d / 2 - 0.025]}>
+        <boxGeometry args={[0.42, 0.08, 0.02]} />
+        <meshBasicMaterial color={statusColor} />
+      </mesh>
+      <ObjectLabel position={[0, h + 0.3, 0]} data-testid="world-label-server-cooling">
+        <span>CRAC Cooling &amp; UPS</span>
+        <small>{` · ${coolingMode.toUpperCase()}`}</small>
+      </ObjectLabel>
+    </RigidBody>
+  );
+}
+
+/** Sliding security door at door-server ([7.95, 0, -3.0]); blocks passage when locked. */
+function ServerSecurityDoor({ unlocked }: { unlocked: boolean }): React.JSX.Element {
+  const [sx, sy, sz] = SERVER_SECURITY_DOOR.size;
+  const leafRef = useRef<THREE.Group>(null);
+  const slideOffsetRef = useRef(unlocked ? 1.65 : 0);
+
+  useFrame((_, dt) => {
+    const target = unlocked ? 1.65 : 0;
+    slideOffsetRef.current += (target - slideOffsetRef.current) * Math.min(1, dt * 8);
+    if (leafRef.current) {
+      leafRef.current.position.z = slideOffsetRef.current;
+    }
+  });
+
+  const stripColor = unlocked ? '#22c55e' : '#ef4444';
+
+  return (
+    <group
+      position={SERVER_SECURITY_DOOR.position}
+      name={SERVER_SECURITY_DOOR.id}
+      userData={{ testId: `world-${SERVER_SECURITY_DOOR.id}`, unlocked }}
+    >
+      {!unlocked && (
+        <RigidBody type="fixed" colliders={false}>
+          <CuboidCollider
+            args={[sx / 2, sy / 2, sz / 2]}
+            position={[0, sy / 2, 0]}
+            collisionGroups={WORLD_GROUPS}
+          />
+        </RigidBody>
+      )}
+      <group ref={leafRef}>
+        <mesh position={[0, sy / 2, 0]} castShadow receiveShadow>
+          <SoftBoxGeometry args={[sx, sy, sz]} />
+          <ToonMaterial color="#1e293b" />
+        </mesh>
+        {/* Reinforced glass viewport */}
+        <mesh position={[0, 1.45, 0]}>
+          <boxGeometry args={[sx + 0.02, 0.9, 0.72]} />
+          <meshBasicMaterial color="#0c4a6e" transparent opacity={0.45} />
+        </mesh>
+        {/* Vertical security status LED strip */}
+        <mesh position={[-sx / 2 - 0.01, sy / 2, sz / 2 - 0.14]}>
+          <boxGeometry args={[0.02, 1.8, 0.06]} />
+          <meshBasicMaterial color={stripColor} />
+        </mesh>
+        <mesh position={[sx / 2 + 0.01, sy / 2, sz / 2 - 0.14]}>
+          <boxGeometry args={[0.02, 1.8, 0.06]} />
+          <meshBasicMaterial color={stripColor} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** Wall-mounted PIN keypad (outside & inside door-server). */
+function ServerDoorKeypad({
+  id,
+  position,
+  facingSign,
+  unlocked,
+  errorFlash
+}: {
+  id: string;
+  position: readonly [number, number, number];
+  facingSign: 1 | -1;
+  unlocked: boolean;
+  errorFlash: boolean;
+}): React.JSX.Element {
+  const ledColor = errorFlash ? '#ff0033' : unlocked ? '#22c55e' : '#ef4444';
+  return (
+    <group position={position} name={id} userData={{ testId: `world-${id}`, unlocked }}>
+      <mesh castShadow>
+        <SoftBoxGeometry args={[0.06, 0.26, 0.18]} />
+        <ToonMaterial color="#1e293b" />
+      </mesh>
+      <mesh position={[facingSign * 0.035, 0.07, 0]}>
+        <boxGeometry args={[0.015, 0.04, 0.12]} />
+        <meshBasicMaterial color={ledColor} />
+      </mesh>
+      <mesh position={[facingSign * 0.035, -0.04, 0]}>
+        <boxGeometry args={[0.015, 0.12, 0.11]} />
+        <meshBasicMaterial color="#38bdf8" />
+      </mesh>
+      <ObjectLabel position={[facingSign * 0.2, 0.26, 0]} data-testid={`world-label-${id}`}>
+        <span>{unlocked ? '🔓 Server Door Unlocked' : '🔒 Server Room Keypad'}</span>
+      </ObjectLabel>
+    </group>
+  );
+}
+
 export interface ServerRoomPropsProps {
   agents?: readonly Agent[];
   tasks?: readonly Task[];
   metrics?: SystemMetrics | null;
+  coolingMode?: ServerCoolingMode;
+  doorUnlocked?: boolean;
+  keypadErrorFlash?: boolean;
 }
 
 export function ServerRoomProps({
   agents = [],
   tasks = [],
-  metrics = null
+  metrics = null,
+  coolingMode = 'normal',
+  doorUnlocked = false,
+  keypadErrorFlash = false
 }: ServerRoomPropsProps): React.JSX.Element {
   const ledMode = useMemo(
     () => resolveServerRackLedMode(agents, tasks, metrics),
     [agents, tasks, metrics]
   );
+  const activeSubagents =
+    metrics?.activeSubagents ??
+    agents.filter((a) => !a.archivedAt && (a.status === 'running' || a.processStatus === 'running'))
+      .length;
 
   return (
     <group
@@ -250,13 +525,37 @@ export function ServerRoomProps({
       userData={{
         testId: 'world-server-room-props',
         ledMode,
-        rackCount: SERVER_RACKS.length
+        rackCount: SERVER_RACKS.length,
+        coolingMode,
+        doorUnlocked
       }}
     >
       {SERVER_RACKS.map((rack, idx) => (
         <ServerRackEnclosure key={rack.id} def={rack} rackIndex={idx} ledMode={ledMode} />
       ))}
+      <ColdAisleFloorAndTrays />
       <ServerDiagnosticConsole ledMode={ledMode} metrics={metrics} />
+      <NocMonitoringWall
+        ledMode={ledMode}
+        metrics={metrics}
+        activeSubagents={activeSubagents}
+      />
+      <ServerCoolingUnit coolingMode={coolingMode} />
+      <ServerSecurityDoor unlocked={doorUnlocked} />
+      <ServerDoorKeypad
+        id={SERVER_DOOR_KEYPAD.id}
+        position={SERVER_DOOR_KEYPAD.position}
+        facingSign={-1}
+        unlocked={doorUnlocked}
+        errorFlash={keypadErrorFlash}
+      />
+      <ServerDoorKeypad
+        id={SERVER_DOOR_KEYPAD_INSIDE.id}
+        position={SERVER_DOOR_KEYPAD_INSIDE.position}
+        facingSign={1}
+        unlocked={doorUnlocked}
+        errorFlash={keypadErrorFlash}
+      />
     </group>
   );
 }

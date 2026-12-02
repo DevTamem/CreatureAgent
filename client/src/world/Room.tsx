@@ -888,6 +888,9 @@ export interface RoomProps {
   rgbLightsOn?: boolean;
   officeSpeakersEnabled?: boolean;
   targetedInteractableId?: string | null;
+  serverCoolingMode?: 'normal' | 'high' | 'eco';
+  serverDoorUnlocked?: boolean;
+  serverKeypadErrorFlash?: boolean;
 }
 
 export function Room({
@@ -907,7 +910,10 @@ export function Room({
   tvCctvExpanded,
   rgbLightsOn = true,
   officeSpeakersEnabled = true,
-  targetedInteractableId = null
+  targetedInteractableId = null,
+  serverCoolingMode = 'normal',
+  serverDoorUnlocked = false,
+  serverKeypadErrorFlash = false
 }: RoomProps): React.JSX.Element {
   const { depth: D } = ROOM;
   const lofiStreaming = tvChannelIndex === 2 && !tvIsStatic && tvPoweredOn;
@@ -972,7 +978,14 @@ export function Room({
       <BlobShadow position={[BOOKSHELF.position[0], 0, BOOKSHELF.position[2]]} scale={[0.6, 1.2]} />
 
       {/* Server Room 42U racks + CRT console, Conference Room table + projector screen (P18.3), & Breakroom props (P18.4) */}
-      <ServerRoomProps agents={agents} tasks={tasks} metrics={systemMetrics} />
+      <ServerRoomProps
+        agents={agents}
+        tasks={tasks}
+        metrics={systemMetrics}
+        coolingMode={serverCoolingMode}
+        doorUnlocked={serverDoorUnlocked}
+        keypadErrorFlash={serverKeypadErrorFlash}
+      />
       <ConferenceRoomProps
         slideIndex={projectorSlideIndex}
         agents={agents}

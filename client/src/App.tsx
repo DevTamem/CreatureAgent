@@ -731,7 +731,10 @@ export function App({
         request.kind === 'conference_whiteboard' ||
         request.kind === 'arcade_game' ||
         request.kind === 'rgb_toggle' ||
-        request.kind === 'speaker_toggle'
+        request.kind === 'speaker_toggle' ||
+        request.kind === 'noc_monitor_wall' ||
+        request.kind === 'server_cooling_toggle' ||
+        request.kind === 'server_door_keypad'
       ) {
         // Projector slide cycling, Breakroom coffee brewing, Breakroom TV channel switching,
         // Conference Whiteboard modal, Breakroom Arcade modal, RGB switch, and speaker switch toggling happen directly in-world.
