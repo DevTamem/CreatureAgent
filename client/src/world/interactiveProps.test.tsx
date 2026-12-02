@@ -534,18 +534,18 @@ describe('Phase 20.1 — Interactive Conference Whiteboard & Canvas Mirroring', 
   const occluders = buildOccluders();
   const interactables = buildInteractables(new Map());
 
-  it('registers CONFERENCE_WHITEBOARD in worldConfig INTERACTABLES at [-8.15, 1.6, 0.8] with 2.8m × 1.4m × 0.08m dimensions', () => {
+  it('registers CONFERENCE_WHITEBOARD in worldConfig INTERACTABLES at [-13, 1.6, 2.35] with 2.8m × 1.4m × 0.08m dimensions', () => {
     expect(CONFERENCE_WHITEBOARD.id).toBe('whiteboard-conference-1');
-    expect(CONFERENCE_WHITEBOARD.position).toEqual([-8.15, 1.6, 0.8]);
-    expect(CONFERENCE_WHITEBOARD.rotation).toEqual([0, -Math.PI / 2, 0]);
+    expect(CONFERENCE_WHITEBOARD.position).toEqual([-13, 1.6, 2.35]);
+    expect(CONFERENCE_WHITEBOARD.rotation).toEqual([0, Math.PI, 0]);
     expect(CONFERENCE_WHITEBOARD.size).toEqual([2.8, 1.4, 0.08]);
     expect(CONFERENCE_WHITEBOARD.interactionRadius).toBe(2.5);
     expect(INTERACTABLES.CONFERENCE_WHITEBOARD).toEqual(CONFERENCE_WHITEBOARD);
   });
 
   it('targets whiteboard-conference-1 within 2.5m radius in Conference Room with prompt "Draw on Whiteboard"', () => {
-    const eye: Vec3 = [-10.0, 1.65, 0.8];
-    const dir: Vec3 = [1, -0.02, 0];
+    const eye: Vec3 = [-13, 1.65, 0.5];
+    const dir: Vec3 = [0, -0.02, 1];
 
     expect(isInteractable(eye, 'whiteboard-conference-1', interactables, occluders)).toBe(true);
     const hit = findTarget(eye, dir, interactables, occluders);
@@ -590,9 +590,9 @@ describe('Phase 20.1 — Interactive Conference Whiteboard & Canvas Mirroring', 
 
     const wbNode = scene.getObjectByName(CONFERENCE_WHITEBOARD.id);
     expect(wbNode).toBeDefined();
-    expect(wbNode?.position.x).toBeCloseTo(-8.15, 4);
+    expect(wbNode?.position.x).toBeCloseTo(-13, 4);
     expect(wbNode?.position.y).toBeCloseTo(1.6, 4);
-    expect(wbNode?.position.z).toBeCloseTo(0.8, 4);
+    expect(wbNode?.position.z).toBeCloseTo(2.35, 4);
     expect(wbNode?.userData).toMatchObject({
       testId: 'world-whiteboard-conference-1',
       interactableId: 'whiteboard-conference-1',

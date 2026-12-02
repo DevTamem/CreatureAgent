@@ -107,6 +107,26 @@ describe('Phase 20.1 — WhiteboardOverlay Component', () => {
     engine.dispose();
   });
 
+  it('renders in-progress marker strokes onto the 2D display canvas in real time before mouseUp', () => {
+    const engine = new WhiteboardCanvas();
+    const onClose = vi.fn();
+    const inProgressSpy = vi.spyOn(engine, 'getInProgressStroke');
+
+    render(<WhiteboardOverlay isOpen={true} onClose={onClose} engine={engine} />);
+
+    const canvas = screen.getByTestId('whiteboard-drawing-canvas');
+    inProgressSpy.mockClear();
+
+    fireEvent.mouseDown(canvas, { clientX: 100, clientY: 100 });
+    fireEvent.mouseMove(canvas, { clientX: 160, clientY: 160 });
+
+    expect(engine.getInProgressStroke()?.points).toHaveLength(2);
+    expect(inProgressSpy).toHaveBeenCalledTimes(3); // mouseDown, mouseMove, and our assertion above
+
+    inProgressSpy.mockRestore();
+    engine.dispose();
+  });
+
   it('closes the whiteboard modal when pressing [Escape]', () => {
     const engine = new WhiteboardCanvas();
     const onClose = vi.fn();

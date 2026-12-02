@@ -650,14 +650,14 @@ export const PROJECTOR_SLIDES = [
 export type ProjectorSlideTitle = (typeof PROJECTOR_SLIDES)[number];
 
 /**
- * Interactive widescreen dry-erase whiteboard mounted on the Conference Room East wall
- * (`whiteboard-conference-1`) at `[-8.15, 1.6, 0.8]` facing West (`[0, -Math.PI / 2, 0]`)
- * toward the conference table and projector (P20.1).
+ * Interactive widescreen dry-erase whiteboard mounted on the Conference Room South (left-side) wall
+ * (`whiteboard-conference-1`) at `[-13, 1.6, 2.35]` facing North (`[0, Math.PI, 0]`)
+ * toward the conference table (P20.1).
  */
 export const CONFERENCE_WHITEBOARD = {
   id: 'whiteboard-conference-1',
-  position: [-8.15, 1.6, 0.8] as Vec3,
-  rotation: [0, -Math.PI / 2, 0] as Vec3,
+  position: [-13, 1.6, 2.35] as Vec3,
+  rotation: [0, Math.PI, 0] as Vec3,
   /** Full size: [width (2.8m), height (1.4m), depth (0.08m)] — 2:1 widescreen dry-erase proportion. */
   size: [2.8, 1.4, 0.08] as Vec3,
   interactionRadius: 2.5

@@ -209,6 +209,7 @@ export class WhiteboardCanvas {
   private redoStack: HistoryState[] = [];
   private listeners = new Set<WhiteboardChangeListener>();
   private rafHandle: number | null = null;
+  private textFlushRafHandle: number | null = null;
   private disposed = false;
   private strokeCounter = 0;
 
@@ -263,6 +264,10 @@ export class WhiteboardCanvas {
 
   public setStickyColor(color: WhiteboardStickyColor): void {
     this.activeStickyColor = color;
+  }
+
+  public getInProgressStroke(): WhiteboardStroke | null {
+    return this.inProgressStroke;
   }
 
   public getSnapshot(): WhiteboardSnapshot {
@@ -409,7 +414,9 @@ export class WhiteboardCanvas {
     if (!existing || existing.text === text) return false;
     this.pushHistory();
     this.stickies = this.stickies.map((s) => (s.id === id ? { ...s, text } : s));
-    this.commitMutation();
+    this.updatedAt = Date.now();
+    this.notifyListeners();
+    this.scheduleDeferredPersistAndRender();
     return true;
   }
 
@@ -478,12 +485,38 @@ export class WhiteboardCanvas {
   }
 
   private commitMutation(): void {
+    this.cancelDeferredPersistAndRender();
     this.updatedAt = Date.now();
     const snapshot = this.getSnapshot();
     saveWhiteboardSnapshot(snapshot, this.storage);
     this.renderImmediate();
     this.scheduleTextureUpdate();
     this.notifyListeners();
+  }
+
+  private cancelDeferredPersistAndRender(): void {
+    if (this.textFlushRafHandle !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.textFlushRafHandle);
+      this.textFlushRafHandle = null;
+    }
+  }
+
+  private scheduleDeferredPersistAndRender(): void {
+    if (this.disposed) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      saveWhiteboardSnapshot(this.getSnapshot(), this.storage);
+      this.renderImmediate();
+      this.scheduleTextureUpdate();
+      return;
+    }
+    if (this.textFlushRafHandle !== null) return;
+    this.textFlushRafHandle = requestAnimationFrame(() => {
+      this.textFlushRafHandle = null;
+      if (this.disposed) return;
+      saveWhiteboardSnapshot(this.getSnapshot(), this.storage);
+      this.renderImmediate();
+      this.scheduleTextureUpdate();
+    });
   }
 
   public renderImmediate(): void {
@@ -530,6 +563,10 @@ export class WhiteboardCanvas {
 
   public dispose(): void {
     if (this.disposed) return;
+    if (this.textFlushRafHandle !== null) {
+      this.cancelDeferredPersistAndRender();
+      saveWhiteboardSnapshot(this.getSnapshot(), this.storage);
+    }
     this.disposed = true;
     if (this.rafHandle !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.rafHandle);
