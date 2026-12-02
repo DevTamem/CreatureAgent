@@ -19,6 +19,8 @@ export interface ObjectLabelProps extends Omit<React.HTMLAttributes<HTMLDivEleme
   roomId?: RoomDef['id'];
   distanceFactor?: number;
   zIndexRange?: [number, number];
+  /** Optional external gate (e.g. only show when targeted). Defaults to true. */
+  visible?: boolean;
   children: React.ReactNode;
 }
 
@@ -35,6 +37,7 @@ export function ObjectLabel({
   roomId,
   distanceFactor = 6,
   zIndexRange = [10, 0],
+  visible: visibleGate = true,
   children,
   ...divProps
 }: ObjectLabelProps): React.JSX.Element {
@@ -49,12 +52,14 @@ export function ObjectLabel({
     if (!el || !group) return;
 
     group.getWorldPosition(worldPosRef.current);
-    const visible = isObjectLabelVisibleFrom(
-      [camera.position.x, camera.position.y, camera.position.z],
-      [worldPosRef.current.x, worldPosRef.current.y, worldPosRef.current.z],
-      maxDistance,
-      roomId
-    );
+    const visible =
+      visibleGate &&
+      isObjectLabelVisibleFrom(
+        [camera.position.x, camera.position.y, camera.position.z],
+        [worldPosRef.current.x, worldPosRef.current.y, worldPosRef.current.z],
+        maxDistance,
+        roomId
+      );
     const flag = visible ? '1' : '0';
     if (el.dataset.visible !== flag) {
       el.dataset.visible = flag;

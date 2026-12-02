@@ -8,9 +8,11 @@ import {
   DESK_DIMENSIONS,
   DOORWAYS,
   LAYER,
+  OFFICE_SPEAKER_SWITCH,
   PALETTE,
   PATIO_RAILING_HEIGHT,
   PLANTERS,
+  RGB_LIGHT_SWITCH,
   ROOM,
   ROOMS,
   TASK_BOARD,
@@ -51,6 +53,7 @@ import { ServerRoomProps } from './ServerRoomProps.js';
 import { ConferenceRoomProps } from './ConferenceRoomProps.js';
 import { BreakroomProps } from './BreakroomProps.js';
 import { PatioProps } from './PatioProps.js';
+import { OfficeCornerSpeakers, OfficeSpeakerSwitch } from './OfficeSpeakers.js';
 import { RgbPerimeterLights, RgbWallSwitch } from './RgbPerimeterLights.js';
 import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 
@@ -883,6 +886,8 @@ export interface RoomProps {
   tvIsStatic?: boolean;
   tvCctvExpanded?: boolean;
   rgbLightsOn?: boolean;
+  officeSpeakersEnabled?: boolean;
+  targetedInteractableId?: string | null;
 }
 
 export function Room({
@@ -900,9 +905,12 @@ export function Room({
   tvChannelIndex,
   tvIsStatic,
   tvCctvExpanded,
-  rgbLightsOn = true
+  rgbLightsOn = true,
+  officeSpeakersEnabled = true,
+  targetedInteractableId = null
 }: RoomProps): React.JSX.Element {
   const { depth: D } = ROOM;
+  const lofiStreaming = tvChannelIndex === 2 && !tvIsStatic && tvPoweredOn;
   const effectiveBounds = useMemo(
     () => boundWorkstations ?? bindWorkstationsToBackend(WORKSTATIONS),
     [boundWorkstations]
@@ -950,7 +958,16 @@ export function Room({
       <TaskBoardModel />
       <Bookshelf />
       <RgbPerimeterLights enabled={rgbLightsOn} />
-      <RgbWallSwitch enabled={rgbLightsOn} />
+      <RgbWallSwitch
+        enabled={rgbLightsOn}
+        targeted={targetedInteractableId === RGB_LIGHT_SWITCH.id}
+      />
+      <OfficeCornerSpeakers enabled={officeSpeakersEnabled} streaming={lofiStreaming} />
+      <OfficeSpeakerSwitch
+        enabled={officeSpeakersEnabled}
+        streaming={lofiStreaming}
+        targeted={targetedInteractableId === OFFICE_SPEAKER_SWITCH.id}
+      />
       <WallClock position={[-2, 2.45, -D / 2 + 0.04]} />
       <BlobShadow position={[BOOKSHELF.position[0], 0, BOOKSHELF.position[2]]} scale={[0.6, 1.2]} />
 

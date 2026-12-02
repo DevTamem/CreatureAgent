@@ -234,26 +234,49 @@ export function RgbPerimeterLights({ enabled }: { enabled: boolean }): React.JSX
 }
 
 /**
- * Interactive 3D wall switch on the main office west wall to toggle the RGB perimeter lights.
+ * Interactive 3D smart-home touch panel on the main office west wall to toggle the RGB perimeter lights.
+ * Also renders the shared dual-gang dark-glass backing plate centered at z = 2.5.
  */
-export function RgbWallSwitch({ enabled }: { enabled: boolean }): React.JSX.Element {
+export function RgbWallSwitch({
+  enabled,
+  targeted = false
+}: {
+  enabled: boolean;
+  targeted?: boolean;
+}): React.JSX.Element {
   const ledMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const ringMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const hueRef = useRef(0);
   const scratchColor = useMemo(() => new THREE.Color(), []);
 
   useFrame((_, delta) => {
-    const mat = ledMatRef.current;
-    if (!mat) return;
+    const barMat = ledMatRef.current;
+    const ringMat = ringMatRef.current;
+    if (!barMat && !ringMat) return;
     if (enabled) {
       hueRef.current = (hueRef.current + Math.min(delta, 0.1) * RAINBOW_CYCLE_SPEED) % 1;
       scratchColor.setHSL(hueRef.current, 0.95, 0.58);
-      mat.color.copy(scratchColor);
-      mat.emissive.copy(scratchColor);
-      mat.emissiveIntensity = 1.6;
+      if (barMat) {
+        barMat.color.copy(scratchColor);
+        barMat.emissive.copy(scratchColor);
+        barMat.emissiveIntensity = 1.6;
+      }
+      if (ringMat) {
+        ringMat.color.copy(scratchColor);
+        ringMat.emissive.copy(scratchColor);
+        ringMat.emissiveIntensity = 0.9;
+      }
     } else {
-      mat.color.set('#64748b');
-      mat.emissive.set('#000000');
-      mat.emissiveIntensity = 0;
+      if (barMat) {
+        barMat.color.set('#334155');
+        barMat.emissive.set('#000000');
+        barMat.emissiveIntensity = 0;
+      }
+      if (ringMat) {
+        ringMat.color.set('#475569');
+        ringMat.emissive.set('#000000');
+        ringMat.emissiveIntensity = 0;
+      }
     }
   });
 
@@ -266,37 +289,49 @@ export function RgbWallSwitch({ enabled }: { enabled: boolean }): React.JSX.Elem
         enabled
       }}
     >
-      {/* Wall switch plate */}
-      <mesh position={[0, 0, 0]} castShadow>
-        <SoftBoxGeometry args={[0.03, 0.22, 0.14]} />
-        <ToonMaterial color="#f1f5f9" />
+      {/* Shared dual-gang brushed dark-aluminum & glass backplate centered at z = 2.5 */}
+      <mesh position={[-0.016, 0, 0.12]} castShadow>
+        <SoftBoxGeometry args={[0.02, 0.27, 0.46]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.35} metalness={0.55} />
       </mesh>
 
-      {/* Recessed inner bezel */}
-      <mesh position={[0.014, 0, 0]}>
-        <boxGeometry args={[0.012, 0.14, 0.08]} />
-        <ToonMaterial color="#334155" outline={false} />
+      {/* Subtle center divider line */}
+      <mesh position={[-0.004, 0, 0.12]}>
+        <boxGeometry args={[0.004, 0.21, 0.008]} />
+        <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.5} />
       </mesh>
 
-      {/* Tilting rocker paddle */}
-      <mesh position={[0.024, 0, 0]} rotation={[0, 0, enabled ? -0.32 : 0.32]} castShadow>
-        <SoftBoxGeometry args={[0.025, 0.09, 0.055]} />
-        <ToonMaterial color={enabled ? '#ffffff' : '#cbd5e1'} outline={false} />
+      {/* Dark glass touch tile */}
+      <mesh position={[0.002, 0, 0]} castShadow>
+        <SoftBoxGeometry args={[0.02, 0.21, 0.17]} />
+        <meshStandardMaterial color="#0b1120" roughness={0.18} metalness={0.25} />
       </mesh>
 
-      {/* RGB status indicator LED */}
-      <mesh position={[0.02, 0.078, 0]}>
-        <sphereGeometry args={[0.012, 12, 10]} />
+      {/* Capacitive touch ring icon */}
+      <mesh position={[0.014, 0.02, 0]} rotation={[0, Math.PI / 2, 0]}>
+        <torusGeometry args={[0.028, 0.0045, 10, 24]} />
+        <meshStandardMaterial
+          ref={ringMatRef}
+          color={enabled ? '#00f5d4' : '#475569'}
+          emissive={enabled ? '#00f5d4' : '#000000'}
+          emissiveIntensity={enabled ? 0.9 : 0}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* Sleek glowing status bar along bottom of touch tile */}
+      <mesh position={[0.014, -0.068, 0]}>
+        <boxGeometry args={[0.006, 0.012, 0.095]} />
         <meshStandardMaterial
           ref={ledMatRef}
-          color={enabled ? '#00f5d4' : '#64748b'}
+          color={enabled ? '#00f5d4' : '#334155'}
           emissive={enabled ? '#00f5d4' : '#000000'}
           emissiveIntensity={enabled ? 1.6 : 0}
           toneMapped={false}
         />
       </mesh>
 
-      <ObjectLabel position={[0.16, 0.24, 0]} data-testid="world-label-rgb-switch">
+      <ObjectLabel position={[0.14, 0.22, 0]} visible={targeted} data-testid="world-label-rgb-switch">
         <span>RGB Lights</span>
         <small> · {enabled ? 'ON' : 'OFF'}</small>
       </ObjectLabel>
