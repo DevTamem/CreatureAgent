@@ -13,12 +13,16 @@ import {
   CONFERENCE_WHITEBOARD,
   DESK_DIMENSIONS,
   INTERACTION_RANGE,
+  NOC_MONITOR_WALL,
   OFFICE_SPEAKER_SWITCH,
   PLANTERS,
   PLAYER,
   PROJECTOR_SCREEN,
   RGB_LIGHT_SWITCH,
   ROOM,
+  SERVER_COOLING_UNIT,
+  SERVER_DOOR_KEYPAD,
+  SERVER_DOOR_KEYPAD_INSIDE,
   SERVER_RACKS,
   SERVER_TERMINAL,
   TASK_BOARD,
@@ -39,7 +43,10 @@ export type InteractableType =
   | 'breakroom-arcade'
   | 'conference-whiteboard'
   | 'rgb-switch'
-  | 'speaker-switch';
+  | 'speaker-switch'
+  | 'noc-monitor-wall'
+  | 'server-cooling'
+  | 'server-door-keypad';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
 export interface Obb {
@@ -162,6 +169,22 @@ export function buildOccluders(workstations: readonly Workstation[] = WORKSTATIO
       }
     });
   }
+  occluders.push({
+    id: SERVER_COOLING_UNIT.id,
+    box: {
+      center: [
+        SERVER_COOLING_UNIT.position[0],
+        SERVER_COOLING_UNIT.size[1] / 2,
+        SERVER_COOLING_UNIT.position[2]
+      ],
+      half: [
+        SERVER_COOLING_UNIT.size[0] / 2,
+        SERVER_COOLING_UNIT.size[1] / 2,
+        SERVER_COOLING_UNIT.size[2] / 2
+      ],
+      rotY: 0
+    }
+  });
   occluders.push({
     id: CONFERENCE_TABLE.id,
     box: {
@@ -300,6 +323,59 @@ export function buildInteractables(
     },
     ignoreOccluderId: null
   });
+  list.push({
+    id: NOC_MONITOR_WALL.id,
+    type: 'noc-monitor-wall',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: NOC_MONITOR_WALL.position,
+      half: [
+        NOC_MONITOR_WALL.size[0] / 2,
+        NOC_MONITOR_WALL.size[1] / 2,
+        NOC_MONITOR_WALL.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: null,
+    interactionRadius: NOC_MONITOR_WALL.interactionRadius
+  });
+  list.push({
+    id: SERVER_COOLING_UNIT.id,
+    type: 'server-cooling',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: [
+        SERVER_COOLING_UNIT.position[0],
+        SERVER_COOLING_UNIT.size[1] / 2,
+        SERVER_COOLING_UNIT.position[2]
+      ],
+      half: [
+        SERVER_COOLING_UNIT.size[0] / 2,
+        SERVER_COOLING_UNIT.size[1] / 2,
+        SERVER_COOLING_UNIT.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: SERVER_COOLING_UNIT.id,
+    interactionRadius: SERVER_COOLING_UNIT.interactionRadius
+  });
+  for (const keypad of [SERVER_DOOR_KEYPAD, SERVER_DOOR_KEYPAD_INSIDE]) {
+    list.push({
+      id: keypad.id,
+      type: 'server-door-keypad',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: keypad.position,
+        half: [keypad.size[0] / 2, keypad.size[1] / 2, keypad.size[2] / 2],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: keypad.interactionRadius
+    });
+  }
   list.push({
     id: PROJECTOR_SCREEN.id,
     type: 'projector-screen',
@@ -516,7 +592,10 @@ export type InteractionPanelKind =
   | 'arcade_game'
   | 'conference_whiteboard'
   | 'rgb_toggle'
-  | 'speaker_toggle';
+  | 'speaker_toggle'
+  | 'noc_monitor_wall'
+  | 'server_cooling_toggle'
+  | 'server_door_keypad';
 
 export interface InteractionRequest {
   kind: InteractionPanelKind;
@@ -530,6 +609,8 @@ export interface InteractionContext {
   tvPoweredOn?: boolean;
   rgbLightsOn?: boolean;
   officeSpeakersEnabled?: boolean;
+  serverDoorUnlocked?: boolean;
+  serverCoolingMode?: 'normal' | 'high' | 'eco';
 }
 
 interface RegistryEntry {
@@ -588,6 +669,23 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
     prompt: ({ officeSpeakersEnabled }) =>
       officeSpeakersEnabled === false ? 'Unmute Office Speakers' : 'Mute Office Speakers',
     panel: () => 'speaker_toggle'
+  },
+  'noc-monitor-wall': {
+    prompt: () => 'Open NOC Telemetry Wall',
+    panel: () => 'noc_monitor_wall'
+  },
+  'server-cooling': {
+    prompt: ({ serverCoolingMode }) => {
+      if (serverCoolingMode === 'high') return 'Cooling: High Airflow (Switch to Eco)';
+      if (serverCoolingMode === 'eco') return 'Cooling: Eco Mode (Switch to Normal)';
+      return 'Cooling: Normal Mode (Switch to High Airflow)';
+    },
+    panel: () => 'server_cooling_toggle'
+  },
+  'server-door-keypad': {
+    prompt: ({ serverDoorUnlocked }) =>
+      serverDoorUnlocked ? 'Security Keypad (Unlocked — Lock / Manage)' : 'Enter Server Room PIN',
+    panel: () => 'server_door_keypad'
   }
 };
 

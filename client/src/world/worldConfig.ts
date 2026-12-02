@@ -594,13 +594,21 @@ export interface ServerRackDef {
   id: string;
   position: Vec3;
   size: Vec3;
+  rotationDeg?: number;
 }
 
-/** 3 × 42U server rack enclosures placed against the Server Room north wall (Z = -7.0). */
+/**
+ * 6 × 42U server rack enclosures arranged in a Classic Data Center Hot/Cold Aisle:
+ * - North row (Z = -6.4) facing south (+Z)
+ * - South row (Z = -2.6) facing north (-Z)
+ */
 export const SERVER_RACKS: readonly ServerRackDef[] = [
-  { id: 'server-rack-1', position: [10.4, 0, -6.4], size: [0.85, 2.2, 0.9] },
-  { id: 'server-rack-2', position: [12.0, 0, -6.4], size: [0.85, 2.2, 0.9] },
-  { id: 'server-rack-3', position: [13.6, 0, -6.4], size: [0.85, 2.2, 0.9] }
+  { id: 'server-rack-1', position: [10.4, 0, -6.4], size: [0.85, 2.2, 0.9], rotationDeg: 0 },
+  { id: 'server-rack-2', position: [12.0, 0, -6.4], size: [0.85, 2.2, 0.9], rotationDeg: 0 },
+  { id: 'server-rack-3', position: [13.6, 0, -6.4], size: [0.85, 2.2, 0.9], rotationDeg: 0 },
+  { id: 'server-rack-4', position: [10.4, 0, -2.6], size: [0.85, 2.2, 0.9], rotationDeg: 180 },
+  { id: 'server-rack-5', position: [12.0, 0, -2.6], size: [0.85, 2.2, 0.9], rotationDeg: 180 },
+  { id: 'server-rack-6', position: [13.6, 0, -2.6], size: [0.85, 2.2, 0.9], rotationDeg: 180 }
 ];
 
 /** Interactable Server Room retro CRT diagnostic console next to the 42U racks. */
@@ -610,6 +618,48 @@ export const SERVER_TERMINAL = {
   /** Desk + CRT unit footprint & target bounding box (center at Y = 0.85). */
   size: [1.1, 1.7, 0.8] as Vec3
 } as const;
+
+/** Multi-panel NOC Monitoring Wall mounted on the Server Room east wall (X = 18.0), facing -X. */
+export const NOC_MONITOR_WALL = {
+  id: 'noc-monitor-wall-1',
+  position: [17.88, 1.65, -3.0] as Vec3,
+  /** Full size: x thickness, y height, z width. */
+  size: [0.16, 1.9, 3.6] as Vec3,
+  interactionRadius: 3.2
+} as const;
+
+/** Compact CRAC Cooling & UPS Power Unit on the Server Room south wall (Z = 1.0), facing -Z. */
+export const SERVER_COOLING_UNIT = {
+  id: 'server-cooling-1',
+  position: [12.0, 0, 0.45] as Vec3,
+  size: [1.8, 2.0, 0.8] as Vec3,
+  interactionRadius: 2.8
+} as const;
+
+/** Sliding security door guarding the Server Room entrance (door-server at [7..8, 0, -3]). */
+export const SERVER_SECURITY_DOOR = {
+  id: 'server-security-door-1',
+  position: [7.95, 0, -3.0] as Vec3,
+  size: [0.14, 2.4, 1.8] as Vec3
+} as const;
+
+/** Outside wall-mounted PIN keypad beside door-server on the Main Office east wall (X = 7.0). */
+export const SERVER_DOOR_KEYPAD = {
+  id: 'server-door-keypad-1',
+  position: [6.94, 1.35, -1.85] as Vec3,
+  size: [0.08, 0.28, 0.2] as Vec3,
+  interactionRadius: 2.8
+} as const;
+
+/** Inside wall-mounted PIN keypad / lock switch on the Server Room west wall (X = 8.0). */
+export const SERVER_DOOR_KEYPAD_INSIDE = {
+  id: 'server-door-keypad-inside-1',
+  position: [8.06, 1.35, -1.85] as Vec3,
+  size: [0.08, 0.28, 0.2] as Vec3,
+  interactionRadius: 2.8
+} as const;
+
+export const SERVER_DEFAULT_PIN = '1337';
 
 /** Oval conference table and chairs in the Conference Room (center [-13, 0, -2]). */
 export const CONFERENCE_TABLE = {
@@ -880,6 +930,10 @@ export const OFFICE_SPEAKER_SWITCH = {
 export const INTERACTABLES = {
   TASK_BOARD,
   SERVER_TERMINAL,
+  NOC_MONITOR_WALL,
+  SERVER_COOLING_UNIT,
+  SERVER_DOOR_KEYPAD,
+  SERVER_DOOR_KEYPAD_INSIDE,
   PROJECTOR_SCREEN,
   BREAKROOM_COFFEE,
   BREAKROOM_TV,
@@ -1035,6 +1089,12 @@ export function pointInsideFurniture(
   if (
     Math.abs(x - SERVER_TERMINAL.position[0]) <= SERVER_TERMINAL.size[0] / 2 + margin &&
     Math.abs(z - SERVER_TERMINAL.position[2]) <= SERVER_TERMINAL.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  if (
+    Math.abs(x - SERVER_COOLING_UNIT.position[0]) <= SERVER_COOLING_UNIT.size[0] / 2 + margin &&
+    Math.abs(z - SERVER_COOLING_UNIT.position[2]) <= SERVER_COOLING_UNIT.size[2] / 2 + margin
   ) {
     return true;
   }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React, { Suspense } from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createRoot, extend, act, advance } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
@@ -20,12 +21,17 @@ import {
   BREAKROOM_WATER_COOLER,
   CONFERENCE_WHITEBOARD,
   INTERACTABLES,
+  NOC_MONITOR_WALL,
   PROJECTOR_SCREEN,
   PROJECTOR_SLIDES,
+  SERVER_COOLING_UNIT,
+  SERVER_DOOR_KEYPAD,
+  SERVER_DOOR_KEYPAD_INSIDE,
   SERVER_RACKS,
   SERVER_TERMINAL,
   type Vec3
 } from './worldConfig.js';
+import { NocDashboardModal, ServerKeypadModal } from './ServerRoomModals.js';
 import { BreakroomProps, BreakroomTvModel } from './BreakroomProps.js';
 import { WorldCreatures } from './InteractionLayer.js';
 import {
@@ -262,8 +268,8 @@ describe('Phase 18.3 — Server Room Telemetry & Conference Room Projector', () 
       advance(performance.now());
     });
 
-    // Verify 3 × 42U server racks and instanced LED meshes are mounted
-    expect(SERVER_RACKS).toHaveLength(3);
+    // Verify 6 × 42U server racks (Hot/Cold Aisle) and instanced LED meshes are mounted
+    expect(SERVER_RACKS).toHaveLength(6);
     for (const rack of SERVER_RACKS) {
       const rackNode = scene.getObjectByName(rack.id);
       expect(rackNode).toBeDefined();
@@ -390,6 +396,131 @@ describe('Phase 18.3 — Server Room Telemetry & Conference Room Projector', () 
     expect(creatureNode!.position.z).toBeGreaterThan(-3.9);
 
     root.unmount();
+  });
+});
+
+describe('Server Room Hot/Cold Aisle, NOC Wall, Cooling & PIN Security', () => {
+  const occluders = buildOccluders();
+  const interactables = buildInteractables(new Map());
+
+  it('registers NOC_MONITOR_WALL, SERVER_COOLING_UNIT, and entrance keypads in INTERACTABLES and targets them', () => {
+    expect(INTERACTABLES.NOC_MONITOR_WALL).toEqual(NOC_MONITOR_WALL);
+    expect(INTERACTABLES.SERVER_COOLING_UNIT).toEqual(SERVER_COOLING_UNIT);
+    expect(INTERACTABLES.SERVER_DOOR_KEYPAD).toEqual(SERVER_DOOR_KEYPAD);
+    expect(INTERACTABLES.SERVER_DOOR_KEYPAD_INSIDE).toEqual(SERVER_DOOR_KEYPAD_INSIDE);
+
+    // Target outside keypad from Main Office near door-server
+    expect(isInteractable([5.5, 1.65, -1.85], SERVER_DOOR_KEYPAD.id, interactables, occluders)).toBe(true);
+    // Target NOC wall from east end of cold aisle
+    expect(isInteractable([15.5, 1.65, -3.0], NOC_MONITOR_WALL.id, interactables, occluders)).toBe(true);
+    // Target CRAC cooling unit from south aisle
+    expect(isInteractable([12.0, 1.65, -1.2], SERVER_COOLING_UNIT.id, interactables, occluders)).toBe(true);
+  });
+
+  it('ServerKeypadModal unlocks on correct PIN, locks out after 3 failed attempts, and supports re-lock & PIN change', () => {
+    const onUnlock = vi.fn();
+    const onLock = vi.fn();
+    const onChangePin = vi.fn();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+
+    // 3 wrong attempts trigger lockout
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByTestId('server-keypad-btn-9'));
+      fireEvent.click(screen.getByTestId('server-keypad-btn-OK'));
+    }
+    expect(onUnlock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('server-keypad-error').textContent).toContain('locked for 3s');
+
+    // Fresh modal with correct PIN unlocks
+    rerender(
+      <ServerKeypadModal
+        isOpen={false}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    const onUnlock2 = vi.fn();
+    const { rerender: rerender2 } = render(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock2}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    for (const d of ['1', '3', '3', '7']) {
+      fireEvent.click(screen.getByTestId(`server-keypad-btn-${d}`));
+    }
+    fireEvent.click(screen.getByTestId('server-keypad-btn-OK'));
+    expect(onUnlock2).toHaveBeenCalledTimes(1);
+
+    // Unlocked state exposes re-lock & PIN change
+    rerender2(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={true}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock2}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    fireEvent.change(screen.getByTestId('server-keypad-new-pin-input'), { target: { value: '2468' } });
+    fireEvent.click(screen.getByTestId('server-keypad-save-pin-btn'));
+    expect(onChangePin).toHaveBeenCalledWith('2468');
+    fireEvent.click(screen.getByTestId('server-keypad-relock-btn'));
+    expect(onLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('NocDashboardModal renders live metrics and toggles cooling mode and door lock', () => {
+    const onChangeCoolingMode = vi.fn();
+    const onToggleDoorLock = vi.fn();
+    render(
+      <NocDashboardModal
+        isOpen={true}
+        metrics={{
+          cpuPercent: 42.5,
+          memoryRssMb: 512,
+          dbSizeBytes: 2048,
+          activeSubagents: 2,
+          uptimeSeconds: 120,
+          status: 'optimal',
+          tableCounts: { agents: 2, tasks: 3, attempts: 1, desks: 6, repositories: 1 }
+        }}
+        agents={[]}
+        tasks={[]}
+        coolingMode="normal"
+        doorUnlocked={true}
+        onChangeCoolingMode={onChangeCoolingMode}
+        onToggleDoorLock={onToggleDoorLock}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('noc-dashboard-modal').textContent).toContain('42.5%');
+    fireEvent.click(screen.getByTestId('noc-cooling-high-btn'));
+    expect(onChangeCoolingMode).toHaveBeenCalledWith('high');
+    fireEvent.click(screen.getByTestId('noc-toggle-door-btn'));
+    expect(onToggleDoorLock).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -530,6 +661,131 @@ describe('Phase 19.1 — Breakroom TV 3D Model, Screen Geometry & Spatial Placem
   });
 });
 
+describe('Server Room Hot/Cold Aisle, NOC Wall, Cooling & PIN Security', () => {
+  const occluders = buildOccluders();
+  const interactables = buildInteractables(new Map());
+
+  it('registers NOC_MONITOR_WALL, SERVER_COOLING_UNIT, and entrance keypads in INTERACTABLES and targets them', () => {
+    expect(INTERACTABLES.NOC_MONITOR_WALL).toEqual(NOC_MONITOR_WALL);
+    expect(INTERACTABLES.SERVER_COOLING_UNIT).toEqual(SERVER_COOLING_UNIT);
+    expect(INTERACTABLES.SERVER_DOOR_KEYPAD).toEqual(SERVER_DOOR_KEYPAD);
+    expect(INTERACTABLES.SERVER_DOOR_KEYPAD_INSIDE).toEqual(SERVER_DOOR_KEYPAD_INSIDE);
+
+    // Target outside keypad from Main Office near door-server
+    expect(isInteractable([5.5, 1.65, -1.85], SERVER_DOOR_KEYPAD.id, interactables, occluders)).toBe(true);
+    // Target NOC wall from east end of cold aisle
+    expect(isInteractable([15.5, 1.65, -3.0], NOC_MONITOR_WALL.id, interactables, occluders)).toBe(true);
+    // Target CRAC cooling unit from south aisle
+    expect(isInteractable([12.0, 1.65, -1.2], SERVER_COOLING_UNIT.id, interactables, occluders)).toBe(true);
+  });
+
+  it('ServerKeypadModal unlocks on correct PIN, locks out after 3 failed attempts, and supports re-lock & PIN change', () => {
+    const onUnlock = vi.fn();
+    const onLock = vi.fn();
+    const onChangePin = vi.fn();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+
+    // 3 wrong attempts trigger lockout
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByTestId('server-keypad-btn-9'));
+      fireEvent.click(screen.getByTestId('server-keypad-btn-OK'));
+    }
+    expect(onUnlock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('server-keypad-error').textContent).toContain('locked for 3s');
+
+    // Fresh modal with correct PIN unlocks
+    rerender(
+      <ServerKeypadModal
+        isOpen={false}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    const onUnlock2 = vi.fn();
+    const { rerender: rerender2 } = render(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock2}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    for (const d of ['1', '3', '3', '7']) {
+      fireEvent.click(screen.getByTestId(`server-keypad-btn-${d}`));
+    }
+    fireEvent.click(screen.getByTestId('server-keypad-btn-OK'));
+    expect(onUnlock2).toHaveBeenCalledTimes(1);
+
+    // Unlocked state exposes re-lock & PIN change
+    rerender2(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={true}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock2}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    fireEvent.change(screen.getByTestId('server-keypad-new-pin-input'), { target: { value: '2468' } });
+    fireEvent.click(screen.getByTestId('server-keypad-save-pin-btn'));
+    expect(onChangePin).toHaveBeenCalledWith('2468');
+    fireEvent.click(screen.getByTestId('server-keypad-relock-btn'));
+    expect(onLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('NocDashboardModal renders live metrics and toggles cooling mode and door lock', () => {
+    const onChangeCoolingMode = vi.fn();
+    const onToggleDoorLock = vi.fn();
+    render(
+      <NocDashboardModal
+        isOpen={true}
+        metrics={{
+          cpuPercent: 42.5,
+          memoryRssMb: 512,
+          dbSizeBytes: 2048,
+          activeSubagents: 2,
+          uptimeSeconds: 120,
+          status: 'optimal',
+          tableCounts: { agents: 2, tasks: 3, attempts: 1, desks: 6, repositories: 1 }
+        }}
+        agents={[]}
+        tasks={[]}
+        coolingMode="normal"
+        doorUnlocked={true}
+        onChangeCoolingMode={onChangeCoolingMode}
+        onToggleDoorLock={onToggleDoorLock}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('noc-dashboard-modal').textContent).toContain('42.5%');
+    fireEvent.click(screen.getByTestId('noc-cooling-high-btn'));
+    expect(onChangeCoolingMode).toHaveBeenCalledWith('high');
+    fireEvent.click(screen.getByTestId('noc-toggle-door-btn'));
+    expect(onToggleDoorLock).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Phase 20.1 — Interactive Conference Whiteboard & Canvas Mirroring', () => {
   const occluders = buildOccluders();
   const interactables = buildInteractables(new Map());
@@ -623,5 +879,130 @@ describe('Phase 20.1 — Interactive Conference Whiteboard & Canvas Mirroring', 
     expect(scene.getObjectByName('world-whiteboard-eraser')).toBeDefined();
 
     root.unmount();
+  });
+});
+
+describe('Server Room Hot/Cold Aisle, NOC Wall, Cooling & PIN Security', () => {
+  const occluders = buildOccluders();
+  const interactables = buildInteractables(new Map());
+
+  it('registers NOC_MONITOR_WALL, SERVER_COOLING_UNIT, and entrance keypads in INTERACTABLES and targets them', () => {
+    expect(INTERACTABLES.NOC_MONITOR_WALL).toEqual(NOC_MONITOR_WALL);
+    expect(INTERACTABLES.SERVER_COOLING_UNIT).toEqual(SERVER_COOLING_UNIT);
+    expect(INTERACTABLES.SERVER_DOOR_KEYPAD).toEqual(SERVER_DOOR_KEYPAD);
+    expect(INTERACTABLES.SERVER_DOOR_KEYPAD_INSIDE).toEqual(SERVER_DOOR_KEYPAD_INSIDE);
+
+    // Target outside keypad from Main Office near door-server
+    expect(isInteractable([5.5, 1.65, -1.85], SERVER_DOOR_KEYPAD.id, interactables, occluders)).toBe(true);
+    // Target NOC wall from east end of cold aisle
+    expect(isInteractable([15.5, 1.65, -3.0], NOC_MONITOR_WALL.id, interactables, occluders)).toBe(true);
+    // Target CRAC cooling unit from south aisle
+    expect(isInteractable([12.0, 1.65, -1.2], SERVER_COOLING_UNIT.id, interactables, occluders)).toBe(true);
+  });
+
+  it('ServerKeypadModal unlocks on correct PIN, locks out after 3 failed attempts, and supports re-lock & PIN change', () => {
+    const onUnlock = vi.fn();
+    const onLock = vi.fn();
+    const onChangePin = vi.fn();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+
+    // 3 wrong attempts trigger lockout
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByTestId('server-keypad-btn-9'));
+      fireEvent.click(screen.getByTestId('server-keypad-btn-OK'));
+    }
+    expect(onUnlock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('server-keypad-error').textContent).toContain('locked for 3s');
+
+    // Fresh modal with correct PIN unlocks
+    rerender(
+      <ServerKeypadModal
+        isOpen={false}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    const onUnlock2 = vi.fn();
+    const { rerender: rerender2 } = render(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={false}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock2}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    for (const d of ['1', '3', '3', '7']) {
+      fireEvent.click(screen.getByTestId(`server-keypad-btn-${d}`));
+    }
+    fireEvent.click(screen.getByTestId('server-keypad-btn-OK'));
+    expect(onUnlock2).toHaveBeenCalledTimes(1);
+
+    // Unlocked state exposes re-lock & PIN change
+    rerender2(
+      <ServerKeypadModal
+        isOpen={true}
+        unlocked={true}
+        currentPin="1337"
+        onClose={onClose}
+        onUnlock={onUnlock2}
+        onLock={onLock}
+        onChangePin={onChangePin}
+      />
+    );
+    fireEvent.change(screen.getByTestId('server-keypad-new-pin-input'), { target: { value: '2468' } });
+    fireEvent.click(screen.getByTestId('server-keypad-save-pin-btn'));
+    expect(onChangePin).toHaveBeenCalledWith('2468');
+    fireEvent.click(screen.getByTestId('server-keypad-relock-btn'));
+    expect(onLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('NocDashboardModal renders live metrics and toggles cooling mode and door lock', () => {
+    const onChangeCoolingMode = vi.fn();
+    const onToggleDoorLock = vi.fn();
+    render(
+      <NocDashboardModal
+        isOpen={true}
+        metrics={{
+          cpuPercent: 42.5,
+          memoryRssMb: 512,
+          dbSizeBytes: 2048,
+          activeSubagents: 2,
+          uptimeSeconds: 120,
+          status: 'optimal',
+          tableCounts: { agents: 2, tasks: 3, attempts: 1, desks: 6, repositories: 1 }
+        }}
+        agents={[]}
+        tasks={[]}
+        coolingMode="normal"
+        doorUnlocked={true}
+        onChangeCoolingMode={onChangeCoolingMode}
+        onToggleDoorLock={onToggleDoorLock}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('noc-dashboard-modal').textContent).toContain('42.5%');
+    fireEvent.click(screen.getByTestId('noc-cooling-high-btn'));
+    expect(onChangeCoolingMode).toHaveBeenCalledWith('high');
+    fireEvent.click(screen.getByTestId('noc-toggle-door-btn'));
+    expect(onToggleDoorLock).toHaveBeenCalledTimes(1);
   });
 });
