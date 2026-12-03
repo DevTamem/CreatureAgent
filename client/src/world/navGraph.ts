@@ -15,10 +15,14 @@ import {
   PATIO_PLANTERS,
   PLAYER,
   ROOMS,
+  SUGAR_RUSH_BUFF_DURATION_MS,
+  SUGAR_RUSH_SPEED_MULTIPLIER,
+  VENDING_SNACK_ITEMS,
   isPointInAnyRoom,
   pointInsideFurniture,
   type RoomDef,
-  type Vec3
+  type Vec3,
+  type VendingSnackItem
 } from './worldConfig.js';
 import { getTvChannelSpec, type TvChannelId } from './tv/TvChannelManager.js';
 
@@ -1240,6 +1244,11 @@ export interface PlayerBuffSnapshot {
   caffeinated: boolean;
   caffeinatedUntilMs: number | null;
   remainingMs: number;
+  sugarRush: boolean;
+  sugarRushUntilMs: number | null;
+  sugarRushRemainingMs: number;
+  lastSnack: VendingSnackItem | null;
+  vendingCount: number;
   speedMultiplier: number;
   effectiveWalkSpeed: number;
   brewCount: number;
@@ -1249,7 +1258,10 @@ export type PlayerBuffListener = (snapshot: PlayerBuffSnapshot) => void;
 
 export class PlayerBuffStore {
   private caffeinatedUntilMs: number | null = null;
+  private sugarRushUntilMs: number | null = null;
+  private lastSnack: VendingSnackItem | null = null;
   private brewCount = 0;
+  private vendingCount = 0;
   private listeners = new Set<PlayerBuffListener>();
 
   constructor(private readonly now: () => number = () => Date.now()) {}
@@ -1260,11 +1272,23 @@ export class PlayerBuffStore {
     const remainingMs = active && this.caffeinatedUntilMs !== null
       ? Math.max(0, this.caffeinatedUntilMs - nowMs)
       : 0;
-    const speedMultiplier = active ? CAFFEINATED_SPEED_MULTIPLIER : 1.0;
+    const sugarActive =
+      this.sugarRushUntilMs !== null && nowMs < this.sugarRushUntilMs;
+    const sugarRushRemainingMs = sugarActive && this.sugarRushUntilMs !== null
+      ? Math.max(0, this.sugarRushUntilMs - nowMs)
+      : 0;
+    const speedMultiplier =
+      (active ? CAFFEINATED_SPEED_MULTIPLIER : 1.0) *
+      (sugarActive ? SUGAR_RUSH_SPEED_MULTIPLIER : 1.0);
     return {
       caffeinated: active,
       caffeinatedUntilMs: active ? this.caffeinatedUntilMs : null,
       remainingMs,
+      sugarRush: sugarActive,
+      sugarRushUntilMs: sugarActive ? this.sugarRushUntilMs : null,
+      sugarRushRemainingMs,
+      lastSnack: sugarActive ? this.lastSnack : null,
+      vendingCount: this.vendingCount,
       speedMultiplier,
       effectiveWalkSpeed: PLAYER.walkSpeed * speedMultiplier,
       brewCount: this.brewCount
@@ -1284,9 +1308,28 @@ export class PlayerBuffStore {
     return snap;
   }
 
+  activateSugarRushBuff(
+    snack?: VendingSnackItem,
+    durationMs: number = SUGAR_RUSH_BUFF_DURATION_MS,
+    nowMs: number = this.now()
+  ): PlayerBuffSnapshot {
+    this.sugarRushUntilMs = nowMs + Math.max(0, durationMs);
+    this.vendingCount += 1;
+    const fallback = VENDING_SNACK_ITEMS[this.vendingCount % VENDING_SNACK_ITEMS.length]!;
+    this.lastSnack = snack ?? fallback;
+    const snap = this.getState(nowMs);
+    for (const listener of this.listeners) {
+      listener(snap);
+    }
+    return snap;
+  }
+
   reset(nowMs: number = this.now()): PlayerBuffSnapshot {
     this.caffeinatedUntilMs = null;
+    this.sugarRushUntilMs = null;
+    this.lastSnack = null;
     this.brewCount = 0;
+    this.vendingCount = 0;
     const snap = this.getState(nowMs);
     for (const listener of this.listeners) {
       listener(snap);
@@ -1316,4 +1359,20 @@ export function triggerCoffeeMachineInteraction(
   const audioPlayed = engine.play('brew');
   const buff = store.activateCaffeinatedBuff(CAFFEINATED_BUFF_DURATION_MS, nowMs);
   return { audioPlayed, buff };
+}
+
+/**
+ * Triggers the Breakroom vending machine interaction (`breakroom-vending-1`):
+ * plays the `activate` sound, picks a snack, and grants a 20-second `+15%` Sugar Rush walk boost.
+ */
+export function triggerVendingMachineInteraction(
+  engine: SoundEngine = soundEngine,
+  store: PlayerBuffStore = playerBuffStore,
+  nowMs?: number
+): { audioPlayed: boolean; snack: VendingSnackItem; buff: PlayerBuffSnapshot } {
+  const audioPlayed = engine.play('activate');
+  const idx = Math.floor(Math.random() * VENDING_SNACK_ITEMS.length);
+  const snack = VENDING_SNACK_ITEMS[idx] ?? VENDING_SNACK_ITEMS[0]!;
+  const buff = store.activateSugarRushBuff(snack, SUGAR_RUSH_BUFF_DURATION_MS, nowMs);
+  return { audioPlayed, snack, buff };
 }

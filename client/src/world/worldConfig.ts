@@ -713,6 +713,62 @@ export const CONFERENCE_WHITEBOARD = {
   interactionRadius: 2.5
 } as const;
 
+/** Ceiling-mounted projector unit aimed `-X` toward the Conference Room West wall projector screen. */
+export const CONFERENCE_CEILING_PROJECTOR = {
+  id: 'conference-ceiling-projector-1',
+  position: [-11.8, 2.88, -2.0] as Vec3,
+  size: [0.44, 0.16, 0.36] as Vec3
+} as const;
+
+/** Interactive conference speakerphone puck in the center of `conference-table-1`. */
+export const CONFERENCE_SPEAKERPHONE = {
+  id: 'conference-speakerphone-1',
+  position: [-13.0, 0.76, -2.0] as Vec3,
+  size: [0.34, 0.08, 0.34] as Vec3,
+  interactionRadius: 2.8
+} as const;
+
+export interface ConferenceCornerPlantDef {
+  id: string;
+  position: Vec3;
+  radius: number;
+  height: number;
+  variant: 'fiddle' | 'snake';
+  potColor: string;
+  foliageColor: string;
+}
+
+/** Three tall potted plants in the open corners of the Conference Room (NW, NE, SE). */
+export const CONFERENCE_CORNER_PLANTS: readonly ConferenceCornerPlantDef[] = [
+  {
+    id: 'conference-plant-nw',
+    position: [-17.15, 0, -5.65],
+    radius: 0.42,
+    height: 1.75,
+    variant: 'fiddle',
+    potColor: '#d97706',
+    foliageColor: '#2d9d78'
+  },
+  {
+    id: 'conference-plant-ne',
+    position: [-8.85, 0, -5.65],
+    radius: 0.42,
+    height: 1.65,
+    variant: 'fiddle',
+    potColor: '#e07a5f',
+    foliageColor: '#34a853'
+  },
+  {
+    id: 'conference-plant-se',
+    position: [-8.85, 0, 1.65],
+    radius: 0.38,
+    height: 1.25,
+    variant: 'snake',
+    potColor: '#cbd5e1',
+    foliageColor: '#10b981'
+  }
+];
+
 /* ---------------- Breakroom & Cafe Props (P18.4) ---------------- */
 
 /** Interactable Breakroom espresso bar & coffee maker (`breakroom-coffee-1`). */
@@ -763,6 +819,40 @@ export const BREAKROOM_BEANBAGS: readonly BreakroomBeanbagDef[] = [
 /** Temporary 30-second caffeinated player buff (+20% walk speed). */
 export const CAFFEINATED_BUFF_DURATION_MS = 30_000;
 export const CAFFEINATED_SPEED_MULTIPLIER = 1.2;
+
+/** Temporary 20-second Sugar Rush buff (+15% walk speed) from the Breakroom vending machine. */
+export const SUGAR_RUSH_BUFF_DURATION_MS = 20_000;
+export const SUGAR_RUSH_SPEED_MULTIPLIER = 1.15;
+
+export interface VendingSnackItem {
+  id: string;
+  label: string;
+  emoji: string;
+  color: string;
+}
+
+export const VENDING_SNACK_ITEMS: readonly VendingSnackItem[] = [
+  { id: 'matcha-can', label: 'Iced Matcha Can', emoji: '🍵', color: '#34d399' },
+  { id: 'pixel-chips', label: 'Pixel Sea-Salt Chips', emoji: '🥨', color: '#fbbf24' },
+  { id: 'berry-soda', label: 'Sparkling Berry Soda', emoji: '🥤', color: '#f472b6' },
+  { id: 'choco-bar', label: 'Dark Choco Bar', emoji: '🍫', color: '#a16207' }
+] as const;
+
+/** Interactable Snack & Drink Vending Machine along the Breakroom West wall, facing +X. */
+export const BREAKROOM_VENDING_MACHINE = {
+  id: 'breakroom-vending-1',
+  position: [0.02, 0, 11.2] as Vec3,
+  size: [0.85, 1.95, 1.05] as Vec3,
+  interactionRadius: 2.6
+} as const;
+
+/** Warm coffee-cup + "CAFE" neon sign mounted on the Breakroom West wall, facing +X. */
+export const BREAKROOM_NEON_SIGN = {
+  id: 'breakroom-neon-cafe',
+  position: [-0.44, 2.05, 9.35] as Vec3,
+  rotationY: Math.PI / 2,
+  size: [0.06, 0.65, 1.15] as Vec3
+} as const;
 
 /**
  * Wall-mounted retro/cartoon television on the Breakroom South wall (`tv-breakroom-1`),
@@ -936,8 +1026,10 @@ export const INTERACTABLES = {
   SERVER_DOOR_KEYPAD_INSIDE,
   PROJECTOR_SCREEN,
   BREAKROOM_COFFEE,
+  BREAKROOM_VENDING_MACHINE,
   BREAKROOM_TV,
   CONFERENCE_WHITEBOARD,
+  CONFERENCE_SPEAKERPHONE,
   RGB_LIGHT_SWITCH,
   OFFICE_SPEAKER_SWITCH
 } as const;
@@ -1115,6 +1207,19 @@ export function pointInsideFurniture(
     Math.abs(z - BREAKROOM_WATER_COOLER.position[2]) <= BREAKROOM_WATER_COOLER.size[2] / 2 + margin
   ) {
     return true;
+  }
+  if (
+    Math.abs(x - BREAKROOM_VENDING_MACHINE.position[0]) <=
+      BREAKROOM_VENDING_MACHINE.size[0] / 2 + margin &&
+    Math.abs(z - BREAKROOM_VENDING_MACHINE.position[2]) <=
+      BREAKROOM_VENDING_MACHINE.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  for (const plant of CONFERENCE_CORNER_PLANTS) {
+    if (Math.hypot(x - plant.position[0], z - plant.position[2]) <= plant.radius + margin) {
+      return true;
+    }
   }
   for (const arcade of BREAKROOM_ARCADE_MACHINES) {
     if (

@@ -8,7 +8,9 @@ import {
   BREAKROOM_ARCADE_MACHINES,
   BREAKROOM_COFFEE,
   BREAKROOM_TV,
+  BREAKROOM_VENDING_MACHINE,
   BREAKROOM_WATER_COOLER,
+  CONFERENCE_SPEAKERPHONE,
   CONFERENCE_TABLE,
   CONFERENCE_WHITEBOARD,
   DESK_DIMENSIONS,
@@ -39,9 +41,11 @@ export type InteractableType =
   | 'server-terminal'
   | 'projector-screen'
   | 'breakroom-coffee'
+  | 'breakroom-vending'
   | 'breakroom-tv'
   | 'breakroom-arcade'
   | 'conference-whiteboard'
+  | 'conference-speakerphone'
   | 'rgb-switch'
   | 'speaker-switch'
   | 'noc-monitor-wall'
@@ -413,6 +417,48 @@ export function buildInteractables(
     ignoreOccluderId: BREAKROOM_COFFEE.id
   });
   list.push({
+    id: BREAKROOM_VENDING_MACHINE.id,
+    type: 'breakroom-vending',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: [
+        BREAKROOM_VENDING_MACHINE.position[0],
+        BREAKROOM_VENDING_MACHINE.size[1] / 2,
+        BREAKROOM_VENDING_MACHINE.position[2]
+      ],
+      half: [
+        BREAKROOM_VENDING_MACHINE.size[0] / 2,
+        BREAKROOM_VENDING_MACHINE.size[1] / 2,
+        BREAKROOM_VENDING_MACHINE.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: BREAKROOM_VENDING_MACHINE.id,
+    interactionRadius: BREAKROOM_VENDING_MACHINE.interactionRadius
+  });
+  list.push({
+    id: CONFERENCE_SPEAKERPHONE.id,
+    type: 'conference-speakerphone',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: [
+        CONFERENCE_SPEAKERPHONE.position[0],
+        CONFERENCE_SPEAKERPHONE.position[1] + CONFERENCE_SPEAKERPHONE.size[1] / 2,
+        CONFERENCE_SPEAKERPHONE.position[2]
+      ],
+      half: [
+        CONFERENCE_SPEAKERPHONE.size[0] / 2,
+        CONFERENCE_SPEAKERPHONE.size[1] / 2,
+        CONFERENCE_SPEAKERPHONE.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: CONFERENCE_TABLE.id,
+    interactionRadius: CONFERENCE_SPEAKERPHONE.interactionRadius
+  });
+  list.push({
     id: BREAKROOM_TV.id,
     type: 'breakroom-tv',
     deskId: null,
@@ -588,9 +634,11 @@ export type InteractionPanelKind =
   | 'server_terminal'
   | 'projector_cycle'
   | 'coffee_brew'
+  | 'vending_dispense'
   | 'tv_channel'
   | 'arcade_game'
   | 'conference_whiteboard'
+  | 'speakerphone_toggle'
   | 'rgb_toggle'
   | 'speaker_toggle'
   | 'noc_monitor_wall'
@@ -611,6 +659,7 @@ export interface InteractionContext {
   officeSpeakersEnabled?: boolean;
   serverDoorUnlocked?: boolean;
   serverCoolingMode?: 'normal' | 'high' | 'eco';
+  projectorPoweredOn?: boolean;
 }
 
 interface RegistryEntry {
@@ -649,6 +698,10 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
     prompt: () => 'Brew Espresso (+20% Speed Buff)',
     panel: () => 'coffee_brew'
   },
+  'breakroom-vending': {
+    prompt: () => 'Get Snack / Drink (+15% Sugar Rush)',
+    panel: () => 'vending_dispense'
+  },
   'breakroom-tv': {
     prompt: ({ tvPoweredOn }) => (tvPoweredOn === false ? 'Turn On TV' : 'Change TV Channel'),
     panel: () => 'tv_channel'
@@ -660,6 +713,11 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
   'conference-whiteboard': {
     prompt: () => 'Draw on Whiteboard',
     panel: () => 'conference_whiteboard'
+  },
+  'conference-speakerphone': {
+    prompt: ({ projectorPoweredOn }) =>
+      projectorPoweredOn === false ? 'Turn Projector On' : 'Turn Projector Off',
+    panel: () => 'speakerphone_toggle'
   },
   'rgb-switch': {
     prompt: ({ rgbLightsOn }) => (rgbLightsOn === false ? 'Turn On RGB Lights' : 'Turn Off RGB Lights'),

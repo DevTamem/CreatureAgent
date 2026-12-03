@@ -280,10 +280,9 @@ export function Player({
     }
     const p = pointBlendRef.current;
 
-    const isCaffeinated = caffeinated ?? playerBuffStore.getState().caffeinated;
-    const effectiveWalkSpeed = isCaffeinated
-      ? PLAYER.walkSpeed * CAFFEINATED_SPEED_MULTIPLIER
-      : PLAYER.walkSpeed;
+    const buffSnap = playerBuffStore.getState();
+    const isCaffeinated = caffeinated ?? buffSnap.caffeinated;
+    const effectiveWalkSpeed = PLAYER.walkSpeed * buffSnap.speedMultiplier;
 
     const speed = Math.hypot(vel.current.x, vel.current.z);
     const walkRatio = Math.min(1, speed / effectiveWalkSpeed);

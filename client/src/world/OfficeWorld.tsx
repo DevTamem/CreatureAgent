@@ -40,6 +40,7 @@ import { DayNightCycleTicker, useDayNightCycle } from './useDayNightCycle.js';
 import {
   playerBuffStore,
   triggerCoffeeMachineInteraction,
+  triggerVendingMachineInteraction,
   type PlayerBuffSnapshot
 } from './navGraph.js';
 import {
@@ -206,6 +207,7 @@ export function OfficeWorld({
   const [nocDashboardOpen, setNocDashboardOpen] = useState(false);
   const [serverCoolingMode, setServerCoolingMode] = useState<ServerCoolingMode>('normal');
   const [serverKeypadErrorFlash, setServerKeypadErrorFlash] = useState(false);
+  const [projectorPoweredOn, setProjectorPoweredOn] = useState(true);
   const [serverPin, setServerPin] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(SERVER_PIN_STORAGE_KEY);
@@ -271,12 +273,12 @@ export function OfficeWorld({
   }, []);
 
   useEffect(() => {
-    if (!buffState.caffeinated) return;
+    if (!buffState.caffeinated && !buffState.sugarRush) return;
     const interval = setInterval(() => {
       setBuffState(playerBuffStore.getState());
     }, 500);
     return () => clearInterval(interval);
-  }, [buffState.caffeinated]);
+  }, [buffState.caffeinated, buffState.sugarRush]);
 
   const cycleProjectorSlide = useCallback(() => {
     const next = nextProjectorSlideIndex(projectorSlideIndex);
@@ -341,6 +343,17 @@ export function OfficeWorld({
     const resolved = resolveInteraction(current);
     if (resolved.kind === 'coffee_brew') {
       triggerCoffeeMachineInteraction(soundEngine, playerBuffStore);
+      onInteractRef.current?.(resolved);
+      return;
+    }
+    if (resolved.kind === 'vending_dispense') {
+      triggerVendingMachineInteraction(soundEngine, playerBuffStore);
+      onInteractRef.current?.(resolved);
+      return;
+    }
+    if (resolved.kind === 'speakerphone_toggle') {
+      soundEngine.play('activate');
+      setProjectorPoweredOn((v) => !v);
       onInteractRef.current?.(resolved);
       return;
     }
@@ -559,6 +572,9 @@ export function OfficeWorld({
                 projectorSlideIndex={projectorSlideIndex}
                 onCycleProjectorSlide={cycleProjectorSlide}
                 caffeinated={buffState.caffeinated}
+                sugarRush={buffState.sugarRush}
+                lastVendingSnack={buffState.lastSnack}
+                projectorPoweredOn={projectorPoweredOn}
                 tvPoweredOn={tvPoweredOn}
                 tvChannelIndex={tvChannelIndex}
                 tvIsStatic={tvIsStatic}
@@ -617,7 +633,8 @@ export function OfficeWorld({
               rgbLightsOn,
               officeSpeakersEnabled,
               serverDoorUnlocked,
-              serverCoolingMode
+              serverCoolingMode,
+              projectorPoweredOn
             })}
             {target.type === 'breakroom-tv' && (
               <span
@@ -810,6 +827,16 @@ export function OfficeWorld({
               style={{ background: '#fef3c7', color: '#92400e', fontWeight: 700 }}
             >
               ☕ Caffeinated +20% ({Math.max(1, Math.ceil(buffState.remainingMs / 1000))}s)
+            </span>
+          )}
+          {buffState.sugarRush && (
+            <span
+              className="game-pill"
+              data-testid="world-sugar-rush-badge"
+              style={{ background: '#fce7f3', color: '#9d174d', fontWeight: 700 }}
+            >
+              {buffState.lastSnack?.emoji ?? '🍬'} {buffState.lastSnack?.label ?? 'Sugar Rush'} +15% (
+              {Math.max(1, Math.ceil(buffState.sugarRushRemainingMs / 1000))}s)
             </span>
           )}
         </div>
