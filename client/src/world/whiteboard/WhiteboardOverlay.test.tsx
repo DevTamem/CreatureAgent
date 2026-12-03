@@ -138,4 +138,34 @@ describe('Phase 20.1 — WhiteboardOverlay Component', () => {
 
     engine.dispose();
   });
+
+  it('allows picking an arbitrary custom marker color and drawing with it', () => {
+    const engine = new WhiteboardCanvas();
+    const onClose = vi.fn();
+
+    render(<WhiteboardOverlay isOpen={true} onClose={onClose} engine={engine} />);
+
+    const overlay = screen.getByTestId('whiteboard-overlay');
+
+    // Switch to eraser first to verify picking a custom color activates the marker tool
+    fireEvent.click(screen.getByTestId('whiteboard-tool-eraser'));
+    expect(overlay.getAttribute('data-active-tool')).toBe('eraser');
+
+    const customPicker = screen.getByTestId('whiteboard-color-custom') as HTMLInputElement;
+    fireEvent.change(customPicker, { target: { value: '#9333ea' } });
+
+    expect(overlay.getAttribute('data-active-tool')).toBe('marker');
+    expect(overlay.getAttribute('data-active-color')).toBe('#9333ea');
+    expect(engine.getColor()).toBe('#9333ea');
+
+    const canvas = screen.getByTestId('whiteboard-drawing-canvas');
+    fireEvent.mouseDown(canvas, { clientX: 90, clientY: 110 });
+    fireEvent.mouseMove(canvas, { clientX: 150, clientY: 170 });
+    fireEvent.mouseUp(canvas);
+
+    expect(engine.getSnapshot().strokes).toHaveLength(1);
+    expect(engine.getSnapshot().strokes[0]?.color).toBe('#9333ea');
+
+    engine.dispose();
+  });
 });
