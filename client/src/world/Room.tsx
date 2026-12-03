@@ -23,7 +23,14 @@ import {
   computeWallSegments,
   getRoomWallDoorwayOpenings
 } from './worldConfig.js';
-import type { DoorwayDef, PlanterDef, RoomDef, WallOpening, Workstation } from './worldConfig.js';
+import type {
+  DoorwayDef,
+  PlanterDef,
+  RoomDef,
+  VendingSnackItem,
+  WallOpening,
+  Workstation
+} from './worldConfig.js';
 import {
   bindWorkstationsToBackend,
   getScreenVisualSpec,
@@ -1128,6 +1135,9 @@ export interface RoomProps {
   projectorSlideIndex?: number;
   onCycleProjectorSlide?: () => void;
   caffeinated?: boolean;
+  sugarRush?: boolean;
+  lastVendingSnack?: VendingSnackItem | null;
+  projectorPoweredOn?: boolean;
   tvPoweredOn?: boolean;
   tvChannelIndex?: number;
   tvIsStatic?: boolean;
@@ -1151,6 +1161,9 @@ export function Room({
   projectorSlideIndex = 0,
   onCycleProjectorSlide,
   caffeinated = false,
+  sugarRush = false,
+  lastVendingSnack = null,
+  projectorPoweredOn = true,
   tvPoweredOn = true,
   tvChannelIndex,
   tvIsStatic,
@@ -1239,9 +1252,12 @@ export function Room({
         tasks={tasks}
         metrics={systemMetrics}
         onCycleSlide={onCycleProjectorSlide}
+        projectorPoweredOn={projectorPoweredOn}
       />
       <BreakroomProps
         caffeinated={caffeinated}
+        sugarRush={sugarRush}
+        lastVendingSnack={lastVendingSnack}
         tvPoweredOn={tvPoweredOn}
         tvChannelIndex={tvChannelIndex}
         tvIsStatic={tvIsStatic}

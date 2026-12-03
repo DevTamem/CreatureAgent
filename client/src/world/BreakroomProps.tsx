@@ -9,12 +9,15 @@ import {
   BREAKROOM_ARCADE_MACHINES,
   BREAKROOM_BEANBAGS,
   BREAKROOM_COFFEE,
+  BREAKROOM_NEON_SIGN,
   BREAKROOM_TV,
+  BREAKROOM_VENDING_MACHINE,
   BREAKROOM_WATER_COOLER,
   LAYER,
   PALETTE,
   type BreakroomArcadeMachineDef,
-  type BreakroomBeanbagDef
+  type BreakroomBeanbagDef,
+  type VendingSnackItem
 } from './worldConfig.js';
 import {
   STATIC_TRANSITION_DURATION_MS,
@@ -839,8 +842,223 @@ function ArcadeMachineModel({ def }: { def: BreakroomArcadeMachineDef }): React.
   );
 }
 
+const SNACK_SHELF_COLORS = [
+  ['#34d399', '#fbbf24', '#f472b6', '#60a5fa'],
+  ['#fb7185', '#a78bfa', '#38bdf8', '#facc15'],
+  ['#4ade80', '#f97316', '#e879f9', '#2dd4bf']
+] as const;
+
+/**
+ * Interactable Snack & Drink Vending Machine (`breakroom-vending-1`) along the Breakroom West wall.
+ * Pressing `[E]` dispenses a random snack/drink and grants a 20-second `+15%` Sugar Rush walk boost.
+ */
+function VendingMachineModel({
+  sugarRush = false,
+  lastSnack = null
+}: {
+  sugarRush?: boolean;
+  lastSnack?: VendingSnackItem | null;
+}): React.JSX.Element {
+  const [d, h, w] = BREAKROOM_VENDING_MACHINE.size;
+
+  return (
+    <RigidBody
+      type="fixed"
+      position={BREAKROOM_VENDING_MACHINE.position}
+      colliders={false}
+      name={BREAKROOM_VENDING_MACHINE.id}
+      userData={{
+        testId: `world-${BREAKROOM_VENDING_MACHINE.id}`,
+        interactableId: BREAKROOM_VENDING_MACHINE.id,
+        sugarRush
+      }}
+    >
+      <CuboidCollider
+        args={[d / 2, h / 2, w / 2]}
+        position={[0, h / 2, 0]}
+        collisionGroups={WORLD_GROUPS}
+      />
+      {/* Main retro-teal chassis */}
+      <mesh position={[0, h / 2, 0]} castShadow receiveShadow>
+        <SoftBoxGeometry args={[d, h, w]} />
+        <ToonMaterial color="#0f766e" />
+      </mesh>
+      {/* Top accent header */}
+      <mesh position={[0.02, h - 0.11, 0]} castShadow>
+        <SoftBoxGeometry args={[d + 0.02, 0.2, w + 0.02]} />
+        <ToonMaterial color="#fbbf24" />
+      </mesh>
+      {/* Recessed dark display bay */}
+      <mesh position={[d / 2 - 0.06, 1.18, -0.1]}>
+        <SoftBoxGeometry args={[0.12, 0.96, 0.68]} />
+        <ToonMaterial color="#0f172a" />
+      </mesh>
+      {/* 3 shelves of colorful cans and snack packs */}
+      {SNACK_SHELF_COLORS.map((row, rowIdx) => (
+        <group key={rowIdx} position={[d / 2 - 0.03, 1.48 - rowIdx * 0.28, -0.1]}>
+          {/* Shelf lip */}
+          <mesh position={[0.01, -0.07, 0]}>
+            <SoftBoxGeometry args={[0.08, 0.02, 0.64]} />
+            <ToonMaterial color="#cbd5e1" outline={false} />
+          </mesh>
+          {row.map((color, colIdx) => (
+            <mesh key={colIdx} position={[0.01, 0.01, -0.22 + colIdx * 0.145]} castShadow>
+              {rowIdx === 0 ? (
+                <cylinderGeometry args={[0.036, 0.036, 0.11, 14]} />
+              ) : (
+                <SoftBoxGeometry args={[0.055, 0.12, 0.095]} />
+              )}
+              <ToonMaterial color={color} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* Warm interior glow strip */}
+      <mesh position={[d / 2 - 0.005, 1.65, -0.1]}>
+        <SoftBoxGeometry args={[0.015, 0.03, 0.64]} />
+        <ToonMaterial color="#fef08a" emissive="#fde047" emissiveIntensity={1.1} outline={false} />
+      </mesh>
+      {/* Translucent glass front pane */}
+      <mesh position={[d / 2 + 0.005, 1.18, -0.1]}>
+        <SoftBoxGeometry args={[0.015, 0.96, 0.68]} />
+        <ToonMaterial color="#bae6fd" transparent opacity={0.22} outline={false} />
+      </mesh>
+      {/* Keypad & glowing selection panel on the right */}
+      <mesh position={[d / 2 + 0.01, 1.18, 0.36]}>
+        <SoftBoxGeometry args={[0.03, 0.56, 0.16]} />
+        <ToonMaterial color="#1e293b" />
+      </mesh>
+      <mesh position={[d / 2 + 0.028, 1.32, 0.36]}>
+        <SoftBoxGeometry args={[0.01, 0.1, 0.11]} />
+        <ToonMaterial
+          color={sugarRush ? '#34d399' : '#38bdf8'}
+          emissive={sugarRush ? '#10b981' : '#0ea5e9'}
+          emissiveIntensity={0.9}
+          outline={false}
+        />
+      </mesh>
+      {/* Bottom dispenser bay & drop flap */}
+      <mesh position={[d / 2 - 0.03, 0.38, -0.02]}>
+        <SoftBoxGeometry args={[0.1, 0.28, 0.72]} />
+        <ToonMaterial color="#1e293b" />
+      </mesh>
+      {lastSnack && (
+        <mesh position={[d / 2 + 0.01, 0.34, -0.02]} castShadow>
+          <SoftBoxGeometry args={[0.08, 0.09, 0.12]} />
+          <ToonMaterial color={lastSnack.color} emissive={lastSnack.color} emissiveIntensity={0.25} />
+        </mesh>
+      )}
+
+      <ObjectLabel
+        position={[0, h + 0.32, 0]}
+        data-testid="world-label-breakroom-vending"
+        data-sugar-rush={sugarRush ? '1' : '0'}
+      >
+        <span>🥤 Snack &amp; Drink Machine</span>
+        <small>
+          {lastSnack && sugarRush
+            ? ` · ${lastSnack.emoji} ${lastSnack.label} (+15% Boost!)`
+            : ' · Press [E] for Snack'}
+        </small>
+      </ObjectLabel>
+    </RigidBody>
+  );
+}
+
+/** Warm coffee-cup icon + "CAFE" neon sign mounted on the Breakroom West wall. */
+function NeonCafeSignModel(): React.JSX.Element {
+  const neonTexture = useMemo(() => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Outer rounded neon border
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 8;
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 18;
+      ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+      // Cute glowing coffee cup icon on the left
+      ctx.strokeStyle = '#fde047';
+      ctx.shadowColor = '#f59e0b';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.roundRect(64, 102, 74, 68, [4, 4, 24, 24]);
+      ctx.stroke();
+      // Cup handle
+      ctx.beginPath();
+      ctx.arc(140, 132, 18, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+      // Steam lines
+      ctx.beginPath();
+      ctx.moveTo(86, 86);
+      ctx.quadraticCurveTo(78, 70, 90, 56);
+      ctx.moveTo(114, 86);
+      ctx.quadraticCurveTo(106, 70, 118, 56);
+      ctx.stroke();
+
+      // "CAFE" neon lettering
+      ctx.fillStyle = '#fffbeb';
+      ctx.shadowColor = '#fb923c';
+      ctx.shadowBlur = 22;
+      ctx.font = 'bold 92px sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CAFE', 194, 134);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      neonTexture?.dispose();
+    };
+  }, [neonTexture]);
+
+  const [d, h, w] = BREAKROOM_NEON_SIGN.size;
+
+  return (
+    <group
+      position={BREAKROOM_NEON_SIGN.position}
+      rotation={[0, BREAKROOM_NEON_SIGN.rotationY, 0]}
+      name={BREAKROOM_NEON_SIGN.id}
+      userData={{ testId: `world-${BREAKROOM_NEON_SIGN.id}` }}
+    >
+      {/* Dark acrylic backing board */}
+      <mesh castShadow>
+        <SoftBoxGeometry args={[w, h, d]} />
+        <ToonMaterial color="#18181b" />
+      </mesh>
+      {/* Glowing neon face */}
+      <mesh position={[0, 0, d / 2 + 0.004]}>
+        <planeGeometry args={[w - 0.06, h - 0.06]} />
+        {neonTexture ? (
+          <meshStandardMaterial
+            map={neonTexture}
+            emissiveMap={neonTexture}
+            emissive="#ffffff"
+            emissiveIntensity={0.85}
+            roughness={0.4}
+          />
+        ) : (
+          <ToonMaterial color="#fb7185" emissive="#f43f5e" emissiveIntensity={0.8} outline={false} />
+        )}
+      </mesh>
+    </group>
+  );
+}
+
 export interface BreakroomPropsProps {
   caffeinated?: boolean;
+  sugarRush?: boolean;
+  lastVendingSnack?: VendingSnackItem | null;
   tvPoweredOn?: boolean;
   tvChannelIndex?: number;
   tvIsStatic?: boolean;
@@ -853,6 +1071,8 @@ export interface BreakroomPropsProps {
 
 export function BreakroomProps({
   caffeinated = false,
+  sugarRush = false,
+  lastVendingSnack = null,
   tvPoweredOn = true,
   tvChannelIndex,
   tvIsStatic,
@@ -869,12 +1089,15 @@ export function BreakroomProps({
         testId: 'world-breakroom-props',
         beanbagCount: BREAKROOM_BEANBAGS.length,
         caffeinated,
+        sugarRush,
         tvPoweredOn,
         tvChannelIndex: tvChannelIndex ?? (tvPoweredOn ? 0 : 3),
         tvCctvExpanded
       }}
     >
       <CoffeeStationModel caffeinated={caffeinated} />
+      <VendingMachineModel sugarRush={sugarRush} lastSnack={lastVendingSnack} />
+      <NeonCafeSignModel />
       <WaterCoolerModel />
       <BreakroomTvModel
         poweredOn={tvPoweredOn}

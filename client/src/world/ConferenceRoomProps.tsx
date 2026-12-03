@@ -5,7 +5,10 @@ import { Html } from '@react-three/drei';
 import { ObjectLabel } from './ObjectLabel.js';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import {
+  CONFERENCE_CEILING_PROJECTOR,
   CONFERENCE_CHAIRS,
+  CONFERENCE_CORNER_PLANTS,
+  CONFERENCE_SPEAKERPHONE,
   CONFERENCE_TABLE,
   CONFERENCE_WHITEBOARD,
   DOORWAYS,
@@ -15,6 +18,7 @@ import {
   PROJECTOR_SLIDES,
   ROOMS,
   type ConferenceChairDef,
+  type ConferenceCornerPlantDef,
   type ProjectorSlideTitle,
   type Vec3
 } from './worldConfig.js';
@@ -524,6 +528,262 @@ export function ConferenceWhiteboardModel({
   );
 }
 
+/** Ceiling-mounted projector unit aimed `-X` toward the West wall projector screen. */
+function CeilingProjectorModel({ poweredOn = true }: { poweredOn?: boolean }): React.JSX.Element {
+  const [px, py, pz] = CONFERENCE_CEILING_PROJECTOR.position;
+  const [sx, sy, sz] = CONFERENCE_CEILING_PROJECTOR.size;
+  const lensOffsetX = -sx / 2 - 0.072;
+  const screenFrontX = PROJECTOR_SCREEN.position[0] + PROJECTOR_SCREEN.size[0] / 2;
+  const dx = screenFrontX - (px + lensOffsetX);
+  const dy = PROJECTOR_SCREEN.position[1] - py;
+  const beamLength = Math.hypot(dx, dy);
+  const beamPitch = Math.atan2(-dy, -dx);
+
+  return (
+    <group
+      position={[px, py, pz]}
+      name={CONFERENCE_CEILING_PROJECTOR.id}
+      userData={{ testId: `world-${CONFERENCE_CEILING_PROJECTOR.id}`, poweredOn }}
+    >
+      {/* Ceiling mount plate & drop rod (ceiling is at Y = 3.2) */}
+      <mesh position={[0, 3.2 - py - 0.02, 0]}>
+        <cylinderGeometry args={[0.1, 0.12, 0.04, 16]} />
+        <ToonMaterial color="#475569" />
+      </mesh>
+      <mesh position={[0, (3.2 - py) / 2, 0]} castShadow>
+        <cylinderGeometry args={[0.032, 0.032, 3.2 - py, 12]} />
+        <ToonMaterial color="#64748b" />
+      </mesh>
+      {/* Projector chassis */}
+      <mesh castShadow receiveShadow>
+        <SoftBoxGeometry args={[sx, sy, sz]} />
+        <ToonMaterial color="#f8fafc" />
+      </mesh>
+      {/* Dark top accent plate */}
+      <mesh position={[0, sy / 2 + 0.01, 0]}>
+        <SoftBoxGeometry args={[sx * 0.72, 0.02, sz * 0.72]} />
+        <ToonMaterial color="#334155" />
+      </mesh>
+      {/* Lens barrel facing -X toward the screen */}
+      <mesh position={[-sx / 2 - 0.03, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.055, 0.065, 0.08, 16]} />
+        <ToonMaterial color="#1e293b" />
+      </mesh>
+      {/* Glowing lens glass */}
+      <mesh position={[lensOffsetX, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
+        <circleGeometry args={[0.046, 16]} />
+        <ToonMaterial
+          color={poweredOn ? '#fef08a' : '#334155'}
+          emissive={poweredOn ? '#fde047' : '#0f172a'}
+          emissiveIntensity={poweredOn ? 1.2 : 0.1}
+          outline={false}
+        />
+      </mesh>
+      {/* Status LED */}
+      <mesh position={[0, 0.02, sz / 2 + 0.005]}>
+        <sphereGeometry args={[0.015, 10, 10]} />
+        <ToonMaterial
+          color={poweredOn ? '#34d399' : '#f59e0b'}
+          emissive={poweredOn ? '#10b981' : '#d97706'}
+          emissiveIntensity={poweredOn ? 1.0 : 0.5}
+          outline={false}
+        />
+      </mesh>
+      {/* Subtle volumetric light cone anchored at the lens and aimed at the West wall screen */}
+      {poweredOn && (
+        <group position={[lensOffsetX, 0, 0]} rotation={[0, 0, beamPitch]}>
+          <mesh position={[-beamLength / 2, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
+            <coneGeometry args={[1.15, beamLength, 20, 1, true]} />
+            <meshBasicMaterial
+              color="#fef3c7"
+              transparent
+              opacity={0.07}
+              depthWrite={false}
+              side={2}
+            />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
+/** Tall potted corner plant for the Conference Room. */
+function ConferenceCornerPlantModel({ def }: { def: ConferenceCornerPlantDef }): React.JSX.Element {
+  const potH = 0.44;
+  return (
+    <RigidBody
+      type="fixed"
+      position={def.position}
+      colliders={false}
+      name={def.id}
+      userData={{ testId: `world-${def.id}`, propId: def.id }}
+    >
+      <CuboidCollider
+        args={[def.radius * 0.85, def.height / 2, def.radius * 0.85]}
+        position={[0, def.height / 2, 0]}
+        collisionGroups={WORLD_GROUPS}
+      />
+      {/* Ceramic / terracotta pot */}
+      <mesh position={[0, potH / 2, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[def.radius * 0.72, def.radius * 0.55, potH, 16]} />
+        <ToonMaterial color={def.potColor} />
+      </mesh>
+      {/* Soil disk */}
+      <mesh position={[0, potH - 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[def.radius * 0.66, 14]} />
+        <ToonMaterial color="#4a3525" outline={false} />
+      </mesh>
+      {def.variant === 'fiddle' ? (
+        <group>
+          <mesh position={[0, potH + 0.45, 0]} castShadow>
+            <cylinderGeometry args={[0.04, 0.055, 0.9, 10]} />
+            <ToonMaterial color="#6b4f3a" />
+          </mesh>
+          <mesh position={[0, potH + 0.95, 0]} castShadow>
+            <icosahedronGeometry args={[0.38, 1]} />
+            <ToonMaterial color={def.foliageColor} />
+          </mesh>
+          <mesh position={[-0.22, potH + 0.75, 0.14]} castShadow>
+            <icosahedronGeometry args={[0.25, 1]} />
+            <ToonMaterial color={def.foliageColor} />
+          </mesh>
+          <mesh position={[0.2, potH + 0.82, -0.15]} castShadow>
+            <icosahedronGeometry args={[0.26, 1]} />
+            <ToonMaterial color={def.foliageColor} />
+          </mesh>
+        </group>
+      ) : (
+        <group position={[0, potH, 0]}>
+          {[0, 1, 2, 3, 4].map((idx) => {
+            const angle = (idx * Math.PI * 2) / 5;
+            const bladeH = 0.62 + (idx % 2) * 0.16;
+            return (
+              <mesh
+                key={idx}
+                position={[Math.cos(angle) * 0.09, bladeH / 2, Math.sin(angle) * 0.09]}
+                rotation={[Math.sin(angle) * 0.12, angle, -Math.cos(angle) * 0.12]}
+                castShadow
+              >
+                <SoftBoxGeometry args={[0.08, bladeH, 0.02]} />
+                <ToonMaterial color={idx % 2 === 0 ? def.foliageColor : '#34d399'} />
+              </mesh>
+            );
+          })}
+        </group>
+      )}
+    </RigidBody>
+  );
+}
+
+const LAPTOP_SEAT_SPECS = [
+  { id: 'laptop-1', pos: [-13.85, 0.76, -2.42] as Vec3, rotY: Math.PI, color: '#94a3b8' },
+  { id: 'laptop-2', pos: [-12.15, 0.76, -2.42] as Vec3, rotY: Math.PI + 0.12, color: '#64748b' },
+  { id: 'laptop-3', pos: [-13.85, 0.76, -1.58] as Vec3, rotY: -0.1, color: '#94a3b8' }
+] as const;
+
+const NOTEBOOK_SEAT_SPECS = [
+  { id: 'notebook-1', pos: [-12.15, 0.76, -1.58] as Vec3, rotY: 0.2, cover: '#fbbf24' },
+  { id: 'notebook-2', pos: [-14.15, 0.76, -2.0] as Vec3, rotY: -Math.PI / 2, cover: '#38bdf8' }
+] as const;
+
+/** Tabletop accessories: interactive speakerphone puck (projector power), water pitcher & tumblers, laptops, notebooks. */
+function ConferenceTabletopAccessories({
+  projectorPoweredOn = true
+}: {
+  projectorPoweredOn?: boolean;
+}): React.JSX.Element {
+  const [sx, sy, sz] = CONFERENCE_SPEAKERPHONE.position;
+
+  return (
+    <group name="conference-tabletop-accessories">
+      {/* Interactive Conference Speakerphone Puck in the center of the table */}
+      <group
+        position={[sx, sy, sz]}
+        name={CONFERENCE_SPEAKERPHONE.id}
+        userData={{
+          testId: `world-${CONFERENCE_SPEAKERPHONE.id}`,
+          interactableId: CONFERENCE_SPEAKERPHONE.id,
+          projectorPoweredOn
+        }}
+      >
+        <mesh position={[0, 0.025, 0]} castShadow>
+          <cylinderGeometry args={[0.15, 0.17, 0.05, 20]} />
+          <ToonMaterial color="#1e293b" />
+        </mesh>
+        {/* Glowing LED ring */}
+        <mesh position={[0, 0.052, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.09, 0.125, 20]} />
+          <ToonMaterial
+            color={projectorPoweredOn ? '#34d399' : '#64748b'}
+            emissive={projectorPoweredOn ? '#10b981' : '#475569'}
+            emissiveIntensity={projectorPoweredOn ? 1.1 : 0.25}
+            outline={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Water pitcher & 3 tumblers on a wooden tray */}
+      <group position={[-12.25, 0.76, -2.0]} name="conference-water-tray">
+        <mesh position={[0, 0.012, 0]} receiveShadow>
+          <SoftBoxGeometry args={[0.38, 0.024, 0.26]} />
+          <ToonMaterial color={PALETTE.desk} />
+        </mesh>
+        {/* Pitcher */}
+        <mesh position={[-0.08, 0.13, 0]} castShadow>
+          <cylinderGeometry args={[0.055, 0.07, 0.22, 16]} />
+          <ToonMaterial color="#bae6fd" transparent opacity={0.78} outline={false} />
+        </mesh>
+        {/* 3 small tumblers */}
+        {[
+          [0.08, -0.05],
+          [0.08, 0.05],
+          [0.14, 0]
+        ].map(([gx, gz], idx) => (
+          <mesh key={idx} position={[gx, 0.065, gz]} castShadow>
+            <cylinderGeometry args={[0.028, 0.024, 0.08, 12]} />
+            <ToonMaterial color="#e0f2fe" transparent opacity={0.82} outline={false} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Laptops at selected conference seats */}
+      {LAPTOP_SEAT_SPECS.map((lap) => (
+        <group key={lap.id} position={lap.pos} rotation={[0, lap.rotY, 0]}>
+          {/* Base */}
+          <mesh position={[0, 0.01, 0]} castShadow>
+            <SoftBoxGeometry args={[0.32, 0.018, 0.22]} />
+            <ToonMaterial color={lap.color} />
+          </mesh>
+          {/* Tilted screen */}
+          <mesh position={[0, 0.11, -0.1]} rotation={[-0.25, 0, 0]} castShadow>
+            <SoftBoxGeometry args={[0.32, 0.2, 0.014]} />
+            <ToonMaterial color={lap.color} />
+          </mesh>
+          <mesh position={[0, 0.11, -0.091]} rotation={[-0.25, 0, 0]}>
+            <planeGeometry args={[0.28, 0.16]} />
+            <ToonMaterial color="#0f172a" emissive="#38bdf8" emissiveIntensity={0.25} outline={false} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Spiral notebooks & pens */}
+      {NOTEBOOK_SEAT_SPECS.map((nb) => (
+        <group key={nb.id} position={nb.pos} rotation={[0, nb.rotY, 0]}>
+          <mesh position={[0, 0.012, 0]} castShadow>
+            <SoftBoxGeometry args={[0.2, 0.02, 0.26]} />
+            <ToonMaterial color={nb.cover} />
+          </mesh>
+          <mesh position={[0.13, 0.01, 0]} rotation={[Math.PI / 2, 0, 0.15]}>
+            <cylinderGeometry args={[0.007, 0.007, 0.16, 8]} />
+            <ToonMaterial color="#1e293b" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export interface ConferenceRoomPropsProps {
   slideIndex?: number;
   agents?: readonly Agent[];
@@ -531,6 +791,7 @@ export interface ConferenceRoomPropsProps {
   metrics?: SystemMetrics | null;
   onCycleSlide?: () => void;
   whiteboardCanvas?: WhiteboardCanvas;
+  projectorPoweredOn?: boolean;
 }
 
 export function ConferenceRoomProps({
@@ -539,7 +800,8 @@ export function ConferenceRoomProps({
   tasks = [],
   metrics = null,
   onCycleSlide,
-  whiteboardCanvas
+  whiteboardCanvas,
+  projectorPoweredOn = true
 }: ConferenceRoomPropsProps): React.JSX.Element {
   const [tx, ty, tz] = PROJECTOR_SCREEN.size;
   const safeIndex =
@@ -575,6 +837,11 @@ export function ConferenceRoomProps({
       }}
     >
       <ConferenceTableModel />
+      <ConferenceTabletopAccessories projectorPoweredOn={projectorPoweredOn} />
+      <CeilingProjectorModel poweredOn={projectorPoweredOn} />
+      {CONFERENCE_CORNER_PLANTS.map((plant) => (
+        <ConferenceCornerPlantModel key={plant.id} def={plant} />
+      ))}
       {CONFERENCE_CHAIRS.map((chair) => (
         <ConferenceChairModel key={chair.id} def={chair} />
       ))}
@@ -618,50 +885,56 @@ export function ConferenceRoomProps({
         {/* Illuminated warm cartoon projection canvas facing +X (also visible in 3D when far away) */}
         <mesh position={[tx / 2 + 0.005, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
           <planeGeometry args={[tz, ty]} />
-          <ToonMaterial 
-            color="#fff8ed"
-            emissive="#fef3c7"
-            emissiveIntensity={0.35} outline={false} />
+          <ToonMaterial
+            color={projectorPoweredOn ? '#fff8ed' : '#e2e8f0'}
+            emissive={projectorPoweredOn ? '#fef3c7' : '#000000'}
+            emissiveIntensity={projectorPoweredOn ? 0.35 : 0}
+            outline={false}
+          />
         </mesh>
-        {/* Low-poly 3D chart accent bars on the screen surface so it looks great even when HTML is hidden at a distance */}
-        <group position={[tx / 2 + 0.012, 0, 0]}>
-          <mesh position={[0, 0.56, 0]}>
-            <SoftBoxGeometry args={[0.01, 0.18, tz - 0.35]} />
-            <meshBasicMaterial color="#fde68a" />
-          </mesh>
-          <mesh position={[0, -0.08, -0.7]}>
-            <SoftBoxGeometry args={[0.01, 0.65, 1.1]} />
-            <meshBasicMaterial color="#dbeafe" />
-          </mesh>
-          <mesh position={[0, -0.08, 0.7]}>
-            <SoftBoxGeometry args={[0.01, 0.65, 1.1]} />
-            <meshBasicMaterial color="#d1fae5" />
-          </mesh>
-        </group>
+        {/* Low-poly 3D chart accent bars on the screen surface when projector is on */}
+        {projectorPoweredOn && (
+          <group position={[tx / 2 + 0.012, 0, 0]}>
+            <mesh position={[0, 0.56, 0]}>
+              <SoftBoxGeometry args={[0.01, 0.18, tz - 0.35]} />
+              <meshBasicMaterial color="#fde68a" />
+            </mesh>
+            <mesh position={[0, -0.08, -0.7]}>
+              <SoftBoxGeometry args={[0.01, 0.65, 1.1]} />
+              <meshBasicMaterial color="#dbeafe" />
+            </mesh>
+            <mesh position={[0, -0.08, 0.7]}>
+              <SoftBoxGeometry args={[0.01, 0.65, 1.1]} />
+              <meshBasicMaterial color="#d1fae5" />
+            </mesh>
+          </group>
+        )}
 
         {/* Interactive Drei <Html transform> surface gated by distance & room bounds */}
-        <Html
-          transform
-          position={[tx / 2 + 0.025, 0, 0]}
-          rotation={[0, Math.PI / 2, 0]}
-          distanceFactor={2.6}
-          zIndexRange={[15, 0]}
-        >
-          <div
-            ref={visibilityHostRef}
-            className="world-projector-visibility-host"
-            data-testid="world-projector-visibility-host"
-            data-visible="0"
+        {projectorPoweredOn && (
+          <Html
+            transform
+            position={[tx / 2 + 0.025, 0, 0]}
+            rotation={[0, Math.PI / 2, 0]}
+            distanceFactor={2.6}
+            zIndexRange={[15, 0]}
           >
-            <ProjectorSlideContent
-              slideIndex={safeIndex}
-              agents={agents}
-              tasks={tasks}
-              metrics={metrics}
-              onCycleSlide={onCycleSlide}
-            />
-          </div>
-        </Html>
+            <div
+              ref={visibilityHostRef}
+              className="world-projector-visibility-host"
+              data-testid="world-projector-visibility-host"
+              data-visible="0"
+            >
+              <ProjectorSlideContent
+                slideIndex={safeIndex}
+                agents={agents}
+                tasks={tasks}
+                metrics={metrics}
+                onCycleSlide={onCycleSlide}
+              />
+            </div>
+          </Html>
+        )}
       </group>
     </group>
   );
