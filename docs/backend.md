@@ -101,9 +101,10 @@ Every request/response includes the `X-Request-Id` header.
 | `GET` | `/api/config` | Returns public configuration (`hasGithubToken` boolean; `githubToken` is never returned in plaintext). |
 | `PUT` | `/api/config` | Validates and updates configuration (`officeName`, `allowedWorkspaceRoots`, `maxConcurrentProcesses`, `terminalBufferMaxLines`, `defaultAgentModel`, `githubToken`). |
 | `GET` | `/api/agents` | Lists agents (`?includeArchived=true` to include archived agents). |
-| `POST` | `/api/agents` | Creates a new agent (`name`, `role`, `speciesId`, `appearanceId`, `deskId`, `profileId`, `workspace`, `repositoryId`). |
+| `POST` | `/api/agents` | Creates a new agent (`name`, `role`, `speciesId`, `appearanceId`, `deskId`, `profileId`, `workspace`, `repositoryId`, optional `metadata.model` / `metadata.effort`). |
 | `GET` | `/api/agents/:id` | Returns authoritative agent state merged with live runtime state. |
 | `PATCH` | `/api/agents/:id` | Updates agent configuration and desk assignment. |
+| `PATCH` | `/api/agents/:id/wearables` | Updates creature wearable slots (`headwear`, `eyewear`, `neckwear`, `handheld`) and broadcasts `agent:wearables_updated`. |
 | `POST` | `/api/agents/:id/archive` | Archives a stopped agent and frees its desk (rejects `409` if process is running). |
 | `DELETE` | `/api/agents/:id` | Alias for archiving a stopped agent. |
 | `POST` | `/api/agents/:id/start` | Validates workspace boundaries, concurrency limits, and profile allowlist, then spawns the agent process. |
@@ -124,6 +125,8 @@ Every request/response includes the `X-Request-Id` header.
 | `GET` | `/api/tasks/:id/attempts` | Lists all `TaskAttempt` records for the task. |
 | `GET` | `/api/desks` | Lists all office workstation desks (`desk-1`..`desk-6` seeded on startup). |
 | `POST` | `/api/desks` | Creates or updates an office desk (`id`, `name`, `position`, `rotation`, `assignedAgentId`). |
+| `PATCH` | `/api/desks/:id/accessories` | Updates desk accessories (`plant`, `toy`, `keyboard`, `poster`, `stickyNote`) and broadcasts `desk:accessories_updated`. |
+| `GET` | `/api/system/metrics` | Returns live host CPU %, memory RSS, SQLite DB size, active subagent count, uptime, and table row counts. |
 | `GET` | `/api/github/repositories` | Lists connected GitHub repositories. |
 | `POST` | `/api/github/repositories` | Validates and connects a GitHub repository (`owner/name` or HTTPS URL) in `mock` or `github` API mode. |
 | `DELETE` | `/api/github/repositories/:id` | Removes a connected GitHub repository and evicts its issue/PR cache. |
@@ -152,6 +155,8 @@ Every request/response includes the `X-Request-Id` header.
 - `terminal:attached`: `{ sessionId, agentId, history, cols, rows, status, seq, timestamp }` emitted upon attaching, delivering buffered history from `BoundedOutputBuffer`.
 - `terminal:output`: `{ sessionId, agentId, data, seq, timestamp }` streamed in UTF-8 safe chunks (`<= 4096` bytes) with strictly increasing `seq` numbers.
 - `terminal:exit`: `{ sessionId, agentId, exitCode, signal, timestamp }` emitted when the underlying process exits.
+- `agent:wearables_updated`: `{ agentId, wearables, timestamp }` emitted when an agent's 3D wearables change.
+- `desk:accessories_updated`: `{ deskId, accessories, timestamp }` emitted when a desk's accessories change.
 - `operation:error`: `{ code, message, context, timestamp }` emitted when a socket operation fails validation, authorization, or rate limits.
 
 ### Reconnect Flow
@@ -171,8 +176,8 @@ When a client socket disconnects, the server automatically removes the socket fr
 - **Restore Procedure**:
   - Stop the backend server, remove any stale `.db-wal` and `.db-shm` files, replace `creature_office.db` with the backup file, and start the server. Startup reconciliation will automatically clean up any `running`/`in_progress` records that were active when a hot backup was taken.
 - **Explicit Migration & Database Reset CLI**:
-  - `npm run db:migrate`: Applies all pending migrations (`001`–`004`), seeds default office desks (`desk-1`..`desk-6`), and ensures `./workspaces/default` exists.
-  - `npm run db:reset`: Removes `./data/creature_office.db` (plus `.db-wal` and `.db-shm`) while the server is stopped and re-initializes a fresh database at schema version 4.
+  - `npm run db:migrate`: Applies all pending migrations (`001`–`005`), seeds default office desks (`desk-1`..`desk-6`), and ensures `./workspaces/default` exists.
+  - `npm run db:reset`: Removes `./data/creature_office.db` (plus `.db-wal` and `.db-shm`) while the server is stopped and re-initializes a fresh database at schema version 5.
 
 ---
 
