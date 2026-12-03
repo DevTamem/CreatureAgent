@@ -15,7 +15,7 @@
 
 <!-- Quality, Build & License Badges -->
 [![Build Status](https://img.shields.io/badge/Build-Passing-brightgreen?style=flat-square&logo=github-actions&logoColor=white)](#-verification--quality-gates)
-[![Tests Status](https://img.shields.io/badge/Vitest-78%20Suites%20%2F%20602%20Passed-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
+[![Tests Status](https://img.shields.io/badge/Vitest-81%20Test%20Suites-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
 [![Phase Status](https://img.shields.io/badge/Phases%2000--21%20Complete-100%25%20Verified-brightgreen?style=flat-square&logo=target)](#-project-status--future-evolution-notice)
 [![Security Hardened](https://img.shields.io/badge/Security-Hardened%20(Localhost%20Only)-blue?style=flat-square&logo=shield)](#-security-boundaries--hardening)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
@@ -43,7 +43,7 @@
 > ### 🔮 Project Status & Evolution Notice
 > **All core MVP and facility/personalization phases (P00 through P21) plus the Autonomous Office Cat Pet are 100% implemented and verified.**
 > 
-> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors), an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule, a **Unified Cel-Shaded Cartoon Visual Overhaul** (`toonStyle.tsx` with 2-tone gradient shading, `#3a332c` ink outlines, and `SoftBoxGeometry` rounded edges across all 3D models and rooms), **2 Playable Breakroom Arcade Machines** (**Neon Snake** & **Pixel Breaker**) with `localStorage` high-score persistence, and **Live CLI Terminal Rendering on 3D Workstation Monitors** (`TerminalStreamStore` + `liveTerminalTexture.ts` rendering live ANSI 16/256/RGB terminal buffers onto `1024×640` `THREE.CanvasTexture` screens).
+> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors), an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule, a **Unified Cel-Shaded Cartoon Visual Overhaul** (`toonStyle.tsx` with 2-tone gradient shading, `#3a332c` ink outlines, `SoftBoxGeometry` rounded edges, smooth rounded first-person hands, and an upgraded bookshelf), **2 Playable Breakroom Arcade Machines** (**Neon Snake** & **Pixel Breaker**), **Live CLI Terminal Rendering on 3D Workstation Monitors** (`TerminalStreamStore` + `liveTerminalTexture.ts`), **AI Model & Reasoning Effort Selection**, **Office-Wide RGB Perimeter Lights & Lo-Fi Speakers**, a **PIN-Protected Server Room with NOC Monitor Wall & Cooling Controls**, and **Custom Whiteboard Marker Colors**.
 > 
 > Check out the [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap) section to see upcoming ideas such as multi-agent team swarms, additional CLI profiles (Claude Code, Codex), and persistent replay scrubbers. Feedback, ideas, and contributions are warmly welcomed!
 
@@ -78,6 +78,7 @@
   - [22. Autonomous Cartoon Office Cat & Cat House](#22-autonomous-cartoon-office-cat--cat-house)
   - [23. Playable Breakroom Arcade Machines](#23-playable-breakroom-arcade-machines)
   - [24. Live CLI Terminal Rendering on 3D Monitors](#24-live-cli-terminal-rendering-on-3d-monitors)
+  - [25. Model Selection, RGB Lights, Speakers & Server Security](#25-model-selection-rgb-lights-speakers--server-security)
 - [🎮 Controls Quick Reference](#-controls-quick-reference)
 - [🏗️ Architecture & Data Flow](#️-architecture--data-flow)
 - [🛠️ Complete Tech Stack](#️-complete-tech-stack)
@@ -476,6 +477,20 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 </details>
 
+<details open>
+<summary><b>25. Model Selection, RGB Lights, Speakers & Server Security</b> <i>(Click to collapse/expand)</i></summary>
+<br/>
+
+| Facility & Agent Feature | Implementation Details |
+|---|---|
+| **AI Model & Reasoning Effort** | Choose from `ANTIGRAVITY_MODEL_PRESETS` (`gemini-4-neon`, `gemini-4-hydrogen`, `claude-sonnet-5.5`, etc.) and `AGENT_EFFORT_OPTIONS` (`low`, `medium`, `high`) directly in `HiringView` and `TerminalPanel`, passed safely to `AgentService` and `agy`. |
+| **RGB Perimeter Lights (`rgb-switch`)** | Office-wide RGB LED strip lighting (`RgbPerimeterLights.tsx`) toggled on/off via an interactive wall switch (`[E]`). |
+| **Main Office Lo-Fi Speakers (`speaker-switch`)** | Wall-mounted main office speakers (`OfficeSpeakers.tsx`) streaming Lo-Fi radio with `[E]` toggle control. |
+| **Server Room PIN, NOC & Cooling** | PIN-protected keypad entrance (`server-door-keypad` with 3-attempt lockout and `localStorage` PIN persistence), interactive NOC monitor wall (`noc-monitor-wall`), and HVAC cooling controls (`server-cooling`) in `ServerRoomModals.tsx`. |
+| **Whiteboard Custom Colors & UI** | Modular whiteboard toolbar (`WhiteboardToolbar.tsx`) supporting custom marker colors, draggable sticky notes (`WhiteboardStickyCard.tsx`), and reduced drawing latency. |
+
+</details>
+
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
 ---
@@ -496,7 +511,8 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | **Tactical CCTV Monitor View** | Hold `E` (>240ms) at Breakroom TV | Opens enlarged 70% viewport security camera surveillance overlay |
 | **Brew Espresso (Speed Buff)** | `E` at Breakroom Coffee Bar | Triggers brewing sound and grants a 30-second `+20%` walk speed boost with 3D speed trails |
 | **Play Arcade Machines** | `E` at Breakroom Arcade | Opens Neon Snake or Pixel Breaker in `ArcadeOverlay` (`WASD`/Arrows to play, `Escape` to close) |
-| **Inspect Server Telemetry** | `E` at Server Console | Opens retro CRT dashboard with live host CPU, memory RSS, and SQLite metrics |
+| **Inspect Server Telemetry** | `E` at Server Console / NOC / Cooling | Opens retro CRT telemetry, NOC monitor wall, or cooling HVAC modal; unlock door via `E` at Server Keypad |
+| **Toggle RGB Lights & Speakers** | `E` at Wall Switches | Toggles office-wide RGB perimeter strip lighting (`rgb-switch`) or Main Office Lo-Fi speakers (`speaker-switch`) |
 | **Cycle Projector Slide** | `E` at Conference Projector | Cycles through live PR Dashboard, Active Swarms, and Diagnostics slides |
 | **Toggle Dashboard & Settings** | `Tab` or `Escape` | Toggles the 2D command dashboard overlay; automatically releases or resumes pointer lock |
 | **Release Mouse / Close UI** | `Escape` | Closes terminal, modal dialog, or dashboard overlay; detaches terminal viewer cleanly |
@@ -851,7 +867,7 @@ AI Creature Office enforces a comprehensive testing regime across all workspaces
 
 ### Test Suite Commands
 ```bash
-# Run all unit and integration test suites (78 standalone test files, 602 tests passed)
+# Run all unit and integration test suites (81 test files)
 npm test
 
 # Run client tests (including 3D scene, character, and Web Audio synthesizer tests)
@@ -907,10 +923,8 @@ All 12 edge cases and failure modes are automatically verified in `server/src/ha
 | **Acceptance Test Report** | [`docs/acceptance-test.md`](./docs/acceptance-test.md) | Comprehensive Phase 17 clean-checkout and 12-scenario acceptance report. |
 | **Live Demo Walkthrough Script** | [`docs/demo-script.md`](./docs/demo-script.md) | Step-by-step 5–7 minute live presentation and walkthrough guide. |
 | **Backend Reference Guide** | [`docs/backend.md`](./docs/backend.md) | Deep dive into backend architecture, SQLite WAL operations, and ConPTY mechanics. |
-| **3D World Conventions** | [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) | Coordinate systems, Rapier physics collision layers, and 3D art direction rules. |
-| **Live 3D Monitor Terminal Design** | [`docs/live-monitor-terminal-plan.md`](./docs/live-monitor-terminal-plan.md) | Architecture and implementation plan for rendering live CLI terminals on 3D monitors. |
+| **3D World Conventions** | [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) | 5-zone coordinate systems, Rapier physics collision layers, cel-shaded art direction, and interactables. |
 | **Antigravity Profile Specification**| [`docs/profiles/antigravity.md`](./docs/profiles/antigravity.md) | Real Google Antigravity CLI profile configuration and argument specification. |
-| **Phase Milestone Specifications** | [`phases/`](./phases/) | Granular phase specifications and checklists from P00 to P21. |
 
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
