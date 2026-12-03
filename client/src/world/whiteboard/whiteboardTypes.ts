@@ -23,7 +23,8 @@ export const WHITEBOARD_MARKER_COLORS = [
   '#dc2626' // Coral Red
 ] as const;
 
-export type WhiteboardMarkerColor = (typeof WHITEBOARD_MARKER_COLORS)[number];
+export type WhiteboardMarkerPresetColor = (typeof WHITEBOARD_MARKER_COLORS)[number];
+export type WhiteboardMarkerColor = string;
 
 export interface WhiteboardMarkerSpec {
   color: WhiteboardMarkerColor;

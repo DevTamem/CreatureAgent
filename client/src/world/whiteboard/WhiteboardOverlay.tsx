@@ -1,6 +1,6 @@
 /**
  * Phase 20.1: Full-Screen Cartoon HUD Drawing Interface (`WhiteboardOverlay.tsx`)
- * Provides freehand markers (4 colors, 3 widths), felt eraser, draggable pastel sticky notes,
+ * Provides freehand markers (4 preset colors + custom color picker, 3 widths), felt eraser, draggable pastel sticky notes,
  * undo/redo (Ctrl+Z / Ctrl+Y), clear board confirmation modal, Escape-to-close, and
  * real-time offscreen canvas texture mirroring.
  */
@@ -8,9 +8,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getSafe2dContext } from '../tv/CctvChannel.js';
 import {
   WHITEBOARD_CANVAS_RESOLUTION,
-  WHITEBOARD_MARKER_PALETTE,
-  WHITEBOARD_STICKY_PALETTE,
-  WHITEBOARD_STROKE_WIDTH_SPECS,
   type WhiteboardMarkerColor,
   type WhiteboardPoint,
   type WhiteboardSnapshot,
@@ -23,49 +20,9 @@ import {
   getSharedConferenceWhiteboardCanvas,
   renderWhiteboardToContext
 } from './WhiteboardCanvas.js';
-
-interface StickyNoteTextareaProps {
-  stickyId: string;
-  text: string;
-  onChangeText: (nextText: string) => void;
-}
-
-function StickyNoteTextarea({
-  stickyId,
-  text,
-  onChangeText
-}: StickyNoteTextareaProps): React.JSX.Element {
-  const [draftText, setDraftText] = useState(text);
-
-  useEffect(() => {
-    setDraftText(text);
-  }, [text]);
-
-  return (
-    <textarea
-      aria-label="Sticky note text"
-      data-testid={`whiteboard-sticky-input-${stickyId}`}
-      value={draftText}
-      placeholder="Write a note..."
-      onChange={(e) => {
-        const next = e.target.value;
-        setDraftText(next);
-        onChangeText(next);
-      }}
-      rows={3}
-      style={{
-        width: '100%',
-        border: 'none',
-        background: 'transparent',
-        color: '#0f172a',
-        fontSize: '12px',
-        fontWeight: 600,
-        resize: 'none',
-        outline: 'none'
-      }}
-    />
-  );
-}
+import { WhiteboardToolbar } from './WhiteboardToolbar.js';
+import { WhiteboardStickyCard } from './WhiteboardStickyCard.js';
+import { WhiteboardClearModal } from './WhiteboardClearModal.js';
 
 export interface WhiteboardOverlayProps {
   isOpen: boolean;
@@ -367,176 +324,23 @@ export function WhiteboardOverlay({
           gap: '12px'
         }}
       >
-        {/* Top Toolbar Header */}
-        <div
-          className="whiteboard-toolbar"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            background: '#f1f5f9',
-            padding: '10px 14px',
-            borderRadius: '12px',
-            border: '2px solid #cbd5e1'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <strong style={{ color: '#0f172a', fontSize: '1rem' }}>
-              🖍️ Conference Room Whiteboard
-            </strong>
-          </div>
-
-          {/* Freehand Marker Palette */}
-          <div
-            role="group"
-            aria-label="Marker colors"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-          >
-            {WHITEBOARD_MARKER_PALETTE.map((marker) => {
-              const selected = activeTool === 'marker' && activeColor === marker.color;
-              return (
-                <button
-                  key={marker.color}
-                  type="button"
-                  className="game-btn game-btn-xs"
-                  aria-label={marker.label}
-                  aria-pressed={selected}
-                  data-testid={`whiteboard-color-${marker.color}`}
-                  onClick={() => selectMarkerColor(marker.color)}
-                  style={{
-                    background: marker.color,
-                    color: '#ffffff',
-                    border: selected ? '3px solid #facc15' : '2px solid #ffffff',
-                    borderRadius: '8px',
-                    padding: '4px 10px',
-                    fontWeight: 700
-                  }}
-                >
-                  {marker.label.split(' ')[0]}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Stroke Widths */}
-          <div
-            role="group"
-            aria-label="Stroke width"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-          >
-            {WHITEBOARD_STROKE_WIDTH_SPECS.map((spec) => {
-              const selected = activeWidth === spec.width;
-              return (
-                <button
-                  key={spec.width}
-                  type="button"
-                  className={`game-btn game-btn-xs ${selected ? 'game-btn-primary' : 'game-btn-secondary'}`}
-                  aria-pressed={selected}
-                  data-testid={`whiteboard-width-${spec.width}`}
-                  onClick={() => selectStrokeWidth(spec.width)}
-                >
-                  {spec.label} ({spec.width}px)
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Eraser & Sticky Note Tools */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <button
-              type="button"
-              className={`game-btn game-btn-xs ${activeTool === 'eraser' ? 'game-btn-primary' : 'game-btn-secondary'}`}
-              aria-pressed={activeTool === 'eraser'}
-              data-testid="whiteboard-tool-eraser"
-              onClick={() => selectTool('eraser')}
-            >
-              🧽 Felt Eraser
-            </button>
-
-            <button
-              type="button"
-              className={`game-btn game-btn-xs ${activeTool === 'sticky' ? 'game-btn-primary' : 'game-btn-secondary'}`}
-              aria-pressed={activeTool === 'sticky'}
-              data-testid="whiteboard-tool-sticky"
-              onClick={() => selectTool('sticky')}
-            >
-              📝 Sticky Mode
-            </button>
-
-            {WHITEBOARD_STICKY_PALETTE.map((stickySpec) => (
-              <button
-                key={stickySpec.color}
-                type="button"
-                className="game-btn game-btn-xs"
-                aria-label={`${stickySpec.label} Sticky`}
-                aria-pressed={activeStickyColor === stickySpec.color}
-                data-testid={`whiteboard-sticky-color-${stickySpec.color}`}
-                onClick={() => selectStickyColor(stickySpec.color)}
-                style={{
-                  background: stickySpec.color,
-                  color: '#0f172a',
-                  border:
-                    activeStickyColor === stickySpec.color
-                      ? '2px solid #0f172a'
-                      : '1px solid #94a3b8'
-                }}
-              >
-                +{stickySpec.label}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              className="game-btn game-btn-xs game-btn-secondary"
-              data-testid="whiteboard-add-sticky-btn"
-              onClick={() => handleAddSticky()}
-            >
-              ➕ Add Sticky Note
-            </button>
-          </div>
-
-          {/* Undo / Redo / Clear / Close Actions */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <button
-              type="button"
-              className="game-btn game-btn-xs game-btn-secondary"
-              data-testid="whiteboard-undo-btn"
-              disabled={!engine.canUndo()}
-              onClick={handleUndo}
-              title="Undo (Ctrl+Z)"
-            >
-              ↩ Undo
-            </button>
-            <button
-              type="button"
-              className="game-btn game-btn-xs game-btn-secondary"
-              data-testid="whiteboard-redo-btn"
-              disabled={!engine.canRedo()}
-              onClick={handleRedo}
-              title="Redo (Ctrl+Y)"
-            >
-              ↪ Redo
-            </button>
-            <button
-              type="button"
-              className="game-btn game-btn-xs game-btn-danger"
-              data-testid="whiteboard-clear-btn"
-              onClick={() => setConfirmClearOpen(true)}
-            >
-              🗑️ Clear Board
-            </button>
-            <button
-              type="button"
-              className="game-btn game-btn-xs game-btn-secondary"
-              data-testid="whiteboard-close-btn"
-              onClick={onClose}
-            >
-              ✕ Close [Esc]
-            </button>
-          </div>
-        </div>
+        <WhiteboardToolbar
+          activeTool={activeTool}
+          activeColor={activeColor}
+          activeWidth={activeWidth}
+          activeStickyColor={activeStickyColor}
+          canUndo={engine.canUndo()}
+          canRedo={engine.canRedo()}
+          onSelectTool={selectTool}
+          onSelectMarkerColor={selectMarkerColor}
+          onSelectStrokeWidth={selectStrokeWidth}
+          onSelectStickyColor={selectStickyColor}
+          onAddSticky={() => handleAddSticky()}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          onRequestClear={() => setConfirmClearOpen(true)}
+          onClose={onClose}
+        />
 
         {/* 1024×512 Interactive Dry-Erase Board Surface + Sticky Notes Overlay */}
         <div
@@ -577,121 +381,36 @@ export function WhiteboardOverlay({
 
           {/* Interactive Draggable Pastel Sticky Notes */}
           {snapshot.stickies.map((sticky) => (
-            <div
+            <WhiteboardStickyCard
               key={sticky.id}
-              className="whiteboard-sticky-card"
-              data-testid={`whiteboard-sticky-${sticky.id}`}
-              data-sticky-color={sticky.color}
-              style={{
-                position: 'absolute',
-                left: `${(sticky.x / WHITEBOARD_CANVAS_RESOLUTION.width) * 100}%`,
-                top: `${(sticky.y / WHITEBOARD_CANVAS_RESOLUTION.height) * 100}%`,
-                width: '148px',
-                minHeight: '104px',
-                background: sticky.color,
-                border: '2px solid rgba(15, 23, 42, 0.25)',
-                borderRadius: '6px',
-                boxShadow: '2px 4px 10px rgba(15, 23, 42, 0.18)',
-                display: 'flex',
-                flexDirection: 'column',
-                padding: '6px'
+              sticky={sticky}
+              onStartDrag={(clientX, clientY, targetSticky) => {
+                const pt = resolveCanvasCoordinates(clientX, clientY);
+                draggingStickyRef.current = {
+                  id: targetSticky.id,
+                  offsetX: pt.x - targetSticky.x,
+                  offsetY: pt.y - targetSticky.y
+                };
               }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'grab',
-                  marginBottom: '4px',
-                  fontSize: '11px',
-                  color: '#334155',
-                  fontWeight: 700
-                }}
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  const pt = resolveCanvasCoordinates(e.clientX, e.clientY);
-                  draggingStickyRef.current = {
-                    id: sticky.id,
-                    offsetX: pt.x - sticky.x,
-                    offsetY: pt.y - sticky.y
-                  };
-                }}
-              >
-                <span>📌 Note</span>
-                <button
-                  type="button"
-                  aria-label="Delete sticky note"
-                  data-testid={`whiteboard-sticky-delete-${sticky.id}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    engine.removeSticky(sticky.id);
-                  }}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontWeight: 700,
-                    color: '#475569'
-                  }}
-                >
-                  ✕
-                </button>
-              </div>
-              <StickyNoteTextarea
-                stickyId={sticky.id}
-                text={sticky.text}
-                onChangeText={(nextText) => {
-                  engine.updateStickyText(sticky.id, nextText);
-                }}
-              />
-            </div>
+              onChangeText={(stickyId, nextText) => {
+                engine.updateStickyText(stickyId, nextText);
+              }}
+              onDelete={(stickyId) => {
+                engine.removeSticky(stickyId);
+              }}
+            />
           ))}
         </div>
 
         {/* Clear Board Confirmation Modal */}
         {confirmClearOpen && (
-          <div
-            className="whiteboard-clear-confirm-modal"
-            data-testid="whiteboard-clear-confirm-modal"
-            role="alertdialog"
-            aria-label="Confirm Clear Whiteboard"
-            style={{
-              background: '#fff1f2',
-              border: '2px solid #fda4af',
-              borderRadius: '10px',
-              padding: '10px 16px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px'
+          <WhiteboardClearModal
+            onConfirm={() => {
+              engine.clear();
+              setConfirmClearOpen(false);
             }}
-          >
-            <span style={{ color: '#881337', fontWeight: 700, fontSize: '0.9rem' }}>
-              ⚠️ Clear all strokes and sticky notes from the Conference Whiteboard?
-            </span>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                className="game-btn game-btn-xs game-btn-danger"
-                data-testid="whiteboard-clear-confirm-btn"
-                onClick={() => {
-                  engine.clear();
-                  setConfirmClearOpen(false);
-                }}
-              >
-                Confirm Clear
-              </button>
-              <button
-                type="button"
-                className="game-btn game-btn-xs game-btn-secondary"
-                data-testid="whiteboard-clear-cancel-btn"
-                onClick={() => setConfirmClearOpen(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
+            onCancel={() => setConfirmClearOpen(false)}
+          />
         )}
       </div>
     </div>
