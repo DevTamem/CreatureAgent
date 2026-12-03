@@ -799,7 +799,18 @@ function BlobShadow({
 }
 
 const CLOCK_FACE = new THREE.CylinderGeometry(0.28, 0.28, 0.05, 20);
-const BOOK_COLORS = ['#e76f51', '#2a9d8f', '#e9c46a', '#8ab17d', '#9d4edd', '#4cc9f0'];
+const BOOK_COLORS = [
+  '#d96b43', // terracotta
+  '#2a9d8f', // teal
+  '#e9c46a', // warm mustard
+  '#6b9080', // sage
+  '#4a5759', // slate
+  '#bc4749', // crimson
+  '#5e548e', // plum
+  '#f4f1de' // cream
+];
+const BOOKCASE_DARK_BACK = '#4a3222';
+const BOOKCASE_PLINTH = '#6f4528';
 
 /** Wall clock whose hands show the real local time (updated at most once per second). */
 export function WallClock({ position }: { position: [number, number, number] }): React.JSX.Element {
@@ -841,30 +852,266 @@ export function WallClock({ position }: { position: [number, number, number] }):
   );
 }
 
-/** Cozy bookshelf along the east wall; solid box collider keeps collision fidelity simple. */
+interface ShelfBookSpec {
+  z: number;
+  w: number; // thickness along Z
+  h: number; // height along Y
+  d: number; // depth along X
+  color: string;
+  leanX?: number; // tilt in radians around X (leans along Z)
+}
+
+interface ShelfStackSpec {
+  z: number;
+  books: readonly { w: number; d: number; h: number; color: string; yaw?: number }[];
+}
+
+function ShelfBookRow({
+  surfaceY,
+  books
+}: {
+  surfaceY: number;
+  books: readonly ShelfBookSpec[];
+}): React.JSX.Element {
+  return (
+    <>
+      {books.map((b, idx) => (
+        <mesh
+          key={idx}
+          position={[0.02 + (0.24 - b.d) * 0.4, surfaceY + b.h / 2, b.z]}
+          rotation={[b.leanX ?? 0, 0, 0]}
+          receiveShadow
+        >
+          <boxGeometry args={[b.d, b.h, b.w]} />
+          <ToonMaterial color={b.color} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+function ShelfBookStack({
+  surfaceY,
+  stack
+}: {
+  surfaceY: number;
+  stack: ShelfStackSpec;
+}): React.JSX.Element {
+  let yCursor = surfaceY;
+  return (
+    <>
+      {stack.books.map((b, idx) => {
+        const yCenter = yCursor + b.h / 2;
+        yCursor += b.h;
+        return (
+          <mesh
+            key={idx}
+            position={[0.01, yCenter, stack.z]}
+            rotation={[0, b.yaw ?? 0, 0]}
+            receiveShadow
+          >
+            <boxGeometry args={[b.d, b.h, b.w]} />
+            <ToonMaterial color={b.color} />
+          </mesh>
+        );
+      })}
+    </>
+  );
+}
+
+function MiniSucculent({ position }: { position: [number, number, number] }): React.JSX.Element {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.045, 0]}>
+        <cylinderGeometry args={[0.052, 0.038, 0.09, 10]} />
+        <ToonMaterial color="#e07a5f" />
+      </mesh>
+      <mesh position={[0, 0.105, 0]}>
+        <sphereGeometry args={[0.045, 8, 8]} />
+        <ToonMaterial color={PALETTE.plantLeaf} />
+      </mesh>
+      <mesh position={[0.025, 0.095, 0.025]}>
+        <sphereGeometry args={[0.028, 8, 8]} />
+        <ToonMaterial color="#74c69d" />
+      </mesh>
+      <mesh position={[-0.022, 0.095, -0.02]}>
+        <sphereGeometry args={[0.026, 8, 8]} />
+        <ToonMaterial color="#40916c" />
+      </mesh>
+    </group>
+  );
+}
+
+function ShelfStorageBin({ position }: { position: [number, number, number] }): React.JSX.Element {
+  return (
+    <group position={position}>
+      <Box rounded size={[0.28, 0.22, 0.36]} position={[0, 0.11, 0]} color="#c9ada7" shadow={false} />
+      <Box size={[0.02, 0.03, 0.12]} position={[-0.145, 0.14, 0]} color={BOOKCASE_PLINTH} shadow={false} />
+    </group>
+  );
+}
+
+function ShelfFramedPhoto({ position }: { position: [number, number, number] }): React.JSX.Element {
+  return (
+    <group position={position} rotation={[0, 0.25, -0.08]}>
+      <Box rounded size={[0.025, 0.18, 0.14]} position={[0, 0.09, 0]} color={BOOKCASE_PLINTH} shadow={false} />
+      <Box size={[0.01, 0.13, 0.095]} position={[-0.012, 0.09, 0]} color="#f4f1de" shadow={false} />
+      <Box size={[0.012, 0.06, 0.06]} position={[-0.014, 0.08, 0]} color="#8ecae6" shadow={false} />
+    </group>
+  );
+}
+
+function ShelfTrophyGlobe({ position }: { position: [number, number, number] }): React.JSX.Element {
+  return (
+    <group position={position}>
+      <mesh position={[0, 0.02, 0]}>
+        <cylinderGeometry args={[0.045, 0.055, 0.04, 10]} />
+        <ToonMaterial color={BOOKCASE_PLINTH} />
+      </mesh>
+      <mesh position={[0, 0.055, 0]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.04, 8]} />
+        <ToonMaterial color="#e9c46a" />
+      </mesh>
+      <mesh position={[0, 0.115, 0]}>
+        <sphereGeometry args={[0.065, 12, 12]} />
+        <ToonMaterial color="#4ea8de" />
+      </mesh>
+    </group>
+  );
+}
+
+/** Cozy framed bookshelf flush against the east wall with warm under-shelf lighting and varied clutter. */
 export function Bookshelf(): React.JSX.Element {
   const [dx, dy, dz] = BOOKSHELF.size;
-  const shelves = [0.25, 0.75, 1.25, 1.75];
+  // Shelf center Ys in local coords (dy = 2.0 -> -1.0 is floor, +1.0 is top).
+  const baseDeckY = -0.88;
+  const shelfYs = [-0.42, 0.04, 0.5];
+  const ledYs = [0.945, 0.472, 0.012, -0.448];
+
   return (
     <RigidBody type="fixed" position={BOOKSHELF.position} colliders={false} name={BOOKSHELF.id}>
       <CuboidCollider args={[dx / 2, dy / 2, dz / 2]} collisionGroups={WORLD_GROUPS} />
-      <Box rounded size={[dx, dy, 0.05]} position={[0, 0, -dz / 2 + 0.025]} color={PALETTE.desk} />
-      <Box rounded size={[dx, dy, 0.05]} position={[0, 0, dz / 2 - 0.025]} color={PALETTE.desk} />
-      <Box rounded size={[dx * 0.2, dy, dz]} position={[dx * 0.4, 0, 0]} color={PALETTE.desk} />
-      {shelves.map((y, row) => (
+
+      {/* Darker recessed back panel */}
+      <Box size={[0.03, dy - 0.06, dz - 0.06]} position={[dx / 2 - 0.015, 0, 0]} color={BOOKCASE_DARK_BACK} />
+
+      {/* Recessed base plinth / kickplate */}
+      <Box size={[dx - 0.05, 0.1, dz - 0.06]} position={[0.015, -dy / 2 + 0.05, 0]} color={BOOKCASE_PLINTH} />
+
+      {/* Left, right, and center vertical frame stiles */}
+      <Box rounded size={[dx, dy - 0.04, 0.06]} position={[0, 0, -dz / 2 + 0.03]} color={PALETTE.desk} />
+      <Box rounded size={[dx, dy - 0.04, 0.06]} position={[0, 0, dz / 2 - 0.03]} color={PALETTE.desk} />
+      <Box rounded size={[dx - 0.04, dy - 0.16, 0.045]} position={[0.01, 0.04, 0]} color={PALETTE.desk} />
+
+      {/* Top crown cap */}
+      <Box rounded size={[dx + 0.04, 0.06, dz + 0.06]} position={[-0.01, dy / 2 - 0.03, 0]} color={PALETTE.deskTop} />
+
+      {/* Bottom deck + 3 interior shelves */}
+      {[baseDeckY, ...shelfYs].map((y) => (
+        <Box
+          key={y}
+          rounded
+          size={[dx - 0.02, 0.04, dz - 0.08]}
+          position={[-0.005, y, 0]}
+          color={PALETTE.deskTop}
+        />
+      ))}
+
+      {/* Warm under-shelf LED accent strips + subtle warm fill light */}
+      {ledYs.map((y) => (
         <React.Fragment key={y}>
-          <Box rounded size={[dx, 0.04, dz]} position={[0, y - dy / 2, 0]} color={PALETTE.deskTop} />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Box
-              key={i}
-              size={[0.22, 0.34, 0.1]}
-              position={[-0.04, y - dy / 2 + 0.2, -dz / 2 + 0.25 + i * 0.36]}
-              color={BOOK_COLORS[(i + row * 2) % BOOK_COLORS.length]!}
-              shadow={false}
-            />
-          ))}
+          <mesh position={[-dx / 2 + 0.06, y, -dz / 4]}>
+            <boxGeometry args={[0.018, 0.01, dz / 2 - 0.12]} />
+            <meshStandardMaterial color="#ffe5b4" emissive="#ffc971" emissiveIntensity={1.5} toneMapped={false} />
+          </mesh>
+          <mesh position={[-dx / 2 + 0.06, y, dz / 4]}>
+            <boxGeometry args={[0.018, 0.01, dz / 2 - 0.12]} />
+            <meshStandardMaterial color="#ffe5b4" emissive="#ffc971" emissiveIntensity={1.5} toneMapped={false} />
+          </mesh>
         </React.Fragment>
       ))}
+      <pointLight position={[-0.45, 0.15, 0]} color="#ffd28a" intensity={0.45} distance={2.8} decay={2} />
+
+      {/* Top shelf (y = 0.52 surface): books + leaning book + globe + succulent */}
+      <ShelfBookRow
+        surfaceY={0.52}
+        books={[
+          { z: -0.82, w: 0.055, h: 0.31, d: 0.22, color: BOOK_COLORS[0]! },
+          { z: -0.75, w: 0.045, h: 0.27, d: 0.2, color: BOOK_COLORS[7]! },
+          { z: -0.69, w: 0.06, h: 0.33, d: 0.23, color: BOOK_COLORS[1]! },
+          { z: -0.61, w: 0.048, h: 0.26, d: 0.2, color: BOOK_COLORS[2]! },
+          { z: -0.51, w: 0.05, h: 0.28, d: 0.21, color: BOOK_COLORS[4]!, leanX: -0.22 },
+          { z: 0.56, w: 0.06, h: 0.3, d: 0.22, color: BOOK_COLORS[5]! },
+          { z: 0.63, w: 0.045, h: 0.25, d: 0.2, color: BOOK_COLORS[3]! },
+          { z: 0.7, w: 0.055, h: 0.32, d: 0.22, color: BOOK_COLORS[6]! }
+        ]}
+      />
+      <MiniSucculent position={[-0.02, 0.52, -0.22]} />
+      <ShelfTrophyGlobe position={[0, 0.52, 0.24]} />
+
+      {/* Upper-mid shelf (y = 0.06 surface): horizontal stack + framed photo + books */}
+      <ShelfBookStack
+        surfaceY={0.06}
+        stack={{
+          z: -0.68,
+          books: [
+            { w: 0.24, d: 0.19, h: 0.045, color: BOOK_COLORS[1]!, yaw: 0.04 },
+            { w: 0.21, d: 0.17, h: 0.04, color: BOOK_COLORS[7]!, yaw: -0.06 },
+            { w: 0.18, d: 0.15, h: 0.038, color: BOOK_COLORS[0]!, yaw: 0.03 }
+          ]
+        }}
+      />
+      <ShelfFramedPhoto position={[0.02, 0.06, -0.24]} />
+      <ShelfBookRow
+        surfaceY={0.06}
+        books={[
+          { z: 0.18, w: 0.05, h: 0.29, d: 0.22, color: BOOK_COLORS[2]! },
+          { z: 0.24, w: 0.06, h: 0.32, d: 0.23, color: BOOK_COLORS[4]! },
+          { z: 0.31, w: 0.045, h: 0.24, d: 0.2, color: BOOK_COLORS[5]! },
+          { z: 0.38, w: 0.055, h: 0.28, d: 0.21, color: BOOK_COLORS[3]! },
+          { z: 0.47, w: 0.045, h: 0.26, d: 0.2, color: BOOK_COLORS[7]!, leanX: -0.24 }
+        ]}
+      />
+      <MiniSucculent position={[-0.02, 0.06, 0.78]} />
+
+      {/* Lower-mid shelf (y = -0.40 surface): dense books + small stack */}
+      <ShelfBookRow
+        surfaceY={-0.4}
+        books={[
+          { z: -0.84, w: 0.05, h: 0.3, d: 0.22, color: BOOK_COLORS[6]! },
+          { z: -0.78, w: 0.055, h: 0.33, d: 0.23, color: BOOK_COLORS[0]! },
+          { z: -0.71, w: 0.045, h: 0.27, d: 0.2, color: BOOK_COLORS[1]! },
+          { z: -0.64, w: 0.06, h: 0.31, d: 0.22, color: BOOK_COLORS[7]! },
+          { z: -0.57, w: 0.045, h: 0.25, d: 0.2, color: BOOK_COLORS[2]! },
+          { z: -0.49, w: 0.05, h: 0.29, d: 0.21, color: BOOK_COLORS[3]!, leanX: -0.18 },
+          { z: 0.18, w: 0.055, h: 0.32, d: 0.22, color: BOOK_COLORS[5]! },
+          { z: 0.25, w: 0.048, h: 0.28, d: 0.21, color: BOOK_COLORS[4]! },
+          { z: 0.32, w: 0.052, h: 0.3, d: 0.22, color: BOOK_COLORS[2]! }
+        ]}
+      />
+      <ShelfBookStack
+        surfaceY={-0.4}
+        stack={{
+          z: 0.68,
+          books: [
+            { w: 0.25, d: 0.2, h: 0.05, color: BOOK_COLORS[4]!, yaw: -0.04 },
+            { w: 0.22, d: 0.18, h: 0.042, color: BOOK_COLORS[2]!, yaw: 0.05 }
+          ]
+        }}
+      />
+
+      {/* Bottom deck (y = -0.86 surface): woven storage bins + oversized art books */}
+      <ShelfStorageBin position={[0, -0.86, -0.62]} />
+      <ShelfBookRow
+        surfaceY={-0.86}
+        books={[
+          { z: -0.22, w: 0.065, h: 0.34, d: 0.24, color: BOOK_COLORS[0]! },
+          { z: -0.14, w: 0.055, h: 0.32, d: 0.23, color: BOOK_COLORS[1]! },
+          { z: 0.18, w: 0.06, h: 0.33, d: 0.24, color: BOOK_COLORS[6]! },
+          { z: 0.26, w: 0.05, h: 0.29, d: 0.22, color: BOOK_COLORS[7]! }
+        ]}
+      />
+      <ShelfStorageBin position={[0, -0.86, 0.66]} />
     </RigidBody>
   );
 }

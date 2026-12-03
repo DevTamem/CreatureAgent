@@ -564,7 +564,7 @@ export const PLANTERS: readonly PlanterDef[] = [
 /** East-wall bookshelf (solid box collider); size is full extents (x depth, y height, z width). */
 export const BOOKSHELF = {
   id: 'bookshelf-east',
-  position: [6.55, 1.0, -0.5] as Vec3,
+  position: [6.8, 1.0, -0.5] as Vec3,
   size: [0.4, 2.0, 2.0] as Vec3
 } as const;
 
