@@ -18,20 +18,21 @@
 [![Tests Status](https://img.shields.io/badge/Vitest-81%20Test%20Suites-729B1B?style=flat-square&logo=vitest&logoColor=white)](#-verification--quality-gates)
 [![Phase Status](https://img.shields.io/badge/Phases%2000--21%20Complete-100%25%20Verified-brightgreen?style=flat-square&logo=target)](#-project-status--future-evolution-notice)
 [![Security Hardened](https://img.shields.io/badge/Security-Hardened%20(Localhost%20Only)-blue?style=flat-square&logo=shield)](#-security-boundaries--hardening)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen.svg?style=flat-square)](#-future-improvements--roadmap)
 
 <br/>
 
 **A local-first, playable full-screen 3D AI office with animated first-person cartoon hands and a unified cel-shaded low-poly aesthetic.**<br/>
-*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, customize their outfits and desk accessories in real time, pet the autonomous cartoon office cat, play Neon Snake & Pixel Breaker on the breakroom arcade machines, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, cycle conference presentations, watch multi-channel TV with CCTV surveillance, and watch real-time ConPTY CLI terminal output rendered directly onto 3D workstation monitors.*
+*Explore an expanded 5-zone office facility, walk up to AI creatures at their desks, customize their outfits and desk accessories in real time, pet the autonomous cartoon office cat, play Neon Snake & Pixel Breaker on the breakroom arcade machines, grab snacks from the vending machine for a Sugar Rush boost, interact with contextual pointing animations, draw on the interactive conference whiteboard, lounge on the outdoor rooftop garden patio, experience room-aware acoustic zone dampening, brew espresso for speed boosts, control and cycle conference presentations via the speakerphone and ceiling projector, watch multi-channel TV with CCTV surveillance, and watch real-time ConPTY CLI terminal output rendered directly onto 3D workstation monitors.*
 
 <br/>
 
-<!-- Hero Gameplay & UI Preview Placeholder -->
+<!-- Hero Gameplay & UI Preview Placeholder (uncomment once assets/demo-office-gameplay.gif is added)
 <p align="center">
   <img src="assets/demo-office-gameplay.gif" alt="AI Creature Office - 3D Gameplay & Live ConPTY Terminal Demonstration" width="780" />
 </p>
+-->
 
 [🎮 Controls](#-controls-quick-reference) • [🚀 Quickstart](#-quickstart-guide) • [✨ Features](#-features--core-capabilities) • [🏗️ Architecture](#️-architecture--data-flow) • [🔌 API Reference](#-api--socketio-specification) • [🔮 Future Roadmap](#-future-improvements--roadmap)
 
@@ -43,7 +44,7 @@
 > ### 🔮 Project Status & Evolution Notice
 > **All core MVP and facility/personalization phases (P00 through P21) plus the Autonomous Office Cat Pet are 100% implemented and verified.**
 > 
-> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors), an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule, a **Unified Cel-Shaded Cartoon Visual Overhaul** (`toonStyle.tsx` with 2-tone gradient shading, `#3a332c` ink outlines, `SoftBoxGeometry` rounded edges, smooth rounded first-person hands, and an upgraded bookshelf), **2 Playable Breakroom Arcade Machines** (**Neon Snake** & **Pixel Breaker**), **Live CLI Terminal Rendering on 3D Workstation Monitors** (`TerminalStreamStore` + `liveTerminalTexture.ts`), **AI Model & Reasoning Effort Selection**, **Office-Wide RGB Perimeter Lights & Lo-Fi Speakers**, a **PIN-Protected Server Room with NOC Monitor Wall & Cooling Controls**, and **Custom Whiteboard Marker Colors**.
+> **Phase 21 (Creature Personalization & Desk Accessories)** adds full 3D creature wearables (headwear, eyewear, neckwear, handhelds) with an interactive 3D turntable Wardrobe, customizable desk plants, toys, mechanical keyboards, wall posters, and 3D sticky notes synced in real time over Socket.IO and SQLite. Recent updates also introduce **Dynamic Workstation Lock Screens** (7 procedural themes with live local clock/date on idle monitors), an **Autonomous Cartoon Office Cat & Cat House** with multi-room roaming, `[E]` petting with heart particles, and a 12:00 AM–7:00 AM sleep schedule, a **Unified Cel-Shaded Cartoon Visual Overhaul** (`toonStyle.tsx` with 2-tone gradient shading, `#3a332c` ink outlines, `SoftBoxGeometry` rounded edges, smooth rounded first-person hands, and an upgraded bookshelf), **2 Playable Breakroom Arcade Machines** (**Neon Snake** & **Pixel Breaker**), a **Breakroom Snack & Drink Vending Machine** (20-second `+15%` Sugar Rush buff) with a glowing `"CAFE"` neon sign, **Conference Room Upgrades** (interactive speakerphone projector power toggle, ceiling-mounted projector with light beam, potted corner plants, and tabletop laptops/notebooks/water tray), **Live CLI Terminal Rendering on 3D Workstation Monitors** (`TerminalStreamStore` + `liveTerminalTexture.ts`), **AI Model & Reasoning Effort Selection**, **Office-Wide RGB Perimeter Lights & Lo-Fi Speakers**, a **PIN-Protected Server Room with NOC Monitor Wall & Cooling Controls**, and **Custom Whiteboard Marker Colors**.
 > 
 > Check out the [🔮 Future Improvements & Roadmap](#-future-improvements--roadmap) section to see upcoming ideas such as multi-agent team swarms, additional CLI profiles (Claude Code, Codex), and persistent replay scrubbers. Feedback, ideas, and contributions are warmly welcomed!
 
@@ -173,10 +174,11 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 <summary><b>4. In-World Workstation Computer Terminals</b> <i>(Click to expand)</i></summary>
 <br/>
 
-<!-- Terminal Demo Media Placeholder -->
+<!-- Terminal Demo Media Placeholder (uncomment once assets/terminal-session.gif is added)
 <p align="center">
   <img src="assets/terminal-session.gif" alt="Interactive In-World ConPTY Terminal Session Demo" width="680" />
 </p>
+-->
 
 | Terminal Capability | Architecture & Safeguards |
 |---|---|
@@ -193,15 +195,16 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 <summary><b>5. Desk-Side Hiring, Customization & Safe Reassignment</b> <i>(Click to expand)</i></summary>
 <br/>
 
-<!-- Hiring Studio Media Placeholder -->
+<!-- Hiring Studio Media Placeholder (uncomment once assets/creature-customizer.png is added)
 <p align="center">
   <img src="assets/creature-customizer.png" alt="Creature Hiring & Customization Studio Demo" width="680" />
 </p>
+-->
 
 | Recruitment Feature | Specification & Safety Guardrails |
 |---|---|
 | **In-World Recruitment** | Press `[E]` on any unoccupied desk to open the Creature Hiring Studio pre-selected to that desk. |
-| **Strict Catalog Validation** | Species, color variants, and tool profiles are validated against `CREATURE_SPECIES_CATALOG` (`shared/src/creatures/species.ts`), rejecting arbitrary file paths or malformed configurations. |
+| **Strict Catalog Validation** | Species, color variants, and tool profiles are validated against `CREATURE_SPECIES_CATALOG` (`shared/src/schemas/agent.ts`), rejecting arbitrary file paths or malformed configurations. |
 | **Safe Archival & Displacement Guards** | If you reassign or archive an agent currently running a task, the system requires explicit user confirmation, halts running processes cleanly, and reconciles interrupted tasks to prevent orphaned OS processes. |
 
 </details>
@@ -210,10 +213,11 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 <summary><b>6. Task Board, Prompt Preview & Confirmation Gate</b> <i>(Click to expand)</i></summary>
 <br/>
 
-<!-- Task Board Media Placeholder -->
+<!-- Task Board Media Placeholder (uncomment once assets/task-board.png is added)
 <p align="center">
   <img src="assets/task-board.png" alt="Interactive Task Kanban Board and Prompt Preview Gate" width="680" />
 </p>
+-->
 
 | Task Management System | Execution Pipeline & Quality Checks |
 |---|---|
@@ -228,10 +232,11 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 <summary><b>7. Optional GitHub Issues & PR Integration</b> <i>(Click to expand)</i></summary>
 <br/>
 
-<!-- GitHub Integration Media Placeholder -->
+<!-- GitHub Integration Media Placeholder (uncomment once assets/github-integration.png is added)
 <p align="center">
   <img src="assets/github-integration.png" alt="GitHub Issues and Pull Requests Workspace Integration" width="680" />
 </p>
+-->
 
 | GitHub Feature | Security Model & Mechanics |
 |---|---|
@@ -326,7 +331,8 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | **Real-Time Host Metrics API** | `GET /api/system/metrics` gathers authoritative host CPU load, process RSS memory, SQLite database disk size, active agent processes, and DB row counts. |
 | **42U Server Racks with Blade LEDs** | 3 physical server racks in the Server Room featuring instanced front blade LEDs that animate in real time: 🟢 green for normal activity, 🟡 amber during active agent builds/tasks, and 🔴 red on task failure. |
 | **Interactive Retro CRT Console** | Walk up to the server terminal (`server-terminal-1`) and press `[E]` to slide open the live retro green CRT diagnostic dashboard. |
-| **Interactive Conference Projector** | 16:9 west-wall conference presentation display (`projector-screen-1`) rendered via Drei `<Html transform>`. Press `[E]` to cycle live presentation slides: **[PR Dashboard]** ➔ **[Active Swarm Tasks]** ➔ **[Backend Diagnostics]**. |
+| **Interactive Conference Projector & Speakerphone** | 16:9 west-wall conference presentation display (`projector-screen-1`) rendered via Drei `<Html transform>` and illuminated by a ceiling-mounted projector unit (`conference-ceiling-projector-1`) with a volumetric light cone. Press `[E]` at the screen to cycle live slides (**[PR Dashboard]** ➔ **[Active Swarm Tasks]** ➔ **[Backend Diagnostics]**), or press `[E]` on the tabletop speakerphone puck (`conference-speakerphone-1`) to toggle projector power on/off. |
+| **Conference Room Furnishings & Props** | Equipped with 3 tall potted corner plants (`conference-plant-nw`, `conference-plant-ne`, `conference-plant-se`, fiddle-leaf and snake plant variants with Rapier colliders) plus tabletop meeting props (water pitcher & tumblers tray, 3 laptops, and 2 spiral notebooks with pens). |
 
 </details>
 
@@ -336,10 +342,11 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 | Navigation & Idling System | Behavioral Mechanics |
 |---|---|
-| **20-Node A\* Waypoint Graph** | Pure-data waypoint topology (`NAV_GRAPH`) linking desks, doorways, conference chairs, and breakroom relaxation zones with collision-checked A* pathfinding. |
+| **25-Node A\* Waypoint Graph** | Pure-data waypoint topology (`NAV_NODES` in `navGraph.ts`) linking desks, doorways, conference chairs, breakroom relaxation zones, and outdoor patio waypoints with collision-checked A* pathfinding. |
 | **Autonomous State Machine** | Agents smoothly transition between states: `WORKING` at workstations, `TRANSITIONING` walking between rooms (with procedural leg/arm stride and walking wobble), `IDLE_BREAKROOM` lounging in beanbags with coffee mugs, and `MEETING` seated around the conference table. |
-| **Breakroom Espresso Bar** | Fully modeled breakroom featuring an interactable espresso machine (`breakroom-coffee-1`), ceramic mugs, water cooler, and comfy beanbags. |
+| **Breakroom Espresso Bar & Neon Sign** | Fully modeled breakroom featuring an interactable espresso machine (`breakroom-coffee-1`), glowing coffee-cup `"CAFE"` neon wall sign (`breakroom-neon-cafe`), ceramic mugs, water cooler, and comfy beanbags. |
 | **Caffeinated Speed Buff** | Press `[E]` at the espresso machine to trigger a procedural coffee brewing sound and gain a 30-second **Caffeinated Speed Buff** (`+20%` walk speed) accompanied by 3D anime speed trails and a HUD status indicator. |
+| **Snack & Drink Vending Machine (`Sugar Rush`)** | Retro-teal vending machine (`breakroom-vending-1`) along the Breakroom West wall stocked with 3 shelves of cans and snacks. Press `[E]` to dispense a random item (`Iced Matcha Can`, `Pixel Sea-Salt Chips`, `Sparkling Berry Soda`, or `Dark Choco Bar`) and gain a 20-second **Sugar Rush** walk speed boost (`+15%`, stackable with Caffeinated) with a HUD pill badge. |
 
 </details>
 
@@ -364,8 +371,8 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 | Whiteboard System | Technical Architecture & Features |
 |---|---|
-| **Stylized 3D Model & Placement** | Mounted on Conference Room East wall (`[-8.15, 1.6, 0.8]`, `2.8m × 1.4m × 0.08m`) facing West with brushed aluminum frame (`#94a3b8`), lower marker tray holding 3 colorful dry-erase pens and felt eraser block, and glossy dry-erase plane (`#f8fafc`). |
-| **Interactive Drawing Overlay** | Press `[E]` to slide open the full-screen cartoon HUD drawing interface (`WhiteboardOverlay.tsx`). Features 4 marker colors (Charcoal `#1e293b`, Blueprint Blue `#2563eb`, Emerald Green `#059669`, Coral Red `#dc2626`), 3 stroke widths (Fine `3px`, Medium `6px`, Bold `12px`), and radius-based felt eraser (`24px`). |
+| **Stylized 3D Model & Placement** | Mounted on Conference Room South wall (`[-13, 1.6, 2.35]`, `2.8m × 1.4m × 0.08m`) facing North toward the conference table with brushed aluminum frame (`#94a3b8`), lower marker tray holding 3 colorful dry-erase pens and felt eraser block, and glossy dry-erase plane (`#f8fafc`). |
+| **Interactive Drawing Overlay** | Press `[E]` to slide open the full-screen cartoon HUD drawing interface (`WhiteboardOverlay.tsx` + `WhiteboardToolbar.tsx`). Features 4 preset marker colors (Charcoal `#1e293b`, Blueprint Blue `#2563eb`, Emerald Green `#059669`, Coral Red `#dc2626`) plus a custom color picker, 3 stroke widths (Fine `3px`, Medium `6px`, Bold `12px`), and radius-based felt eraser (`24px`). |
 | **Pastel Sticky Notes & Mind-Maps** | Draggable pastel sticky notes (Yellow `#fef08a`, Cyan `#bae6fd`, Pink `#fbcfe8`) with inline editable text for agile planning, sprint tasks, and architectural notes. |
 | **Dynamic Three.js Texture Mirroring** | Offscreen `1024×512` HTML5 2D `<canvas>` bound to Three.js `CanvasTexture` with `needsUpdate = true` throttled via `requestAnimationFrame` (capped at 60 FPS), updating the 3D in-game wall texture in real time. |
 | **Client-Side Persistence & Undo/Redo** | Serialized into browser `localStorage` (`creature_whiteboard_conference_v1`) with Zod schema validation (`WhiteboardSnapshotSchema`), corruption fallback, full 50-action undo/redo stack (`Ctrl+Z` / `Ctrl+Y`), and clear-board confirmation dialog. |
@@ -405,7 +412,7 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 
 | Navigation & Behavior | In-World Interaction & AI Mechanics |
 |---|---|
-| **Expanded Outdoor Nav Graph** | 20-node A* navigation graph extended with patio waypoints (`patio-entrance`, `patio-center`, `patio-table-west`, `patio-table-east`, `patio-railing-north`), complete with obstacle collision verification (`>= 0.8m` clearance) and smooth doorway corridor traversal. |
+| **Expanded Outdoor Nav Graph** | 25-node A* navigation graph (`NAV_NODES`) including 5 patio waypoints (`patio-entrance`, `patio-center`, `patio-table-west`, `patio-table-east`, `patio-railing-north`), complete with obstacle collision verification (`>= 0.8m` clearance) and smooth doorway corridor traversal. |
 | **Patio Break-Time Companion Slots** | Idle creatures walk out through `door-patio` to take breaks at outdoor companion slots (`patio-table-1`, `patio-table-2`, `patio-railing-1`) with relaxed leaning postures and animated coffee/tea mug accessories. |
 | **Contextual Outdoor Speech** | Creatures share situational dialogue bubbles while enjoying the rooftop ("Enjoying the fresh air...", "Nice day for an outdoor sprint review!", "The garden looks thriving today."). |
 
@@ -445,7 +452,7 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 |---|---|
 | **2-Tone Cel-Shaded Cartoon Rig** | Stylized low-poly cat (`CatModel.tsx`, `useToonGradient.ts`, `ToonPart.tsx`) with `<meshToonMaterial />` 2-step gradient map, `<Outlines />` in `#3a332c`, detached floating paws, articulated tail, and `OpenEyesGroup` / `ClosedEyesGroup`. |
 | **Corner Cat House & Collider** | Cozy A-frame `CatHouse` in the southwest corner of the main office with pastel mint cushion, nameplate, food/water bowl, and Rapier footprint collider (`CAT_HOUSE_CONFIG`). |
-| **24-Node Multi-Room Waypoint Graph** | Symmetric waypoint topology (`catNavigation.ts`) with doorway pass-through nodes and A* pathfinding (`findPath`) so the cat roams smoothly across all 5 office zones without clipping walls or furniture. |
+| **28-Node Multi-Room Waypoint Graph** | Symmetric waypoint topology (`catNavigation.ts`) with doorway pass-through nodes and A* pathfinding (`findPath`) so the cat roams smoothly across all 5 office zones without clipping walls or furniture. |
 | **Proximity Hysteresis & `[E]` Petting** | Pure FSM (`catFsm.ts`) with `2.6` / `4.2` unit proximity hysteresis: approaching makes the cat sit and track the player's head; pressing `[E]` triggers a `1.8s` `PETTING` reaction with happy closed eyes, squash-and-stretch bounce, faster tail wag, and floating heart particles (`CatParticles.tsx`). |
 | **Day/Night Sleep Schedule** | Synced to the office clock (`isSleepTime`): at **12:00 AM (`00:00`)** the cat walks to its Cat House and curls up (`SLEEPING`) with slow breathing and `Zzz` particles until **7:00 AM (`07:00`)** (and spawns asleep if loaded during sleep hours). Pressing `[E]` near a sleeping cat shows `"Shh... the cat is sleeping"` without waking it. |
 
@@ -502,7 +509,7 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 |---|---|---|
 | **Move Around** | `W`, `A`, `S`, `D` / Arrow Keys | Walks with procedural audio footsteps and natural hand bob/sway |
 | **Look Around** | Mouse Move | Engages pointer lock |
-| **Interact & Point** | `E` or Left Click | Raycasts up to 2.5m at desks, creatures, coffee machine, server console, projector, TV, or whiteboard; triggers hand pointing |
+| **Interact & Point** | `E` or Left Click | Raycasts up to 2.5m at desks, creatures, coffee machine, vending machine, arcade cabinets, server console, projector, speakerphone, TV, or whiteboard; triggers hand pointing |
 | **Pet Office Cat** | `E` near the office cat | Pets the cat when awake (hearts & happy bounce) or shows `"Shh... the cat is sleeping"` when asleep in its Cat House |
 | **Customize Wardrobe / Desk** | `E` at Desk / `👔 Wardrobe` | Opens Desk Decorator (`🎨 Customize Desk Decor`) or 3D Turntable Wardrobe in Agent Management & Hiring |
 | **Draw on Whiteboard** | `E` at Conference Whiteboard | Opens interactive 1024×512 whiteboard drawing overlay with markers, sticky notes, eraser, and undo/redo |
@@ -510,10 +517,12 @@ AI Creature Office replaces detached web dashboards with an embodied, immersive 
 | **Cycle TV Channel / Power** | `E` at Breakroom TV | Cycles channels (`[CCTV]` ➔ `[News]` ➔ `[Lo-Fi]` ➔ `[Standby]`) with 150ms static burst and tactile switch click |
 | **Tactical CCTV Monitor View** | Hold `E` (>240ms) at Breakroom TV | Opens enlarged 70% viewport security camera surveillance overlay |
 | **Brew Espresso (Speed Buff)** | `E` at Breakroom Coffee Bar | Triggers brewing sound and grants a 30-second `+20%` walk speed boost with 3D speed trails |
+| **Vending Machine (Sugar Rush)** | `E` at Breakroom Vending Machine | Dispenses a random snack or drink and grants a 20-second `+15%` walk speed boost (stacks with espresso) |
 | **Play Arcade Machines** | `E` at Breakroom Arcade | Opens Neon Snake or Pixel Breaker in `ArcadeOverlay` (`WASD`/Arrows to play, `Escape` to close) |
 | **Inspect Server Telemetry** | `E` at Server Console / NOC / Cooling | Opens retro CRT telemetry, NOC monitor wall, or cooling HVAC modal; unlock door via `E` at Server Keypad |
 | **Toggle RGB Lights & Speakers** | `E` at Wall Switches | Toggles office-wide RGB perimeter strip lighting (`rgb-switch`) or Main Office Lo-Fi speakers (`speaker-switch`) |
 | **Cycle Projector Slide** | `E` at Conference Projector | Cycles through live PR Dashboard, Active Swarms, and Diagnostics slides |
+| **Toggle Projector Power** | `E` at Conference Speakerphone | Toggles the Conference Room projector screen and ceiling light cone on or off |
 | **Toggle Dashboard & Settings** | `Tab` or `Escape` | Toggles the 2D command dashboard overlay; automatically releases or resumes pointer lock |
 | **Release Mouse / Close UI** | `Escape` | Closes terminal, modal dialog, or dashboard overlay; detaches terminal viewer cleanly |
 | **Re-engage Pointer Lock** | Click anywhere or press `Enter`/`Space` | Auto-focuses "Click to look around" prompt |
@@ -538,7 +547,6 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 | `server/` | Express REST API, SQLite database (WAL), Socket.IO server, process adapters |
 | `client/` | React 19 + Vite, Three.js / R3F / Rapier 3D world, xterm.js, Web Audio engine |
 | `docs/` | Backend reference, 3D conventions, CLI profiles, acceptance tests, demo script |
-| `phases/` | Comprehensive specifications for Phases 00 through 21 |
 
 <br/>
 
@@ -568,6 +576,7 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 │  │ • Breakroom Arcade (Snake/Breaker)│    │                                   │  │
 │  │ • Unified Cel-Shaded Toon Pipeline│    │                                   │  │
 │  │ • Interactive Props, Espresso & TV│    │                                   │  │
+│  │ • Vending Machine & Conf. Props   │    │                                   │  │
 │  │ • Slide-Over xterm.js Terminal    │    │                                   │  │
 │  └─────────────────┬─────────────────┘    └─────────────────┬─────────────────┘  │
 │                    └───────────────────────┬────────────────┘                    │
@@ -625,7 +634,7 @@ AI Creature Office is organized as a clean TypeScript npm workspace monorepo:
 | **REST API** | **Express** | `^5.3.0` | REST API routes for agents, desks, tasks, config, and GitHub |
 | **PTY Bridge** | **node-pty** | `^1.1.0` | Real OS pseudoterminal spawning with native Windows ConPTY support |
 | **Database** | **better-sqlite3** | `^13.0.3` | High-performance synchronous SQLite with WAL mode & migrations |
-| **Validation** | **Zod** | `^3.24.2` | Runtime type safety and schema validation across client, server, and shared |
+| **Validation** | **Zod** | `^3.24.2` (`shared`) / `^3.25.76` (`server`) | Runtime type safety and schema validation across client, server, and shared |
 | **Testing** | **Vitest** | `^5.0.4` | Lightning-fast unit, integration, and UI test execution across monorepo |
 | **Code Quality**| **ESLint** | `^9.20.1` | Flat config enforcing strict TypeScript quality across all workspaces |
 
@@ -715,11 +724,13 @@ All endpoints return JSON. Failed requests return a normalized error shape (`Api
 | `POST` | `/api/agents/:id/archive` | Archive creature (alias: `DELETE`) | Reconciles active task; halts running process |
 | `POST` | `/api/agents/:id/start` | Launch creature process | Enforces concurrency limit (`max: 4`) |
 | `POST` | `/api/agents/:id/stop` | Terminate running process | Sends `SIGTERM` / `SIGKILL` cleanup |
-| `POST` | `/api/agents/:id/stdin` | Send raw input to terminal | Max 4096 characters per request |
+| `POST` | `/api/agents/:id/stdin` | Send raw input to terminal (alias: `/input`) | Max 4096 characters per request |
 | `POST` | `/api/agents/:id/resize` | Resize terminal columns/rows | Values bounded between 1 and 500 |
 | `GET` | `/api/tasks` | List all tasks | Filterable by status and assigned agent |
 | `POST` | `/api/tasks` | Create a new task | Enters `backlog` state |
 | `GET` | `/api/tasks/:id` | Get task by ID | Full task lifecycle and attempt records |
+| `PUT` / `PATCH` | `/api/tasks/:id` | Update task fields/status | Validates status transitions and fields |
+| `DELETE` | `/api/tasks/:id` | Delete a task | Removes task record from SQLite |
 | `POST` | `/api/tasks/:id/assign` | Assign task to creature | Associates task with target agent |
 | `GET` | `/api/tasks/:id/preview-prompt` | Preview rendered prompt | Shows template substitutions before running |
 | `POST` | `/api/tasks/:id/confirm-prompt` | Confirm prompt for execution | Unlocks the execution safety gate |
@@ -729,6 +740,7 @@ All endpoints return JSON. Failed requests return a normalized error shape (`Api
 | `GET` | `/api/tasks/:id/attempts` | Get execution history | Persisted timestamps, exit codes, and errors |
 | `GET` | `/api/github/repositories` | List linked GitHub repos | Safe metadata; tokens held securely server-side |
 | `POST` | `/api/github/repositories` | Link a GitHub repository | Accepts `owner/repo` or HTTPS Git URLs |
+| `GET` | `/api/github/repositories/:id` | Get linked repository details | Returns repository metadata by ID |
 | `DELETE` | `/api/github/repositories/:id` | Unlink repository | Cleans up linked records |
 | `GET` | `/api/github/repositories/:id/issues` | Fetch open GitHub issues | TTL cached with manual refresh support |
 | `GET` | `/api/github/repositories/:id/pulls` | Fetch open Pull Requests | TTL cached with pagination |
@@ -745,19 +757,22 @@ The client and server maintain real-time synchronization over Socket.IO:
 
 | Event Name | Direction | Payload | Description |
 |---|---|---|---|
-| `state:snapshot` | Both | `OfficeStateSnapshot` | Full synchronized snapshot of all agents, desks, and tasks |
-| `agent:state` | Server ➔ Client | `{ agentId, state, processState }` | Pushed immediately when creature posture changes |
-| `agent:wearables_updated` | Server ➔ Client | `{ agentId, wearables }` | Pushed immediately when a creature's wardrobe outfit changes |
-| `desk:accessories_updated` | Server ➔ Client | `{ deskId, accessories }` | Pushed immediately when desk plants, toys, keyboards, posters, or sticky notes change |
-| `task:state` | Server ➔ Client | `{ taskId, status, agentId }` | Pushed immediately when task advances |
-| `terminal:attach` | Client ➔ Server | `{ agentId }` | Browser joins viewer room for specified creature |
-| `terminal:detach` | Client ➔ Server | `{ agentId }` | Browser leaves viewer room (does NOT stop process) |
-| `terminal:attached` | Server ➔ Client | `{ agentId, history, processState }` | Delivers recent scrollback buffer on join |
-| `terminal:output` | Server ➔ Client | `{ agentId, data, seq }` | Monotonic 4KB UTF-8 terminal chunk stream |
-| `terminal:input` | Client ➔ Server | `{ agentId, data }` | Key input from xterm.js (rate-limited to 100/sec) |
-| `terminal:resize` | Client ➔ Server | `{ agentId, cols, rows }` | Informs backend PTY adapter of viewport dimensions |
-| `terminal:exit` | Server ➔ Client | `{ agentId, exitCode, signal }` | Notifies viewers when underlying process exits |
-| `operation:error` | Server ➔ Client | `ApiError` | Emitted when a socket command fails |
+| `ping` / `pong` | Both | `{ timestamp }` | Connection health-check heartbeat |
+| `state:snapshot` | Both | `StateSnapshotPayload` | Full synchronized snapshot of agents, runtime states, and tasks |
+| `agent:subscribe` | Client ➔ Server | `{ agentId? }` | Subscribes socket to one agent room or `agents:all` |
+| `agent:unsubscribe` | Client ➔ Server | `{ agentId? }` | Unsubscribes socket from one agent room or `agents:all` |
+| `agent:state` | Server ➔ Client | `{ agentId, runtimeState, timestamp, seq? }` | Pushed immediately when creature posture or process state changes |
+| `agent:wearables_updated` | Server ➔ Client | `{ agentId, wearables, timestamp }` | Pushed immediately when a creature's wardrobe outfit changes |
+| `desk:accessories_updated` | Server ➔ Client | `{ deskId, accessories, timestamp }` | Pushed immediately when desk plants, toys, keyboards, posters, or sticky notes change |
+| `task:state` | Server ➔ Client | `{ taskId, status, agentId?, timestamp }` | Pushed immediately when task advances |
+| `terminal:attach` | Client ➔ Server | `{ agentId, cols?, rows? }` | Browser joins viewer room for specified creature |
+| `terminal:detach` | Client ➔ Server | `{ sessionId, agentId? }` | Browser leaves viewer room (does NOT stop process) |
+| `terminal:attached` | Server ➔ Client | `{ sessionId, agentId, history, cols, rows, status, seq, timestamp }` | Delivers recent scrollback buffer and session metadata on join |
+| `terminal:output` | Server ➔ Client | `{ sessionId, agentId, data, seq, timestamp }` | Monotonic 4KB UTF-8 terminal chunk stream |
+| `terminal:input` | Client ➔ Server | `{ sessionId, data }` | Key input from xterm.js (rate-limited to 100/sec) |
+| `terminal:resize` | Client ➔ Server | `{ sessionId, cols, rows }` | Informs backend PTY adapter of viewport dimensions |
+| `terminal:exit` | Server ➔ Client | `{ sessionId, agentId, exitCode, signal?, timestamp }` | Notifies viewers when underlying process exits |
+| `operation:error` | Server ➔ Client | `{ code, message, context?, timestamp }` | Emitted when a socket command fails |
 
 </details>
 
@@ -772,13 +787,13 @@ Every creature in the office belongs to an approved species defined in `CREATURE
 
 | Species | Identifier | Distinctive 3D Features | Default Color Palette |
 |:---:|---|---|---|
-| 🦊 **Fox** | `species-fox` | Sharp triangular ears, bushy tail, alert posture | Warm Amber (`#E67E22`) |
-| 🦉 **Owl** | `species-owl` | Horned feather tufts, curved wings, wide eyes | Midnight Navy (`#2C3E50`) |
-| 🦦 **Otter** | `species-otter` | Rounded ears, sleek tail, playful paws | River Mocha (`#8E44AD`) |
-| 🐉 **Dragon** | `species-dragon` | Dual horns, spined back, tail, wings | Forest Emerald (`#27AE60`) |
-| 🦫 **Capybara** | `species-capybara` | Blunt snout, peaceful stance, signature **Yuzu fruit** on head | Sandy Warm Brown (`#D35400`) |
-| 🦎 **Axolotl** | `species-axolotl` | 6 external feathery gill stalks, pastel frills | Soft Coral Pink (`#FF6B81`) |
-| 👾 **Sprite** | `default` | Emissive communicator antenna with glowing orb | Electric Cyan (`#00D2D3`) |
+| 🦊 **Kit Fox** | `species-fox` | Sharp triangular ears, bushy tail, alert posture | Amber Coat (`#f97316`) |
+| 🦉 **Barn Owl** | `species-owl` | Horned feather tufts, curved wings, wide eyes | Midnight Plum (`#8b5cf6`) |
+| 🦦 **River Otter** | `species-otter` | Rounded ears, sleek tail, playful paws | Lagoon Teal (`#06b6d4`) |
+| 🐉 **Pocket Dragon** | `species-dragon` | Dual horns, spined back, tail, wings | Emerald Scale (`#10b981`) |
+| 🦫 **Zen Capybara** | `species-capybara` | Blunt snout, peaceful stance, signature **Yuzu fruit** on head | Yuzu Citrus (`#d97706`) |
+| 🦎 **Pixel Axolotl** | `species-axolotl` | 6 external feathery gill stalks, pastel frills | Sakura Pink (`#ec4899`) |
+| 👾 **Office Sprite** | `default` | Emissive communicator antenna with glowing orb | Classic Pixel (`#6366f1`) |
 
 <div align="right"><a href="#table-of-contents">▲ Return to Top</a></div>
 
