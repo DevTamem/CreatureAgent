@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import {
   formatLockScreenDateTime,
@@ -11,8 +11,7 @@ import {
   getSafeLockScreenContext,
   LOCK_SCREEN_THEMES,
   LOCK_SCREEN_CANVAS_WIDTH,
-  LOCK_SCREEN_CANVAS_HEIGHT,
-  type LockScreenBackgroundTheme
+  LOCK_SCREEN_CANVAS_HEIGHT
 } from './lockScreenTexture.js';
 
 describe('Lock Screen Texture Engine', () => {

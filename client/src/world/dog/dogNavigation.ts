@@ -45,10 +45,10 @@ const NODE_SPECS: readonly NodeSpec[] = [
   N('conf_se', 'conference', -10, 1.0, false),
   N('conf_south', 'conference', -12.5, 1.3),
 
-  // Server room
-  N('server_west', 'server', 9.8, -3),
-  N('server_center', 'server', 13, -2.5),
-  N('server_south', 'server', 13, 0),
+  // Server room (racks along z=-6.4 and z=-2.6, cooling unit at (12.0, 0.45))
+  N('server_west', 'server', 9.2, -1.2),
+  N('server_center', 'server', 13, -1.2),
+  N('server_south', 'server', 15.2, -1.2),
 
   // Breakroom
   N('break_center', 'breakroom', 5, 9.5),
