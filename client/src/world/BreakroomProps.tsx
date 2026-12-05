@@ -242,6 +242,7 @@ export interface BreakroomTvModelProps {
   systemMetrics?: SystemMetrics | null;
   weather?: WeatherMode;
   tvCctvExpanded?: boolean;
+  lofiStationLabel?: string;
 }
 
 /**
@@ -257,7 +258,8 @@ export function BreakroomTvModel({
   tasks = [],
   systemMetrics = null,
   weather = 'clear',
-  tvCctvExpanded = false
+  tvCctvExpanded = false,
+  lofiStationLabel = 'LOFI GIRL'
 }: BreakroomTvModelProps): React.JSX.Element {
   const [w, h, d] = BREAKROOM_TV.size;
   const screenW = 1.14;
@@ -480,12 +482,13 @@ export function BreakroomTvModel({
           onPipelineReady={bumpTexturesReady}
         />
 
-        {/* Channel 3: Lo-Fi Chill / Cartoon Media Stream (`512x288` synthwave visualizer) */}
+        {/* Channel 3: Cozy Lounge / Lo-Fi Media Stream (`512x288` fireplace lounge) */}
         <MediaStreamChannel
           active={effectivePoweredOn && !staticActive && channelSpec.id === 'lofi'}
           manager={manager}
           screenWidth={screenW}
           screenHeight={screenH}
+          stationLabel={lofiStationLabel}
           onPipelineReady={bumpTexturesReady}
         />
 
@@ -1067,6 +1070,7 @@ export interface BreakroomPropsProps {
   systemMetrics?: SystemMetrics | null;
   weather?: WeatherMode;
   tvCctvExpanded?: boolean;
+  lofiStationLabel?: string;
 }
 
 export function BreakroomProps({
@@ -1080,7 +1084,8 @@ export function BreakroomProps({
   tasks = [],
   systemMetrics = null,
   weather = 'clear',
-  tvCctvExpanded = false
+  tvCctvExpanded = false,
+  lofiStationLabel = 'LOFI GIRL'
 }: BreakroomPropsProps): React.JSX.Element {
   return (
     <group
@@ -1108,6 +1113,7 @@ export function BreakroomProps({
         systemMetrics={systemMetrics}
         weather={weather}
         tvCctvExpanded={tvCctvExpanded}
+        lofiStationLabel={lofiStationLabel}
       />
       {BREAKROOM_BEANBAGS.map((beanbag) => (
         <BeanbagModel key={beanbag.id} def={beanbag} />

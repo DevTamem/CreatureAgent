@@ -49,6 +49,7 @@ import {
   getTvChannelSpec,
   type TvChannelIndex
 } from './tv/TvChannelManager.js';
+import { cycleLofiStationIndex, getLofiStation } from '../audio/youtubeAudio.js';
 import { WhiteboardOverlay } from './whiteboard/WhiteboardOverlay.js';
 import { ArcadeOverlay } from './arcade/ArcadeOverlay.js';
 import { ToonGradientProvider } from './toon/toonStyle.js';
@@ -222,6 +223,12 @@ export function OfficeWorld({
   const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isEHoldingRef = useRef(false);
   const tvPoweredOn = getTvChannelSpec(tvChannelIndex).poweredOn;
+  const [lofiStationIndex, setLofiStationIndex] = useState(0);
+  const lofiStation = getLofiStation(lofiStationIndex);
+  const cycleLofiStation = useCallback(() => {
+    soundEngine.play('tv_switch');
+    setLofiStationIndex((prev) => cycleLofiStationIndex(prev));
+  }, []);
   const [buffState, setBuffState] = useState<PlayerBuffSnapshot>(() =>
     playerBuffStore.getState()
   );
@@ -429,6 +436,11 @@ export function OfficeWorld({
         setTvCctvExpanded(false);
         return;
       }
+      if (e.code === 'KeyR' && !e.repeat && tvChannelIndex === 2 && tvPoweredOn) {
+        e.preventDefault();
+        cycleLofiStation();
+        return;
+      }
       if (e.code === 'KeyE' && !e.repeat) {
         if (targetRef.current?.type === 'breakroom-tv') {
           e.preventDefault();
@@ -501,7 +513,7 @@ export function OfficeWorld({
         clearTimeout(eHoldTimerRef.current);
       }
     };
-  }, [activate, effectiveOverlayOpen]);
+  }, [activate, cycleLofiStation, effectiveOverlayOpen, tvChannelIndex, tvPoweredOn]);
 
   if (!webgl) {
     return (
@@ -559,6 +571,7 @@ export function OfficeWorld({
               tvIsStatic={tvIsStatic}
               tvPoweredOn={tvPoweredOn}
               officeSpeakersEnabled={officeSpeakersEnabled}
+              lofiVideoId={lofiStation.videoId}
             />
             <Physics gravity={[0, -12, 0]} debug={debug} timeStep="vary">
               <Room
@@ -579,6 +592,7 @@ export function OfficeWorld({
                 tvChannelIndex={tvChannelIndex}
                 tvIsStatic={tvIsStatic}
                 tvCctvExpanded={tvCctvExpanded}
+                lofiStationLabel={lofiStation.shortLabel}
                 rgbLightsOn={rgbLightsOn}
                 officeSpeakersEnabled={officeSpeakersEnabled}
                 targetedInteractableId={targetId}
@@ -646,6 +660,7 @@ export function OfficeWorld({
                 }}
               >
                 · Hold [E] for Camera
+                {tvChannelIndex === 2 && tvPoweredOn ? ` · [R] ${lofiStation.shortLabel}` : ''}
               </span>
             )}
           </div>

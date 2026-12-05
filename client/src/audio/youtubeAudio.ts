@@ -54,20 +54,49 @@ export interface YouTubePlayerInstance {
   destroy?: () => void;
 }
 
-export const DEFAULT_LOFI_STATIONS = [
-  { id: 'lofi-girl', label: 'Lofi Girl - Relax / Study Beats', videoId: 'rFZHOHl-L8A' },
-  { id: 'synthwave-chill', label: 'Synthwave Radio - Chill Beats', videoId: '4xDzrJKXOOY' },
-  { id: 'coffee-shop', label: 'Cozy Coffee Shop Lo-Fi', videoId: 'jfKfPfyJRdk' }
+export interface LofiStationSpec {
+  readonly id: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly videoId: string;
+}
+
+export const DEFAULT_LOFI_STATIONS: readonly LofiStationSpec[] = [
+  { id: 'lofi-girl', label: 'Lofi Girl - Relax / Study Beats', shortLabel: 'LOFI GIRL', videoId: 'rFZHOHl-L8A' },
+  { id: 'synthwave-chill', label: 'Synthwave Radio - Chill Beats', shortLabel: 'SYNTHWAVE', videoId: '4xDzrJKXOOY' },
+  { id: 'coffee-shop', label: 'Cozy Coffee Shop Lo-Fi', shortLabel: 'COFFEE SHOP', videoId: 'vuc4Dzq61pA' },
+  { id: 'jazz-rainy-cafe', label: 'Jazz & Rainy Cafe Radio', shortLabel: 'JAZZ CAFE', videoId: 'Dx5qFachd3A' }
 ] as const;
 
-export const DEFAULT_LOFI_VIDEO_ID = DEFAULT_LOFI_STATIONS[0].videoId;
+export const DEFAULT_LOFI_VIDEO_ID = DEFAULT_LOFI_STATIONS[0]!.videoId;
+
+export function getLofiStation(index: number): LofiStationSpec {
+  const len = DEFAULT_LOFI_STATIONS.length;
+  const normalized = ((Math.trunc(index) % len) + len) % len;
+  return DEFAULT_LOFI_STATIONS[normalized]!;
+}
+
+export function cycleLofiStationIndex(currentIndex = 0): number {
+  const len = DEFAULT_LOFI_STATIONS.length;
+  const normalized = ((Math.trunc(currentIndex) % len) + len) % len;
+  return (normalized + 1) % len;
+}
 
 let player: YouTubePlayerInstance | null = null;
 let isReady = false;
 let scriptLoading = false;
 let currentVolume = 0;
+let lastAppliedVolume: number | null = null;
 let pendingPlay = false;
 let currentVideoId: string = DEFAULT_LOFI_VIDEO_ID;
+
+function isPlayerPlayingOrBuffering(): boolean {
+  if (!player || typeof player.getPlayerState !== 'function' || !window.YT?.PlayerState) {
+    return false;
+  }
+  const state = player.getPlayerState();
+  return state === window.YT.PlayerState.PLAYING || state === window.YT.PlayerState.BUFFERING;
+}
 
 function getOrCreateHostElements(containerId = 'lofi-yt-player'): HTMLElement | null {
   if (typeof document === 'undefined') return null;
@@ -113,6 +142,10 @@ export function initYouTubeAudio(
 
   const initPlayer = (): void => {
     if (!window.YT || !window.YT.Player) return;
+    const origin =
+      typeof window.location?.origin === 'string' && window.location.origin.startsWith('http')
+        ? window.location.origin
+        : undefined;
     try {
       player = new window.YT.Player(containerId, {
         height: '200',
@@ -123,13 +156,15 @@ export function initYouTubeAudio(
           controls: 0,
           playsinline: 1,
           disablekb: 1,
-          enablejsapi: 1
+          enablejsapi: 1,
+          ...(origin ? { origin } : {})
         },
         events: {
           onReady: () => {
             isReady = true;
             if (player) {
               player.setVolume(currentVolume);
+              lastAppliedVolume = currentVolume;
               if (pendingPlay && currentVolume > 0) {
                 player.playVideo();
               } else {
@@ -139,11 +174,21 @@ export function initYouTubeAudio(
             onReady?.();
           },
           onStateChange: (e: { data: number }) => {
+            if (!window.YT || !player) return;
             // Loop automatically when video reaches the end
-            if (window.YT && e.data === window.YT.PlayerState.ENDED && player) {
+            if (e.data === window.YT.PlayerState.ENDED) {
               player.seekTo(0, true);
               player.playVideo();
+            } else if (
+              e.data === window.YT.PlayerState.CUED &&
+              pendingPlay &&
+              currentVolume > 0
+            ) {
+              player.playVideo();
             }
+          },
+          onError: (e: unknown) => {
+            console.warn(`[YouTubeAudio] Stream error for videoId=${currentVideoId}:`, e);
           }
         }
       });
@@ -178,14 +223,23 @@ export function initYouTubeAudio(
  */
 export function playYouTubeAudio(videoId?: string): void {
   pendingPlay = true;
-  if (!player || !isReady) return;
-  try {
-    if (videoId && videoId !== currentVideoId) {
-      currentVideoId = videoId;
-      player.loadVideoById(videoId);
-    } else {
-      player.playVideo();
+  if (videoId && videoId !== currentVideoId) {
+    currentVideoId = videoId;
+    if (player && isReady) {
+      try {
+        player.loadVideoById(videoId);
+        player.setVolume(currentVolume);
+        lastAppliedVolume = currentVolume;
+      } catch {
+        // Ignore autoplay restriction or unready state
+      }
     }
+    return;
+  }
+  if (!player || !isReady) return;
+  if (isPlayerPlayingOrBuffering()) return;
+  try {
+    player.playVideo();
   } catch {
     // Ignore autoplay restriction or unready state
   }
@@ -197,6 +251,13 @@ export function playYouTubeAudio(videoId?: string): void {
 export function pauseYouTubeAudio(): void {
   pendingPlay = false;
   if (!player || !isReady) return;
+  if (
+    typeof player.getPlayerState === 'function' &&
+    window.YT?.PlayerState &&
+    player.getPlayerState() === window.YT.PlayerState.PAUSED
+  ) {
+    return;
+  }
   try {
     player.pauseVideo();
   } catch {
@@ -212,10 +273,11 @@ export function setYouTubeAudioVolume(vol: number): void {
   currentVolume = clamped;
   if (!player || !isReady) return;
   try {
-    player.setVolume(clamped);
-    if (clamped === 0) {
-      // Keep silent when out of audible range
-    } else if (pendingPlay) {
+    if (lastAppliedVolume !== clamped) {
+      player.setVolume(clamped);
+      lastAppliedVolume = clamped;
+    }
+    if (clamped > 0 && pendingPlay && !isPlayerPlayingOrBuffering()) {
       player.playVideo();
     }
   } catch {
@@ -245,5 +307,7 @@ export function destroyYouTubeAudio(): void {
   }
   player = null;
   isReady = false;
+  lastAppliedVolume = null;
   pendingPlay = false;
+  currentVideoId = DEFAULT_LOFI_VIDEO_ID;
 }

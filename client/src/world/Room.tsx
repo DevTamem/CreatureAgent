@@ -1142,6 +1142,7 @@ export interface RoomProps {
   tvChannelIndex?: number;
   tvIsStatic?: boolean;
   tvCctvExpanded?: boolean;
+  lofiStationLabel?: string;
   rgbLightsOn?: boolean;
   officeSpeakersEnabled?: boolean;
   targetedInteractableId?: string | null;
@@ -1168,6 +1169,7 @@ export function Room({
   tvChannelIndex,
   tvIsStatic,
   tvCctvExpanded,
+  lofiStationLabel,
   rgbLightsOn = true,
   officeSpeakersEnabled = true,
   targetedInteractableId = null,
@@ -1266,6 +1268,7 @@ export function Room({
         systemMetrics={systemMetrics}
         weather={weather}
         tvCctvExpanded={tvCctvExpanded}
+        lofiStationLabel={lofiStationLabel}
       />
       <PatioProps weather={weather} atmosphere={atmosphere} />
 

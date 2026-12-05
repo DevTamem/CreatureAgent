@@ -107,6 +107,8 @@ export function getSafe2dContext(canvas: HTMLCanvasElement): CanvasRenderingCont
     moveTo: noop,
     lineTo: noop,
     arc: noop,
+    ellipse: noop,
+    quadraticCurveTo: noop,
     closePath: noop,
     fill: noop,
     stroke: noop,
@@ -115,6 +117,9 @@ export function getSafe2dContext(canvas: HTMLCanvasElement): CanvasRenderingCont
     translate: noop,
     scale: noop,
     createLinearGradient: () => ({
+      addColorStop: noop
+    }),
+    createRadialGradient: () => ({
       addColorStop: noop
     }),
     measureText: (text: string) => ({ width: text.length * 8 })
