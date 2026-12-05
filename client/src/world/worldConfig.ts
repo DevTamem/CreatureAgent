@@ -4,6 +4,7 @@
  */
 import type { Desk, DeskAccessories } from '@creature/shared';
 import { CAT_HOUSE_CONFIG, CAT_HOUSE_FOOTPRINT } from './cat/catTypes.js';
+import { DOG_BED_CONFIG, DOG_BED_FOOTPRINT } from './dog/dogTypes.js';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -1240,6 +1241,12 @@ export function pointInsideFurniture(
   if (
     Math.abs(x - CAT_HOUSE_CONFIG.housePosition[0]) <= CAT_HOUSE_FOOTPRINT.halfX + margin &&
     Math.abs(z - CAT_HOUSE_CONFIG.housePosition[2]) <= CAT_HOUSE_FOOTPRINT.halfZ + margin
+  ) {
+    return true;
+  }
+  if (
+    Math.abs(x - DOG_BED_CONFIG.bedPosition[0]) <= DOG_BED_FOOTPRINT.halfX + margin &&
+    Math.abs(z - DOG_BED_CONFIG.bedPosition[2]) <= DOG_BED_FOOTPRINT.halfZ + margin
   ) {
     return true;
   }
