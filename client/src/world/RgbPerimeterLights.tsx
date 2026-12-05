@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ObjectLabel } from './ObjectLabel.js';
-import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
+import { SoftBoxGeometry } from './toon/toonStyle.js';
 import { RGB_LIGHT_SWITCH, ROOMS, type RoomDef, type Vec3 } from './worldConfig.js';
 
 interface StripSegmentSpec {

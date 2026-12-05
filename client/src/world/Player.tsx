@@ -4,7 +4,6 @@ import { CapsuleCollider, RigidBody, interactionGroups } from '@react-three/rapi
 import type { RapierRigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import {
-  CAFFEINATED_SPEED_MULTIPLIER,
   LAYER,
   NO_KEYS,
   PLAYER,
