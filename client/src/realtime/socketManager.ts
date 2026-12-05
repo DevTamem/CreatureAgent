@@ -10,6 +10,8 @@ import {
   NotificationCreatedPayloadSchema,
   AgentWearablesUpdatedPayloadSchema,
   DeskAccessoriesUpdatedPayloadSchema,
+  AgentDeletedPayloadSchema,
+  TaskDeletedPayloadSchema,
   type StateSnapshotPayload,
   type AgentStatePayload,
   type TaskStatePayload,
@@ -19,7 +21,9 @@ import {
   type OperationErrorPayload,
   type NotificationCreatedPayload,
   type AgentWearablesUpdatedPayload,
-  type DeskAccessoriesUpdatedPayload
+  type DeskAccessoriesUpdatedPayload,
+  type AgentDeletedPayload,
+  type TaskDeletedPayload
 } from '@creature/shared';
 
 export type RealtimeConnectionStatus =
@@ -85,6 +89,8 @@ export class SocketConnectionManager {
   private readonly notificationListeners = new Set<Listener<NotificationCreatedPayload>>();
   private readonly agentWearablesUpdatedListeners = new Set<Listener<AgentWearablesUpdatedPayload>>();
   private readonly deskAccessoriesUpdatedListeners = new Set<Listener<DeskAccessoriesUpdatedPayload>>();
+  private readonly agentDeletedListeners = new Set<Listener<AgentDeletedPayload>>();
+  private readonly taskDeletedListeners = new Set<Listener<TaskDeletedPayload>>();
   private readonly reconnectListeners = new Set<Listener<void>>();
 
   constructor(options: SocketManagerOptions = {}) {
@@ -305,6 +311,22 @@ export class SocketConnectionManager {
         listener(parsed.data);
       }
     });
+
+    socket.on('agent:deleted', (raw: unknown) => {
+      const parsed = AgentDeletedPayloadSchema.safeParse(raw);
+      if (!parsed.success) return;
+      for (const listener of this.agentDeletedListeners) {
+        listener(parsed.data);
+      }
+    });
+
+    socket.on('task:deleted', (raw: unknown) => {
+      const parsed = TaskDeletedPayloadSchema.safeParse(raw);
+      if (!parsed.success) return;
+      for (const listener of this.taskDeletedListeners) {
+        listener(parsed.data);
+      }
+    });
   }
 
   // --- Client Actions ---
@@ -424,6 +446,20 @@ export class SocketConnectionManager {
     };
   }
 
+  public onAgentDeleted(listener: Listener<AgentDeletedPayload>): () => void {
+    this.agentDeletedListeners.add(listener);
+    return () => {
+      this.agentDeletedListeners.delete(listener);
+    };
+  }
+
+  public onTaskDeleted(listener: Listener<TaskDeletedPayload>): () => void {
+    this.taskDeletedListeners.add(listener);
+    return () => {
+      this.taskDeletedListeners.delete(listener);
+    };
+  }
+
   public dispose(): void {
     this.disconnect();
     this.connectionListeners.clear();
@@ -437,6 +473,8 @@ export class SocketConnectionManager {
     this.notificationListeners.clear();
     this.agentWearablesUpdatedListeners.clear();
     this.deskAccessoriesUpdatedListeners.clear();
+    this.agentDeletedListeners.clear();
+    this.taskDeletedListeners.clear();
     this.reconnectListeners.clear();
   }
 }

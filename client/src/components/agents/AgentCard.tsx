@@ -16,7 +16,7 @@ export interface AgentCardProps {
   onStart: (agentId: string, options?: StartAgentRequestDto) => Promise<void>;
   onStop: (agentId: string) => Promise<void>;
   onEdit: (agent: Agent) => void;
-  onArchive: (agentId: string, options?: { confirmStop?: boolean }) => Promise<void>;
+  onFire: (agentId: string, options?: { confirmStop?: boolean }) => Promise<void>;
   onOpenTerminal: (agent: Agent) => void;
   onOpenWardrobe?: (agent: Agent) => void;
 }
@@ -28,13 +28,13 @@ export function AgentCard({
   onStart,
   onStop,
   onEdit,
-  onArchive,
+  onFire,
   onOpenTerminal,
   onOpenWardrobe
 }: AgentCardProps): React.ReactElement {
   const [isBusy, setIsBusy] = useState(false);
   const [confirmingRealStart, setConfirmingRealStart] = useState(false);
-  const [confirmingArchiveStop, setConfirmingArchiveStop] = useState(false);
+  const [confirmingFireStop, setConfirmingFireStop] = useState(false);
   const [selectedMockScenario, setSelectedMockScenario] =
     useState<NonNullable<StartAgentRequestDto['mockScenario']>>('input_echo');
 
@@ -81,26 +81,26 @@ export function AgentCard({
     setIsBusy(true);
     try {
       await onStop(agent.id);
-      setConfirmingArchiveStop(false);
+      setConfirmingFireStop(false);
     } finally {
       setIsBusy(false);
     }
   };
 
-  const handleArchive = async (confirmStop = false) => {
+  const handleFire = async (confirmStop = false) => {
     if (isBusy) return;
     if (hasActiveWork && !confirmStop) {
-      setConfirmingArchiveStop(true);
+      setConfirmingFireStop(true);
       return;
     }
     setIsBusy(true);
     try {
       if (confirmStop) {
-        await onArchive(agent.id, { confirmStop: true });
+        await onFire(agent.id, { confirmStop: true });
       } else {
-        await onArchive(agent.id);
+        await onFire(agent.id);
       }
-      setConfirmingArchiveStop(false);
+      setConfirmingFireStop(false);
     } finally {
       setIsBusy(false);
     }
@@ -270,33 +270,33 @@ export function AgentCard({
         </div>
       )}
 
-      {/* Safe Archive Confirmation when Active Work Exists */}
-      {confirmingArchiveStop && (
+      {/* Safe Fire Confirmation when Active Work Exists */}
+      {confirmingFireStop && (
         <div
           className="real-process-confirm-box"
           role="alert"
-          data-testid={`agent-archive-confirm-${agent.id}`}
+          data-testid={`agent-fire-confirm-${agent.id}`}
         >
           <div>
             <strong>⚠️ Active Work in Progress:</strong> {agent.name} has a running process or
-            active task. Stop active work before archiving (task history will be preserved)?
+            active task. Stop active work and permanently fire {agent.name}?
           </div>
           <div className="real-process-confirm-actions">
             <button
               type="button"
               className="game-btn game-btn-xs game-btn-danger"
-              onClick={() => void handleArchive(true)}
+              onClick={() => void handleFire(true)}
               disabled={isBusy}
-              data-testid={`agent-confirm-stop-archive-btn-${agent.id}`}
+              data-testid={`agent-confirm-stop-fire-btn-${agent.id}`}
             >
-              ⏹ Stop Active Work & Archive
+              ⏹ Stop Active Work & Fire
             </button>
             <button
               type="button"
               className="game-btn game-btn-xs game-btn-secondary"
-              onClick={() => setConfirmingArchiveStop(false)}
+              onClick={() => setConfirmingFireStop(false)}
               disabled={isBusy}
-              data-testid={`agent-cancel-archive-btn-${agent.id}`}
+              data-testid={`agent-cancel-fire-btn-${agent.id}`}
             >
               Cancel
             </button>
@@ -383,17 +383,17 @@ export function AgentCard({
             </button>
             <button
               type="button"
-              className="game-btn game-btn-sm game-btn-ghost"
-              onClick={() => void handleArchive(false)}
+              className="game-btn game-btn-sm game-btn-danger"
+              onClick={() => void handleFire(false)}
               disabled={isBusy}
               title={
                 hasActiveWork
-                  ? 'Confirm stopping active work before archiving this creature'
-                  : 'Archive creature agent'
+                  ? 'Confirm stopping active work before firing this creature'
+                  : 'Permanently fire and remove creature agent'
               }
-              data-testid={`agent-archive-btn-${agent.id}`}
+              data-testid={`agent-fire-btn-${agent.id}`}
             >
-              🗄️ Archive
+              🔥 Fire
             </button>
           </div>
         </footer>
@@ -402,6 +402,16 @@ export function AgentCard({
           <span className="game-pill game-pill-muted">
             Archived on {new Date(agent.archivedAt!).toLocaleDateString()}
           </span>
+          <button
+            type="button"
+            className="game-btn game-btn-sm game-btn-danger"
+            onClick={() => void handleFire(false)}
+            disabled={isBusy}
+            title="Permanently fire and remove archived creature agent"
+            data-testid={`agent-fire-btn-${agent.id}`}
+          >
+            🔥 Fire
+          </button>
         </footer>
       )}
     </article>

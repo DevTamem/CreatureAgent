@@ -430,5 +430,18 @@ describe('TaskService and Execution Coordinator (P07)', () => {
         InvalidWorkspaceError
       );
     });
+
+    it('deletes a pending or completed task permanently and emits task:deleted', async () => {
+      const task = await taskService.createTask({ title: 'Delete me' });
+      const deletedEvents: string[] = [];
+      events.on('task:deleted', (ev) => {
+        if (ev.taskId) deletedEvents.push(ev.taskId);
+      });
+
+      await taskService.deleteTask(task.id);
+
+      await expect(taskService.getTask(task.id)).rejects.toThrow();
+      expect(deletedEvents).toContain(task.id);
+    });
   });
 });

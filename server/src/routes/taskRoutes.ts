@@ -70,12 +70,12 @@ export function createTaskRouter(taskService: TaskService): Router {
   router.put('/:id', updateHandler);
   router.patch('/:id', updateHandler);
 
-  // DELETE /api/tasks/:id - Cancel or delete task
+  // DELETE /api/tasks/:id - Permanently delete task
   router.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getTaskId(req);
-      const cancelled = await taskService.cancelTask(id);
-      res.json(cancelled);
+      await taskService.deleteTask(id);
+      res.json({ deleted: true, id });
     } catch (err) {
       next(err);
     }

@@ -34,6 +34,7 @@ export interface TaskBoardViewProps {
   onConfirmPrompt: (taskId: string, promptSnapshot?: string) => Promise<Task>;
   onExecuteTask: (taskId: string, options?: ExecuteTaskDto) => Promise<Task>;
   onCancelTask: (taskId: string) => Promise<Task>;
+  onDeleteTask?: (taskId: string) => Promise<void>;
   onRetryTask: (taskId: string) => Promise<Task>;
   onListAttempts: (taskId: string) => Promise<TaskAttempt[]>;
   onOpenTerminal: (agent: Agent) => void;
@@ -65,6 +66,7 @@ export function TaskBoardView({
   onConfirmPrompt,
   onExecuteTask,
   onCancelTask,
+  onDeleteTask,
   onRetryTask,
   onListAttempts,
   onOpenTerminal,
@@ -398,6 +400,25 @@ export function TaskBoardView({
     }
   };
 
+  const handleDeleteCard = async (taskId: string) => {
+    if (!onDeleteTask) {
+      await handleCancelCard(taskId);
+      return;
+    }
+    if (actionLockRef.current.has(`delete:${taskId}`)) return;
+    actionLockRef.current.add(`delete:${taskId}`);
+    setTaskBusy(taskId, true);
+    setBoardError(null);
+    try {
+      await onDeleteTask(taskId);
+    } catch (err: unknown) {
+      setBoardError(err instanceof Error ? err.message : 'Failed to delete task');
+    } finally {
+      actionLockRef.current.delete(`delete:${taskId}`);
+      setTaskBusy(taskId, false);
+    }
+  };
+
   const handleRetryCard = async (taskId: string) => {
     if (actionLockRef.current.has(`retry:${taskId}`)) return;
     actionLockRef.current.add(`retry:${taskId}`);
@@ -598,12 +619,12 @@ export function TaskBoardView({
 
               <button
                 type="button"
-                className="game-btn game-btn-xs game-btn-ghost"
+                className="game-btn game-btn-xs game-btn-danger"
                 disabled={isBusy}
-                onClick={() => void handleCancelCard(task.id)}
-                data-testid={`task-cancel-btn-${task.id}`}
+                onClick={() => void handleDeleteCard(task.id)}
+                data-testid={`task-delete-btn-${task.id}`}
               >
-                Cancel
+                🗑️ Delete
               </button>
             </>
           )}
@@ -653,6 +674,18 @@ export function TaskBoardView({
           >
             📜 Attempts
           </button>
+
+          {task.status !== 'pending' && onDeleteTask && (
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-danger"
+              disabled={isBusy}
+              onClick={() => void handleDeleteCard(task.id)}
+              data-testid={`task-delete-btn-${task.id}`}
+            >
+              🗑️ Delete
+            </button>
+          )}
         </footer>
       </article>
     );

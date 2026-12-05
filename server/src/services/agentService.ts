@@ -664,6 +664,12 @@ export class AgentService {
     }
     if (deleted) {
       this.runtimeStates.delete(id);
+      this.events.emit({
+        type: 'agent:deleted',
+        agentId: id,
+        timestamp: new Date().toISOString(),
+        payload: { agentId: id }
+      });
     }
     return deleted;
   }

@@ -356,6 +356,19 @@ export function App({
       );
     });
 
+    const unsubAgentDeleted = socketManager.onAgentDeleted?.((payload) => {
+      setAgents((prev) => prev.filter((a) => a.id !== payload.agentId));
+      setDesks((prev) =>
+        prev.map((d) =>
+          d.assignedAgentId === payload.agentId ? { ...d, assignedAgentId: null } : d
+        )
+      );
+    });
+
+    const unsubTaskDeleted = socketManager.onTaskDeleted?.((payload) => {
+      setTasks((prev) => prev.filter((t) => t.id !== payload.taskId));
+    });
+
     return () => {
       unsubConn();
       unsubReconnect();
@@ -366,6 +379,8 @@ export function App({
       unsubNotif();
       unsubWearables();
       unsubAccessories();
+      unsubAgentDeleted?.();
+      unsubTaskDeleted?.();
     };
   }, [api, fetchAllData, includeArchived, pushNotification, socketManager]);
 
@@ -472,18 +487,13 @@ export function App({
     });
   };
 
-  const handleArchiveAgent = async (
+  const handleFireAgent = async (
     id: string,
     options?: { confirmStop?: boolean }
   ): Promise<void> => {
-    const archived = options
-      ? await api.archiveAgent(id, options)
-      : await api.archiveAgent(id);
-    setAgents((prev) =>
-      includeArchived
-        ? prev.map((a) => (a.id === id ? archived : a))
-        : prev.filter((a) => a.id !== id)
-    );
+    const targetName = agents.find((a) => a.id === id)?.name ?? 'Agent';
+    await api.deleteAgent(id, options);
+    setAgents((prev) => prev.filter((a) => a.id !== id));
     const [updatedDesks, freshTasks] = await Promise.all([
       api.listDesks().catch(() => desks),
       options?.confirmStop ? api.listTasks().catch(() => null) : Promise.resolve(null)
@@ -493,10 +503,10 @@ export function App({
       setTasks(freshTasks);
     }
     pushNotification({
-      dedupeKey: `agent-archived:${id}`,
+      dedupeKey: `agent-fired:${id}`,
       type: 'info',
-      title: 'Agent Archived',
-      message: `${archived.name} was archived and its desk was freed.`
+      title: 'Agent Fired',
+      message: `${targetName} was fired and removed from the office.`
     });
   };
 
@@ -600,6 +610,18 @@ export function App({
     const cancelled = await api.cancelTask(taskId);
     setTasks((prev) => prev.map((t) => (t.id === taskId ? cancelled : t)));
     return cancelled;
+  };
+
+  const handleDeleteTask = async (taskId: string): Promise<void> => {
+    const targetTitle = tasks.find((t) => t.id === taskId)?.title ?? 'Task';
+    await api.deleteTask(taskId);
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+    pushNotification({
+      dedupeKey: `task-deleted:${taskId}`,
+      type: 'info',
+      title: 'Task Deleted',
+      message: `"${targetTitle}" was permanently deleted.`
+    });
   };
 
   const handleRetryTask = async (taskId: string): Promise<Task> => {
@@ -1170,6 +1192,7 @@ export function App({
                       onConfirmPrompt={handleConfirmPrompt}
                       onExecuteTask={handleExecuteTask}
                       onCancelTask={handleCancelTask}
+                      onDeleteTask={handleDeleteTask}
                       onRetryTask={handleRetryTask}
                       onListAttempts={(taskId) => api.listTaskAttempts(taskId)}
                       onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
@@ -1193,7 +1216,7 @@ export function App({
                       onCreateAgent={handleCreateAgent}
                       onUpdateAgent={handleUpdateAgent}
                       onUpdateWearables={handleUpdateAgentWearables}
-                      onArchiveAgent={handleArchiveAgent}
+                      onFireAgent={handleFireAgent}
                       onStartAgent={handleStartAgent}
                       onStopAgent={handleStopAgent}
                       onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
@@ -1283,7 +1306,7 @@ export function App({
               closeWorldPanel();
               navigateToTab('agents');
             }}
-            onArchive={handleArchiveAgent}
+            onFire={handleFireAgent}
             onOpenTerminal={(agent) => {
               setWorldPanel(null);
               setTerminalAgentId(agent.id);
@@ -1311,6 +1334,7 @@ export function App({
           onConfirmPrompt={handleConfirmPrompt}
           onExecuteTask={handleExecuteTask}
           onCancelTask={handleCancelTask}
+          onDeleteTask={handleDeleteTask}
           onRetryTask={handleRetryTask}
           onListAttempts={(taskId) => api.listTaskAttempts(taskId)}
           onOpenTerminal={(agent) => {

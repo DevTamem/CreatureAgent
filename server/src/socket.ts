@@ -217,6 +217,31 @@ export function setupSocketServer(
         io.emit('desk:accessories_updated', payload);
       }
     });
+
+    events.on('agent:deleted', (event) => {
+      if (event.agentId) {
+        const payload = {
+          agentId: event.agentId,
+          timestamp: event.timestamp
+        };
+        io.to(`agent:${event.agentId}`).emit('agent:deleted', payload);
+        io.to('agents:all').emit('agent:deleted', payload);
+        io.emit('agent:deleted', payload);
+      }
+    });
+
+    events.on('task:deleted', (event) => {
+      const taskId = event.taskId ?? (event.payload?.taskId as string | undefined);
+      if (taskId) {
+        const payload = {
+          taskId,
+          timestamp: event.timestamp
+        };
+        io.to(`task:${taskId}`).emit('task:deleted', payload);
+        io.to('tasks:all').emit('task:deleted', payload);
+        io.emit('task:deleted', payload);
+      }
+    });
   }
 
   // Socket connection lifecycle

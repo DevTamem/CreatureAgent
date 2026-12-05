@@ -229,7 +229,7 @@ describe('Phase 14 — Hiring, Customization & Workspace Assignment', () => {
       startAgent: startAgentSpy,
       stopAgent: vi.fn(),
       updateAgent: vi.fn(),
-      archiveAgent: vi.fn()
+      deleteAgent: vi.fn()
     } as unknown as CreatureApiClient;
 
     const mockSocket = new MockSocket();
@@ -358,7 +358,7 @@ describe('Phase 14 — Hiring, Customization & Workspace Assignment', () => {
       createAgent: vi.fn(),
       startAgent: vi.fn(),
       stopAgent: vi.fn(),
-      archiveAgent: vi.fn()
+      deleteAgent: vi.fn()
     } as unknown as CreatureApiClient;
 
     const mockSocket = new MockSocket();
@@ -492,20 +492,14 @@ describe('Phase 14 — Hiring, Customization & Workspace Assignment', () => {
       return updated;
     });
 
-    const archiveAgentSpy = vi.fn(
+    const deleteAgentSpy = vi.fn(
       async (id: string, options?: { confirmStop?: boolean }) => {
         const idx = agentsState.findIndex((a) => a.id === id);
-        const archived: Agent = {
-          ...agentsState[idx],
-          deskId: null,
-          status: 'stopped',
-          processStatus: 'stopped',
-          currentTaskId: null,
-          archivedAt: T0
-        };
-        agentsState[idx] = archived;
+        if (idx >= 0) {
+          agentsState.splice(idx, 1);
+        }
         void options;
-        return archived;
+        return { deleted: true, id };
       }
     );
 
@@ -515,7 +509,7 @@ describe('Phase 14 — Hiring, Customization & Workspace Assignment', () => {
       listTasks: vi.fn(async () => [...tasksState]),
       listDesks: vi.fn(async () => desksState.map((d) => ({ ...d }))),
       updateAgent: updateAgentSpy,
-      archiveAgent: archiveAgentSpy,
+      deleteAgent: deleteAgentSpy,
       createAgent: vi.fn(),
       startAgent: vi.fn(),
       stopAgent: vi.fn()
@@ -589,16 +583,16 @@ describe('Phase 14 — Hiring, Customization & Workspace Assignment', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('agent-archive-btn-agent-fox')).toBeTruthy();
+      expect(screen.getByTestId('agent-fire-btn-agent-fox')).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByTestId('agent-archive-btn-agent-fox'));
-    expect(archiveAgentSpy).not.toHaveBeenCalled();
-    expect(screen.getByTestId('agent-archive-confirm-agent-fox')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('agent-fire-btn-agent-fox'));
+    expect(deleteAgentSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('agent-fire-confirm-agent-fox')).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('agent-confirm-stop-archive-btn-agent-fox'));
+    fireEvent.click(screen.getByTestId('agent-confirm-stop-fire-btn-agent-fox'));
     await waitFor(() => {
-      expect(archiveAgentSpy).toHaveBeenCalledWith('agent-fox', {
+      expect(deleteAgentSpy).toHaveBeenCalledWith('agent-fox', {
         confirmStop: true
       });
     });

@@ -303,15 +303,27 @@ describe('Agent REST API (P03.2 & P03.4)', () => {
       expect(res.body.message).toMatch(/while its process is running/);
     });
 
-    it('archives stopped agent via POST /archive or DELETE', async () => {
+    it('archives stopped agent via POST /archive and permanently deletes via DELETE', async () => {
       await server.agentService.createAgent({
         id: 'agent-archivable',
         name: 'Archivable'
       });
 
-      const res = await request(server.app).delete('/api/agents/agent-archivable');
-      expect(res.status).toBe(200);
-      expect(res.body.archivedAt).not.toBeNull();
+      const archiveRes = await request(server.app).post('/api/agents/agent-archivable/archive');
+      expect(archiveRes.status).toBe(200);
+      expect(archiveRes.body.archivedAt).not.toBeNull();
+
+      await server.agentService.createAgent({
+        id: 'agent-fireable',
+        name: 'Fireable'
+      });
+
+      const deleteRes = await request(server.app).delete('/api/agents/agent-fireable');
+      expect(deleteRes.status).toBe(200);
+      expect(deleteRes.body.deleted).toBe(true);
+
+      const getRes = await request(server.app).get('/api/agents/agent-fireable');
+      expect(getRes.status).toBe(404);
     });
   });
 
