@@ -139,7 +139,6 @@ npm run build     # Build shared, server, and client bundles
 
 ## 📖 Documentation
 
-- [`PLAN.md`](./PLAN.md) — Architecture plan and design boundaries
 - [`docs/backend.md`](./docs/backend.md) — Backend API, SQLite WAL, and ConPTY details
 - [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) — 5-zone coordinates, physics layers, and interactables
 - [`docs/profiles/antigravity.md`](./docs/profiles/antigravity.md) — Antigravity CLI profile specification
