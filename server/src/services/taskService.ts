@@ -545,6 +545,31 @@ export class TaskService {
     return { task: updatedTask, attempt };
   }
 
+  private async stopActiveExecutionForTask(taskId: string): Promise<string | null> {
+    let activeAgentId: string | null = null;
+    let attemptId: string | null = null;
+
+    for (const [agentId, exec] of this.activeExecutions.entries()) {
+      if (exec.taskId === taskId) {
+        activeAgentId = agentId;
+        attemptId = exec.attemptId;
+        break;
+      }
+    }
+
+    if (activeAgentId) {
+      this.activeExecutions.delete(activeAgentId);
+      // Stop agent process
+      try {
+        await this.agentService.stopAgent(activeAgentId, { force: true });
+      } catch {
+        // Process may have already exited
+      }
+    }
+
+    return attemptId;
+  }
+
   public async cancelTask(taskId: string): Promise<Task> {
     const task = await this.getTask(taskId);
 
@@ -559,27 +584,7 @@ export class TaskService {
     const now = new Date().toISOString();
 
     if (task.status === 'in_progress') {
-      // Find active execution
-      let activeAgentId: string | null = null;
-      let attemptId: string | null = null;
-
-      for (const [agentId, exec] of this.activeExecutions.entries()) {
-        if (exec.taskId === taskId) {
-          activeAgentId = agentId;
-          attemptId = exec.attemptId;
-          break;
-        }
-      }
-
-      if (activeAgentId) {
-        this.activeExecutions.delete(activeAgentId);
-        // Stop agent process
-        try {
-          await this.agentService.stopAgent(activeAgentId, { force: true });
-        } catch {
-          // Process may have already exited
-        }
-      }
+      const attemptId = await this.stopActiveExecutionForTask(taskId);
 
       if (attemptId) {
         await this.attemptRepo.update(attemptId, {
@@ -637,6 +642,27 @@ export class TaskService {
     });
 
     return updated;
+  }
+
+  public async deleteTask(taskId: string): Promise<void> {
+    const task = await this.getTask(taskId);
+
+    if (task.status === 'in_progress') {
+      await this.stopActiveExecutionForTask(taskId);
+    }
+
+    const deleted = await this.taskRepo.delete(taskId);
+    if (!deleted) {
+      throw new TaskNotFoundError(taskId);
+    }
+
+    this.events.emit({
+      type: 'task:deleted',
+      taskId,
+      agentId: task.assignedAgentId ?? '',
+      timestamp: new Date().toISOString(),
+      payload: { taskId }
+    });
   }
 
   public async retryTask(taskId: string): Promise<Task> {

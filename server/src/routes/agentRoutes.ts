@@ -196,13 +196,16 @@ export function createAgentRouter(agentService: AgentService): Router {
     }
   });
 
-  // DELETE /api/agents/:id - Archive or delete an agent
+  // DELETE /api/agents/:id - Permanently delete (fire) an agent
   router.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = getAgentId(req);
       const validated = ArchiveAgentSchema.parse(req.body ?? {});
-      const archived = await agentService.archiveAgent(id, validated);
-      res.json(archived);
+      const deleted = await agentService.deleteAgent(id, validated);
+      if (!deleted) {
+        throw new AgentNotFoundError(id);
+      }
+      res.json({ deleted: true, id });
     } catch (err) {
       next(err);
     }

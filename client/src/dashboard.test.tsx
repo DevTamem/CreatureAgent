@@ -399,14 +399,9 @@ describe('Phase 09 — Cartoon-Game 2D Dashboard Unit & UI Suite', () => {
         return updated;
       });
 
-      const archiveSpy = vi.spyOn(api, 'archiveAgent').mockImplementation(async (id) => {
-        const archived = {
-          ...currentAgents[0],
-          id,
-          archivedAt: NOW
-        };
+      const deleteSpy = vi.spyOn(api, 'deleteAgent').mockImplementation(async (id) => {
         currentAgents.splice(0, 1);
-        return archived;
+        return { deleted: true, id };
       });
 
       render(<App apiClient={api} socketManager={socketManager} initialTab="agents" />);
@@ -451,11 +446,47 @@ describe('Phase 09 — Cartoon-Game 2D Dashboard Unit & UI Suite', () => {
         expect(screen.getByTestId('agent-name-agent-1').textContent).toBe('Archmage Hoot');
       });
 
-      // Archive Agent
-      fireEvent.click(screen.getByTestId('agent-archive-btn-agent-1'));
+      // Fire Agent
+      fireEvent.click(screen.getByTestId('agent-fire-btn-agent-1'));
       await waitFor(() => {
-        expect(archiveSpy).toHaveBeenCalledWith('agent-1');
+        expect(deleteSpy).toHaveBeenCalledWith('agent-1', undefined);
         expect(screen.getByTestId('agents-empty-state')).toBeTruthy();
+      });
+    });
+
+    it('deletes a task from TaskBoardView instead of archiving it', async () => {
+      const mockSocket = new MockSocket();
+      const socketManager = new SocketConnectionManager({
+        autoConnect: true,
+        socketFactory: () => mockSocket
+      });
+      const api = new CreatureApiClient({ baseUrl: 'http://localhost:3001' });
+
+      const currentTasks: Task[] = [
+        makeTask({ id: 'task-del-1', title: 'Obsolete Quest', status: 'pending' })
+      ];
+
+      vi.spyOn(api, 'getConfig').mockResolvedValue(makeConfig());
+      vi.spyOn(api, 'listAgents').mockResolvedValue([]);
+      vi.spyOn(api, 'listDesks').mockResolvedValue([]);
+      vi.spyOn(api, 'listTasks').mockImplementation(async () => [...currentTasks]);
+      const deleteTaskSpy = vi.spyOn(api, 'deleteTask').mockImplementation(async (id) => {
+        const idx = currentTasks.findIndex((t) => t.id === id);
+        if (idx >= 0) currentTasks.splice(idx, 1);
+        return { deleted: true, id };
+      });
+
+      render(<App apiClient={api} socketManager={socketManager} initialTab="tasks" />);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('task-card-task-del-1')).toBeTruthy();
+      });
+
+      fireEvent.click(screen.getByTestId('task-delete-btn-task-del-1'));
+
+      await waitFor(() => {
+        expect(deleteTaskSpy).toHaveBeenCalledWith('task-del-1');
+        expect(screen.queryByTestId('task-card-task-del-1')).toBeNull();
       });
     });
   });

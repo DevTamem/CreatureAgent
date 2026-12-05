@@ -136,4 +136,16 @@ export const DeskAccessoriesUpdatedPayloadSchema = z.object({
 });
 export type DeskAccessoriesUpdatedPayload = z.infer<typeof DeskAccessoriesUpdatedPayloadSchema>;
 
+export const AgentDeletedPayloadSchema = z.object({
+  agentId: AgentIdSchema,
+  timestamp: IsoDateTimeSchema
+});
+export type AgentDeletedPayload = z.infer<typeof AgentDeletedPayloadSchema>;
+
+export const TaskDeletedPayloadSchema = z.object({
+  taskId: TaskIdSchema,
+  timestamp: IsoDateTimeSchema
+});
+export type TaskDeletedPayload = z.infer<typeof TaskDeletedPayloadSchema>;
+
 

@@ -279,6 +279,20 @@ describe('Task REST API (P07.2, P07.3, P07.4)', () => {
       expect(retryRes.status).toBe(409);
       expect(retryRes.body.code).toBe('TASK_CONFLICT');
     });
+
+    it('permanently deletes a task via DELETE /api/tasks/:id', async () => {
+      const createRes = await request(server.app)
+        .post('/api/tasks')
+        .send({ title: 'Task to delete' });
+      const taskId = createRes.body.id;
+
+      const deleteRes = await request(server.app).delete(`/api/tasks/${taskId}`);
+      expect(deleteRes.status).toBe(200);
+      expect(deleteRes.body.deleted).toBe(true);
+
+      const getRes = await request(server.app).get(`/api/tasks/${taskId}`);
+      expect(getRes.status).toBe(404);
+    });
   });
 });
 

@@ -241,6 +241,19 @@ export class CreatureApiClient {
     });
   }
 
+  public async deleteAgent(
+    id: string,
+    options: { confirmStop?: boolean } = {}
+  ): Promise<{ deleted: boolean; id: string }> {
+    return this.request<{ deleted: boolean; id: string }>(
+      `/api/agents/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify(options)
+      }
+    );
+  }
+
   public async startAgent(id: string, options: StartAgentRequestDto = {}): Promise<Agent> {
     return this.request<Agent>(`/api/agents/${encodeURIComponent(id)}/start`, {
       method: 'POST',
@@ -339,6 +352,15 @@ export class CreatureApiClient {
       method: 'POST',
       body: JSON.stringify({})
     });
+  }
+
+  public async deleteTask(id: string): Promise<{ deleted: boolean; id: string }> {
+    return this.request<{ deleted: boolean; id: string }>(
+      `/api/tasks/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE'
+      }
+    );
   }
 
   public async retryTask(id: string): Promise<Task> {

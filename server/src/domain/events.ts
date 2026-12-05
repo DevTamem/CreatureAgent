@@ -4,6 +4,7 @@ export type AgentEventType =
   | 'agent:wearables_updated'
   | 'desk:accessories_updated'
   | 'agent:archived'
+  | 'agent:deleted'
   | 'agent:started'
   | 'agent:stopped'
   | 'agent:status_changed'
@@ -15,6 +16,7 @@ export type AgentEventType =
   | 'task:updated'
   | 'task:assigned'
   | 'task:status_changed'
+  | 'task:deleted'
   | 'task:attempt_started'
   | 'task:attempt_completed'
   | 'task:attempt_failed';

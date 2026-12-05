@@ -36,7 +36,7 @@ export interface AgentManagementViewProps {
   onCreateAgent: (input: CreateAgentDto) => Promise<Agent>;
   onUpdateAgent: (id: string, updates: UpdateAgentDto) => Promise<Agent>;
   onUpdateWearables?: (id: string, wearables: CreatureWearables) => Promise<Agent>;
-  onArchiveAgent: (id: string, options?: { confirmStop?: boolean }) => Promise<void>;
+  onFireAgent: (id: string, options?: { confirmStop?: boolean }) => Promise<void>;
   onStartAgent: (id: string, options?: StartAgentRequestDto) => Promise<void>;
   onStopAgent: (id: string) => Promise<void>;
   onOpenTerminal: (agent: Agent) => void;
@@ -64,7 +64,7 @@ export function AgentManagementView({
   onCreateAgent,
   onUpdateAgent,
   onUpdateWearables,
-  onArchiveAgent,
+  onFireAgent,
   onStartAgent,
   onStopAgent,
   onOpenTerminal,
@@ -288,7 +288,7 @@ export function AgentManagementView({
               onStart={onStartAgent}
               onStop={onStopAgent}
               onEdit={openEditModal}
-              onArchive={onArchiveAgent}
+              onFire={onFireAgent}
               onOpenTerminal={onOpenTerminal}
               onOpenWardrobe={setWardrobeAgent}
             />
