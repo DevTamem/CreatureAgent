@@ -16,10 +16,7 @@ coverage/
 
 # Environment files
 .env
-.env*.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
 !.env.example
 
 # Local databases and SQLite
@@ -32,13 +29,15 @@ coverage/
 data/*.db
 data/*.sqlite
 
-# Logs
+# Logs and caches
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 logs/
+.cache/
+.vite/
 
 # Terminal captures, local workspaces, and process artifacts
 *.capture
