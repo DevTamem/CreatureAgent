@@ -154,7 +154,8 @@ export function resolveProfileExecutable(
 
   // 1. If explicit custom path is given, validate that it is an approved executable name
   if (options.customExecutablePath) {
-    const basename = path.basename(options.customExecutablePath).toLowerCase();
+    const pathImpl = platform === 'win32' ? path.win32 : path.posix;
+    const basename = pathImpl.basename(options.customExecutablePath).toLowerCase();
     const approvedNames = profile.executableNames.map((n) => n.toLowerCase());
     if (!approvedNames.includes(basename)) {
       throw new InvalidExecutableError(

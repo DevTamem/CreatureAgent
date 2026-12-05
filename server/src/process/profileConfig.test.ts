@@ -46,13 +46,15 @@ describe('Profile Config & Allowlist (P06.1 & P06.2)', () => {
     it('rejects unapproved custom executable names with InvalidExecutableError', () => {
       expect(() =>
         resolveProfileExecutable(ANTIGRAVITY_PROFILE, {
-          customExecutablePath: 'C:\\Windows\\System32\\cmd.exe'
+          customExecutablePath: 'C:\\Windows\\System32\\cmd.exe',
+          platform: 'win32'
         })
       ).toThrow(InvalidExecutableError);
 
       expect(() =>
         resolveProfileExecutable(ANTIGRAVITY_PROFILE, {
-          customExecutablePath: '/bin/bash'
+          customExecutablePath: '/bin/bash',
+          platform: 'linux'
         })
       ).toThrow(InvalidExecutableError);
     });
@@ -61,18 +63,36 @@ describe('Profile Config & Allowlist (P06.1 & P06.2)', () => {
       expect(() =>
         resolveProfileExecutable(ANTIGRAVITY_PROFILE, {
           customExecutablePath: 'C:\\nonexistent\\path\\agy.exe',
+          platform: 'win32',
+          fileExists: () => false
+        })
+      ).toThrow(ExecutableNotFoundError);
+
+      expect(() =>
+        resolveProfileExecutable(ANTIGRAVITY_PROFILE, {
+          customExecutablePath: '/nonexistent/path/agy',
+          platform: 'linux',
           fileExists: () => false
         })
       ).toThrow(ExecutableNotFoundError);
     });
 
     it('resolves valid custom executable path when it matches approved name and exists', () => {
-      const custom = 'C:\\tools\\agy\\agy.exe';
-      const resolved = resolveProfileExecutable(ANTIGRAVITY_PROFILE, {
-        customExecutablePath: custom,
-        fileExists: (p) => p === custom
+      const customWin = 'C:\\tools\\agy\\agy.exe';
+      const resolvedWin = resolveProfileExecutable(ANTIGRAVITY_PROFILE, {
+        customExecutablePath: customWin,
+        platform: 'win32',
+        fileExists: (p) => p === customWin
       });
-      expect(resolved).toBe(custom);
+      expect(resolvedWin).toBe(customWin);
+
+      const customPosix = '/usr/local/bin/agy';
+      const resolvedPosix = resolveProfileExecutable(ANTIGRAVITY_PROFILE, {
+        customExecutablePath: customPosix,
+        platform: 'linux',
+        fileExists: (p) => p === customPosix
+      });
+      expect(resolvedPosix).toBe(customPosix);
     });
 
     it('resolves executable from standard locations when present', () => {

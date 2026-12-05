@@ -3,7 +3,7 @@
 <div align="center">
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-%3E%3D20-339933?style=flat-square&logo=node.js&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.12-339933?style=flat-square&logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![Three.js](https://img.shields.io/badge/Three.js-R3F-000000?style=flat-square&logo=three.js&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white)
@@ -50,7 +50,7 @@ Every creature posture and monitor state reflects actual backend process state�
 ## 🚀 Quickstart
 
 ### Prerequisites
-- **Node.js** `>= 20.0.0` (LTS)
+- **Node.js** `>= 22.12.0` (LTS)
 - **npm** (workspaces enabled)
 - **Google Antigravity CLI (`agy`)** *(optional — required only for running real coding agents; currently the only supported real CLI. You can run everything else offline using the built-in `mock` profile.)*
 
