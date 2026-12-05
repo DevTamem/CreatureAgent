@@ -16,25 +16,28 @@ export interface LofiPaletteSample {
 
 const LOFI_PALETTES: readonly LofiPaletteSample[] = [
   {
-    skyTop: '#1e1b4b',
-    skyBottom: '#701a75',
-    sunColor: '#f472b6',
-    gridColor: '#38bdf8',
-    accentColor: '#c084fc'
-  },
-  {
-    skyTop: '#0f172a',
-    skyBottom: '#4c1d95',
+    // Amber Hearth
+    skyTop: '#231411',
+    skyBottom: '#431a12',
     sunColor: '#fb923c',
-    gridColor: '#a855f7',
-    accentColor: '#34d399'
+    gridColor: '#7c2d12',
+    accentColor: '#fbbf24'
   },
   {
-    skyTop: '#172554',
-    skyBottom: '#831843',
+    // Candlelit Dusk
+    skyTop: '#1c1524',
+    skyBottom: '#3b1d2e',
+    sunColor: '#f97316',
+    gridColor: '#854d0e',
+    accentColor: '#f472b6'
+  },
+  {
+    // Ember Glow
+    skyTop: '#1f1610',
+    skyBottom: '#4a1d18',
     sunColor: '#facc15',
-    gridColor: '#2dd4bf',
-    accentColor: '#f43f5e'
+    gridColor: '#9a3412',
+    accentColor: '#fdba74'
   }
 ] as const;
 
@@ -44,114 +47,232 @@ export function sampleLofiPalette(elapsedSec = 0): LofiPaletteSample {
 }
 
 /**
- * Draws a frame of the Lo-Fi Chill / Cartoon Synthwave Visualizer stream onto a 512×288 canvas:
- * relaxing color transitions, retro synthwave sun & horizon grid, floating low-poly geometric
- * shapes, and animated equalizer bars.
+ * Draws a frame of the Cozy Lounge Fireplace stream onto a 512×288 canvas:
+ * warm wood-paneled lounge, crackling brick fireplace with flickering flames & rising embers,
+ * glowing floor rug, mantlepiece candle, and active radio station HUD.
  */
 export function drawMediaStreamFrame(
   ctx: CanvasRenderingContext2D,
-  elapsedSec = 0
+  elapsedSec = 0,
+  stationLabel = 'LOFI GIRL'
 ): LofiPaletteSample {
   const safeElapsed = Number.isFinite(elapsedSec) ? elapsedSec : 0;
   const { width: w, height: h } = MEDIA_STREAM_RESOLUTION;
   const palette = sampleLofiPalette(safeElapsed);
-  const horizonY = Math.floor(h * 0.58);
+  const floorY = Math.floor(h * 0.72);
+  const hearthX = Math.floor(w * 0.44);
 
   ctx.clearRect(0, 0, w, h);
 
-  // Relaxing twilight sky backdrop
+  // Warm lounge wall backdrop
   ctx.fillStyle = palette.skyTop;
-  ctx.fillRect(0, 0, w, horizonY);
+  ctx.fillRect(0, 0, w, floorY);
   ctx.fillStyle = palette.skyBottom;
-  ctx.fillRect(0, Math.floor(horizonY * 0.45), w, Math.ceil(horizonY * 0.55));
+  ctx.fillRect(0, Math.floor(floorY * 0.48), w, Math.ceil(floorY * 0.52));
 
-  // Stylized synthwave sun with horizontal slice bands and subtle rhythmic pulse
-  const sunPulse = Math.sin(safeElapsed * 2.0) * 2;
-  const sunX = w * 0.5;
-  const sunY = horizonY - 26;
-  ctx.fillStyle = palette.sunColor;
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, 54 + sunPulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = palette.skyBottom;
-  for (let i = 0; i < 4; i++) {
-    const bandY = sunY + 10 + i * 11;
-    ctx.fillRect(sunX - 58, bandY, 116, 3 + i);
-  }
-
-  // Low-poly mountain silhouettes along the horizon
-  ctx.fillStyle = '#090d16';
-  ctx.beginPath();
-  ctx.moveTo(0, horizonY);
-  ctx.lineTo(70, horizonY - 38);
-  ctx.lineTo(150, horizonY - 12);
-  ctx.lineTo(220, horizonY - 46);
-  ctx.lineTo(310, horizonY - 14);
-  ctx.lineTo(395, horizonY - 44);
-  ctx.lineTo(465, horizonY - 18);
-  ctx.lineTo(w, horizonY);
-  ctx.closePath();
-  ctx.fill();
-
-  // Synthwave ground plane & scrolling perspective grid
-  ctx.fillStyle = '#0f0722';
-  ctx.fillRect(0, horizonY, w, h - horizonY);
-
-  ctx.strokeStyle = palette.gridColor;
-  ctx.lineWidth = 1.2;
-  for (let i = -5; i <= 5; i++) {
+  // Subtle vertical wood paneling lines on the wall
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.lineWidth = 1;
+  for (let x = 24; x < w; x += 36) {
     ctx.beginPath();
-    ctx.moveTo(sunX + i * 24, horizonY);
-    ctx.lineTo(sunX + i * 95, h);
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, floorY);
     ctx.stroke();
   }
 
-  // Perspective horizontal grid scrolling continuously toward the camera
-  const gridPhase = (safeElapsed * 24) % 18;
-  for (let y = horizonY + gridPhase; y < h; y += 18) {
+  // Soft pulsing fireplace glow across the room
+  const flicker = Math.sin(safeElapsed * 7.5) * 0.06 + Math.cos(safeElapsed * 13.0) * 0.04;
+  const glowRadius = 195 + flicker * 80;
+  const glowGrad = ctx.createRadialGradient(
+    hearthX,
+    floorY - 34,
+    12,
+    hearthX,
+    floorY - 34,
+    glowRadius
+  );
+  glowGrad.addColorStop(0, 'rgba(251, 146, 60, 0.34)');
+  glowGrad.addColorStop(0.5, 'rgba(234, 88, 12, 0.14)');
+  glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Wooden floor & cozy woven rug
+  ctx.fillStyle = '#1c100d';
+  ctx.fillRect(0, floorY, w, h - floorY);
+  ctx.strokeStyle = 'rgba(120, 53, 15, 0.35)';
+  ctx.lineWidth = 1;
+  for (let y = floorY + 12; y < h; y += 16) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
     ctx.stroke();
   }
 
-  // Floating low-poly geometric diamond / triangle shapes rotating & floating
+  // Woven area rug in front of the hearth
+  ctx.fillStyle = '#5c1d1a';
+  ctx.beginPath();
+  ctx.moveTo(hearthX - 138, floorY + 8);
+  ctx.lineTo(hearthX + 138, floorY + 8);
+  ctx.lineTo(hearthX + 178, h - 10);
+  ctx.lineTo(hearthX - 178, h - 10);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.strokeStyle = palette.accentColor;
   ctx.lineWidth = 2;
-  for (let i = 0; i < 4; i++) {
-    const cx = 80 + i * 116;
-    const cy = 54 + Math.sin(safeElapsed * 2.2 + i * 1.5) * 16;
-    const r = 16 + Math.cos(safeElapsed * 1.8 + i) * 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - r);
-    ctx.lineTo(cx + r, cy);
-    ctx.lineTo(cx, cy + r);
-    ctx.lineTo(cx - r, cy);
-    ctx.closePath();
-    ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(hearthX - 122, floorY + 14);
+  ctx.lineTo(hearthX + 122, floorY + 14);
+  ctx.lineTo(hearthX + 152, h - 16);
+  ctx.lineTo(hearthX - 152, h - 16);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Brick chimney breast & stone hearth
+  const fpW = 148;
+  const fpH = 128;
+  const fpLeft = hearthX - fpW / 2;
+  const fpTop = floorY - fpH;
+  ctx.fillStyle = '#3b1d17';
+  ctx.fillRect(fpLeft, 0, fpW, floorY);
+
+  // Subtle brick courses
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+  for (let row = 0; row < 12; row++) {
+    const by = row * 18;
+    const offset = row % 2 === 0 ? 0 : 18;
+    for (let bx = fpLeft + offset; bx < fpLeft + fpW - 8; bx += 36) {
+      ctx.fillRect(bx, by, 30, 12);
+    }
   }
 
-  // Lo-Fi audio equalizer bars along bottom
+  // Wooden mantlepiece
+  ctx.fillStyle = '#5c3317';
+  ctx.fillRect(fpLeft - 14, fpTop - 12, fpW + 28, 14);
+  ctx.fillStyle = '#7c4722';
+  ctx.fillRect(fpLeft - 14, fpTop - 12, fpW + 28, 4);
+
+  // Mantle candle + flickering flame
+  const candleX = fpLeft + 18;
+  const candleY = fpTop - 30;
+  ctx.fillStyle = '#fef3c7';
+  ctx.fillRect(candleX, candleY, 10, 18);
+  const candleFlicker = Math.sin(safeElapsed * 11.2) * 1.5;
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath();
+  ctx.ellipse(candleX + 5 + candleFlicker * 0.3, candleY - 5, 3.2, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mantle potted plant silhouette
+  ctx.fillStyle = '#9a3412';
+  ctx.fillRect(fpLeft + fpW - 34, fpTop - 26, 18, 14);
+  ctx.fillStyle = '#15803d';
+  ctx.beginPath();
+  ctx.arc(fpLeft + fpW - 25, fpTop - 32, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Firebox recess
+  const boxW = 98;
+  const boxH = 82;
+  const boxLeft = hearthX - boxW / 2;
+  const boxTop = floorY - boxH;
+  ctx.fillStyle = '#120806';
+  ctx.fillRect(boxLeft, boxTop, boxW, boxH);
+
+  // Stone hearth base
+  ctx.fillStyle = '#44403c';
+  ctx.fillRect(fpLeft - 10, floorY - 4, fpW + 20, 10);
+
+  // Glowing firewood logs
+  ctx.fillStyle = '#451a03';
+  ctx.fillRect(hearthX - 34, floorY - 16, 68, 10);
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(hearthX - 28, floorY - 22, 56, 8);
+  ctx.fillStyle = '#ea580c';
+  ctx.fillRect(hearthX - 24, floorY - 12, 48, 3);
+
+  // Multi-layered animated flames
+  for (let i = 0; i < 5; i++) {
+    const fx = hearthX - 24 + i * 12;
+    const sway = Math.sin(safeElapsed * (6.2 + i * 0.9) + i) * 4;
+    const flameH = 28 + Math.sin(safeElapsed * (8.5 + i * 1.3) + i * 2) * 10;
+
+    // Outer orange flame
+    ctx.fillStyle = palette.sunColor;
+    ctx.beginPath();
+    ctx.moveTo(fx - 11, floorY - 14);
+    ctx.quadraticCurveTo(fx + sway, floorY - 14 - flameH, fx + 11, floorY - 14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner bright yellow core
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.moveTo(fx - 5, floorY - 14);
+    ctx.quadraticCurveTo(fx + sway * 0.6, floorY - 14 - flameH * 0.6, fx + 5, floorY - 14);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Rising glowing embers
+  for (let i = 0; i < 12; i++) {
+    const cycle = (safeElapsed * (0.45 + (i % 4) * 0.12) + i * 0.23) % 1;
+    const ex = hearthX - 26 + ((i * 19) % 52) + Math.sin(safeElapsed * 4 + i) * 5;
+    const ey = floorY - 22 - cycle * 58;
+    const alpha = Math.max(0, 1 - cycle);
+    ctx.fillStyle = `rgba(253, 186, 116, ${alpha.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cozy side table & warm lamp on the right
+  const lampX = w - 82;
+  ctx.fillStyle = '#451a03';
+  ctx.fillRect(lampX - 18, floorY - 36, 36, 36);
+  // Lamp stand & warm shade
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(lampX - 2, floorY - 68, 4, 32);
+  ctx.fillStyle = '#fef3c7';
+  ctx.beginPath();
+  ctx.moveTo(lampX - 14, floorY - 64);
+  ctx.lineTo(lampX + 14, floorY - 64);
+  ctx.lineTo(lampX + 9, floorY - 84);
+  ctx.lineTo(lampX - 9, floorY - 84);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle warm audio equalizer bars along bottom-left
   ctx.fillStyle = palette.accentColor;
-  for (let i = 0; i < 18; i++) {
-    const barH = 8 + Math.abs(Math.sin(safeElapsed * 4.8 + i * 0.55)) * 28;
-    ctx.fillRect(20 + i * 12, h - 18 - barH, 8, barH);
+  for (let i = 0; i < 12; i++) {
+    const barH = 5 + Math.abs(Math.sin(safeElapsed * 4.2 + i * 0.6)) * 18;
+    ctx.fillRect(18 + i * 9, h - 14 - barH, 6, barH);
   }
 
   // Channel 3 HUD badge & Live indicator
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-  ctx.fillRect(w - 238, 14, 222, 26);
-  ctx.fillStyle = '#f5d0fe';
+  const badgeText = `♫ CH3 · ${stationLabel}`;
   ctx.font = 'bold 11px monospace';
-  ctx.fillText('♫ CH3 · LO-FI RADIO LIVE', w - 212, 31);
+  const textWidth = Math.min(200, Math.max(120, ctx.measureText(badgeText).width + 36));
+  const badgeX = w - textWidth - 14;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+  ctx.fillRect(badgeX, 14, textWidth, 26);
+  ctx.fillStyle = '#fde68a';
+  ctx.fillText(badgeText, badgeX + 24, 31);
 
-  // Pulsing magenta broadcast indicator dot
+  // Pulsing warm amber broadcast indicator dot
   const dotAlpha = Math.sin(safeElapsed * 4.0) * 0.35 + 0.65;
-  ctx.fillStyle = `rgba(244, 114, 182, ${dotAlpha.toFixed(2)})`;
+  ctx.fillStyle = `rgba(251, 146, 60, ${dotAlpha.toFixed(2)})`;
   ctx.beginPath();
-  ctx.arc(w - 224, 27, 4.5, 0, Math.PI * 2);
+  ctx.arc(badgeX + 12, 27, 4.5, 0, Math.PI * 2);
   ctx.fill();
+
+  // Subtle [R] keybind hint pill
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.fillRect(w - 118, 44, 104, 18);
+  ctx.fillStyle = '#fed7aa';
+  ctx.font = '10px monospace';
+  ctx.fillText('[R] NEXT RADIO', w - 110, 56);
 
   return palette;
 }
@@ -160,13 +281,13 @@ export interface MediaStreamPipeline {
   canvas: HTMLCanvasElement;
   texture: THREE.CanvasTexture;
   lastPalette: LofiPaletteSample;
-  updateFrame: (elapsedSec: number) => LofiPaletteSample;
+  updateFrame: (elapsedSec: number, stationLabel?: string) => LofiPaletteSample;
   dispose: () => void;
   isDisposed?: () => boolean;
 }
 
 /**
- * Creates the procedural Lo-Fi Chill / Cartoon Media Stream texture pipeline for Channel 3 (`lofi`).
+ * Creates the procedural Cozy Lounge / Lo-Fi Media Stream texture pipeline for Channel 3 (`lofi`).
  */
 export function createMediaStreamPipeline(manager?: TvChannelManager): MediaStreamPipeline {
   const { width, height } = MEDIA_STREAM_RESOLUTION;
@@ -192,14 +313,14 @@ export function createMediaStreamPipeline(manager?: TvChannelManager): MediaStre
     canvas,
     texture,
     lastPalette: initialPalette,
-    updateFrame(elapsedSec: number): LofiPaletteSample {
+    updateFrame(elapsedSec: number, stationLabel = 'LOFI GIRL'): LofiPaletteSample {
       if (disposed) return pipeline.lastPalette;
       const safeElapsed = Number.isFinite(elapsedSec)
         ? elapsedSec
         : typeof performance !== 'undefined'
           ? performance.now() * 0.001
           : 0;
-      pipeline.lastPalette = drawMediaStreamFrame(ctx, safeElapsed);
+      pipeline.lastPalette = drawMediaStreamFrame(ctx, safeElapsed, stationLabel);
       texture.needsUpdate = true;
       return pipeline.lastPalette;
     },
@@ -221,18 +342,20 @@ export interface MediaStreamChannelProps {
   manager?: TvChannelManager;
   screenWidth: number;
   screenHeight: number;
+  stationLabel?: string;
   onPipelineReady?: (pipeline: MediaStreamPipeline) => void;
 }
 
 /**
- * Channel 3 (`lofi`): Lo-Fi Chill / Cartoon Media Stream rendering a color-shifting
- * synthwave visualizer with floating low-poly geometric patterns to a `THREE.CanvasTexture`.
+ * Channel 3 (`lofi`): Cozy Lounge Fireplace stream rendering a warm brick hearth,
+ * flickering flames, rising embers, and active radio station HUD to a `THREE.CanvasTexture`.
  */
 export function MediaStreamChannel({
   active,
   manager,
   screenWidth,
   screenHeight,
+  stationLabel = 'LOFI GIRL',
   onPipelineReady
 }: MediaStreamChannelProps): React.JSX.Element {
   const pipelineRef = useRef<MediaStreamPipeline | null>(null);
@@ -254,9 +377,9 @@ export function MediaStreamChannel({
 
   useEffect(() => {
     if (active) {
-      pipeline.updateFrame(performance.now() * 0.001);
+      pipeline.updateFrame(performance.now() * 0.001, stationLabel);
     }
-  }, [active, pipeline]);
+  }, [active, pipeline, stationLabel]);
 
   useEffect(() => {
     onPipelineReady?.(pipeline);
@@ -272,7 +395,7 @@ export function MediaStreamChannel({
       : typeof performance !== 'undefined'
         ? performance.now() * 0.001
         : 0;
-    pipeline.updateFrame(t);
+    pipeline.updateFrame(t, stationLabel);
   });
 
   return (

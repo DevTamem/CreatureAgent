@@ -46,7 +46,8 @@ export function WorldAudio({
   tvChannelIndex = 0,
   tvIsStatic = false,
   tvPoweredOn = true,
-  officeSpeakersEnabled = true
+  officeSpeakersEnabled = true,
+  lofiVideoId = DEFAULT_LOFI_VIDEO_ID
 }: {
   boundWorkstations: readonly BoundWorkstation[];
   audio: AudioPreferences;
@@ -57,6 +58,7 @@ export function WorldAudio({
   tvIsStatic?: boolean;
   tvPoweredOn?: boolean;
   officeSpeakersEnabled?: boolean;
+  lofiVideoId?: string;
 }): React.JSX.Element | null {
   const camera = useThree((s) => s.camera);
   const last = useRef({ x: camera.position.x, z: camera.position.z, init: false });
@@ -197,7 +199,7 @@ export function WorldAudio({
     if (isLofiActive && audio.soundEnabled && !soundEngine.isTabHidden() && combinedLofiGain > 0.001) {
       const targetVolume = Math.round(combinedLofiGain * audio.soundVolume * 100);
       setYouTubeAudioVolume(targetVolume);
-      playYouTubeAudio();
+      playYouTubeAudio(lofiVideoId);
     } else {
       setYouTubeAudioVolume(0);
       if (!isLofiActive || !audio.soundEnabled || soundEngine.isTabHidden()) {
