@@ -53,9 +53,12 @@ import { cycleLofiStationIndex, getLofiStation } from '../audio/youtubeAudio.js'
 import { WhiteboardOverlay } from './whiteboard/WhiteboardOverlay.js';
 import { ArcadeOverlay } from './arcade/ArcadeOverlay.js';
 import { ToonGradientProvider } from './toon/toonStyle.js';
-import { CatPet, CatInteractionPrompt } from './cat/CatPet.js';
+import { CatPet } from './cat/CatPet.js';
 import { CatHouse } from './cat/CatHouse.js';
-import { catInteractionStore } from './cat/catInteraction.js';
+import { DogPet } from './dog/DogPet.js';
+import { DogBed } from './dog/DogBed.js';
+import { petInteractionStore } from './petInteraction.js';
+import { PetInteractionPrompt } from './PetInteractionPrompt.js';
 import { hourFromTimeOfDay, isSleepTime } from './cat/catTypes.js';
 
 export function isWebGLAvailable(): boolean {
@@ -456,14 +459,15 @@ export function OfficeWorld({
           }, 240);
           return;
         }
-        // Cat petting never overrides a targeted scene interactable.
+        // Petting never overrides a targeted scene interactable.
         if (!targetRef.current && interactActiveRef.current) {
-          if (catInteractionStore.requestPet()) {
+          const petTarget = petInteractionStore.requestPet();
+          if (petTarget) {
             e.preventDefault();
-            soundEngine.play('activate');
+            soundEngine.play(petTarget === 'dog' ? 'puppy_bark' : 'activate');
             return;
           }
-          if (catInteractionStore.pokeSleepingCat()) {
+          if (petInteractionStore.pokeSleepingPet()) {
             e.preventDefault();
             return;
           }
@@ -601,6 +605,7 @@ export function OfficeWorld({
                 serverKeypadErrorFlash={serverKeypadErrorFlash}
               />
               <CatHouse />
+              <DogBed />
               <Player
                 sensitivity={sensitivity}
                 overlayOpen={effectiveOverlayOpen}
@@ -619,6 +624,7 @@ export function OfficeWorld({
               onCreaturePositionsChange={setCreaturePositions}
             />
             <CatPet isSleepTime={catSleepTime} />
+            <DogPet isSleepTime={catSleepTime} />
             <TargetingSystem
               enabled={interactActive}
               interactables={interactables}
@@ -665,7 +671,7 @@ export function OfficeWorld({
             )}
           </div>
         )}
-        {interactActive && !target && <CatInteractionPrompt />}
+        {interactActive && !target && <PetInteractionPrompt />}
         {tvCctvExpanded && (
           <div
             className="world-cctv-expanded-frame"

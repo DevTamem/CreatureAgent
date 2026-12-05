@@ -37,6 +37,7 @@ export type SoundKind =
   | 'tv_static'
   | 'tv_news_jingle'
   | 'tv_lofi_hum'
+  | 'puppy_bark'
   | AmbientSoundKind;
 
 export const AMBIENT_SOUND_KINDS: readonly AmbientSoundKind[] = [
@@ -229,6 +230,11 @@ export const SOUND_RECIPES: Record<SoundKind, readonly Tone[]> = {
     { freq: 280, freqEnd: 350, start: 0, duration: 0.42, type: 'sine', gain: 0.075 },
     { freq: 1760, freqEnd: 2320, start: 0.1, duration: 0.07, type: 'sine', gain: 0.055 },
     { freq: 2200, freqEnd: 1960, start: 0.2, duration: 0.08, type: 'sine', gain: 0.05 }
+  ],
+  puppy_bark: [
+    { freq: 390, freqEnd: 540, start: 0, duration: 0.065, type: 'triangle', gain: 0.14 },
+    { freq: 540, freqEnd: 310, start: 0.065, duration: 0.075, type: 'triangle', gain: 0.11 },
+    { freq: 440, freqEnd: 590, start: 0.17, duration: 0.055, type: 'triangle', gain: 0.12 }
   ]
 };
 
@@ -250,7 +256,8 @@ export const MIN_INTERVAL_MS: Record<SoundKind, number> = {
   ambient_server: 350,
   ambient_breakroom: 350,
   ambient_conference: 350,
-  ambient_patio: 350
+  ambient_patio: 350,
+  puppy_bark: 400
 };
 
 export interface MinimalAudioContext {

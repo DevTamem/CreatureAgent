@@ -10,6 +10,7 @@ import {
   type CatInteractionStore
 } from './catInteraction.js';
 import { SIT_ENTER_RADIUS, type CatState } from './catTypes.js';
+import { petInteractionStore } from '../petInteraction.js';
 
 export interface CatPetProps {
   /** True between 12:00 AM and 7:00 AM; the controller only re-renders when this flips. */
@@ -49,7 +50,12 @@ function CatPetInner({
 
   useEffect(() => {
     callbacks.current.onStateChange?.(brain.state);
-    return () => store.reset();
+    return () => {
+      store.reset();
+      if (store === catInteractionStore) {
+        petInteractionStore.resetPet('cat');
+      }
+    };
   }, [brain, store]);
 
   useFrame((_, delta) => {
@@ -57,12 +63,16 @@ function CatPetInner({
     const pos = callbacks.current.getPlayerPosition?.() ?? camera.position;
     lookTarget.set(pos.x, pos.y, pos.z);
 
+    const petRequested =
+      store.consumePetRequest() ||
+      (store === catInteractionStore && petInteractionStore.consumePetRequest('cat'));
+
     const previousState = brain.state;
     stepCat(brain, {
       dt,
       isSleepTime: sleepRef.current,
       player: { x: pos.x, z: pos.z },
-      petRequested: store.consumePetRequest(),
+      petRequested,
       rng
     });
 
@@ -77,10 +87,12 @@ function CatPetInner({
       root.rotation.y = visualYaw.current;
     }
 
-    store.setStatus(
-      canPetCat(brain.state, brain.playerDistance),
-      brain.state === 'SLEEPING' && brain.playerDistance <= SIT_ENTER_RADIUS + 0.5
-    );
+    const canPet = canPetCat(brain.state, brain.playerDistance);
+    const nearSleeping = brain.state === 'SLEEPING' && brain.playerDistance <= SIT_ENTER_RADIUS + 0.5;
+    store.setStatus(canPet, nearSleeping);
+    if (store === catInteractionStore) {
+      petInteractionStore.setPetStatus('cat', canPet, nearSleeping, brain.playerDistance);
+    }
 
     // React state only changes on discrete transitions, never every frame.
     const moveSpeed = Math.round(brain.moveSpeed * 10) / 10;
