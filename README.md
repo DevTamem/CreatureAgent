@@ -11,6 +11,12 @@
 
 **A local-first, playable 3D AI agent office built with React Three Fiber, Rapier 3D physics, and real-time ConPTY terminal streaming.**
 
+<br/>
+
+<img src="assets/office-preview.jpg" alt="AI Creature Office 3D Preview" width="780" />
+
+<br/>
+
 [Features](#-features) • [Quickstart](#-quickstart) • [Controls](#-controls) • [Configuration](#%EF%B8%8F-environment-configuration) • [Architecture](#%EF%B8%8F-project-structure) • [Credits](#-credits--inspiration)
 
 </div>
