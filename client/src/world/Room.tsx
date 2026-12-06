@@ -62,7 +62,10 @@ import { BreakroomProps } from './BreakroomProps.js';
 import { PatioProps } from './PatioProps.js';
 import { OfficeCornerSpeakers, OfficeSpeakerSwitch } from './OfficeSpeakers.js';
 import { RgbPerimeterLights, RgbWallSwitch } from './RgbPerimeterLights.js';
+import { TaskBoardModel } from './TaskBoardModel.js';
 import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
+
+export { TaskBoardModel };
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -751,31 +754,6 @@ export function WorkstationModel({
   );
 }
 
-const NOTE_COLORS = ['#ffd166', '#ef8fab', '#8ecae6', '#95d5b2', '#ffb703', '#cdb4db'];
-
-/** Wall-mounted cork board, facing +X. Purely visual; interaction is handled by the registry. */
-export function TaskBoardModel(): React.JSX.Element {
-  const [tx, ty, tz] = TASK_BOARD.size;
-  return (
-    <group position={TASK_BOARD.position}>
-      <Box rounded size={[tx, ty + 0.12, tz + 0.12]} position={[-0.01, 0, 0]} color={PALETTE.desk} />
-      <Box rounded size={[0.03, ty, tz]} position={[tx / 2, 0, 0]} color="#e9c995" shadow={false} />
-      {NOTE_COLORS.map((color, i) => (
-        <Box
-          key={color}
-          size={[0.02, 0.28, 0.3]}
-          position={[tx / 2 + 0.025, i % 2 === 0 ? 0.22 : -0.2, -0.75 + i * 0.3]}
-          color={color}
-          shadow={false}
-        />
-      ))}
-      <ObjectLabel position={[0.2, ty / 2 + 0.3, 0]} data-testid="world-label-task-board">
-        Task Board
-      </ObjectLabel>
-    </group>
-  );
-}
-
 /** Shared cartoon blob-shadow resources: one geometry + material reused by every instance. */
 const BLOB_GEOMETRY = new THREE.CircleGeometry(1, 20);
 const BLOB_MATERIAL = new THREE.MeshBasicMaterial({
@@ -1223,7 +1201,12 @@ export function Room({
 
       <Sky atmosphere={atmosphere} />
       <WeatherLayer weather={weather} atmosphere={atmosphere} />
-      <TaskBoardModel />
+      <TaskBoardModel
+        tasks={tasks}
+        agents={agents}
+        atmosphere={atmosphere}
+        targeted={targetedInteractableId === `task_board:${TASK_BOARD.id}`}
+      />
       <Bookshelf />
       <RgbPerimeterLights enabled={rgbLightsOn} />
       <RgbWallSwitch
