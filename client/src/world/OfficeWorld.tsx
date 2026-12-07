@@ -33,10 +33,10 @@ import {
 import { WorldAudio } from './WorldAudio.js';
 import { buildStatusMap, detectStatusChimes } from './feedback.js';
 import type { StatusMap } from './feedback.js';
-import { clampVolume, DEFAULT_SOUND_VOLUME, soundEngine } from '../audio/soundEngine.js';
+import { DEFAULT_SOUND_VOLUME, soundEngine } from '../audio/soundEngine.js';
 import type { AudioPreferences } from '../audio/soundEngine.js';
-import { formatTimeOfDayClock, type TimeMode } from './environmentConfig.js';
 import { DayNightCycleTicker, useDayNightCycle } from './useDayNightCycle.js';
+import { WorldControlsHud } from './WorldControlsHud.js';
 import {
   playerBuffStore,
   triggerCoffeeMachineInteraction,
@@ -759,108 +759,22 @@ export function OfficeWorld({
             Click to look around · WASD to walk · E to interact · Tab / Esc for Dashboard
           </button>
         )}
-        <div className="world-hud-controls">
-          <label>
-            Sensitivity
-            <input
-              type="range"
-              min={0.0008}
-              max={0.006}
-              step={0.0002}
-              value={sensitivity}
-              onChange={(e) => setSensitivity(Number(e.target.value))}
-              aria-label="Mouse sensitivity"
-            />
-          </label>
-          <button
-            type="button"
-            className="game-btn game-btn-xs game-btn-secondary"
-            aria-pressed={!audio.soundEnabled}
-            onClick={() => onAudioChange?.({ ...audio, soundEnabled: !audio.soundEnabled })}
-            data-testid="world-mute-toggle"
-          >
-            {audio.soundEnabled ? '🔊 Mute' : '🔇 Unmute'}
-          </button>
-          <label>
-            Volume
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={Math.round(audio.soundVolume * 100)}
-              disabled={!audio.soundEnabled}
-              onChange={(e) =>
-                onAudioChange?.({ ...audio, soundVolume: clampVolume(Number(e.target.value) / 100) })
-              }
-              aria-label="Sound volume"
-              data-testid="world-volume-slider"
-            />
-          </label>
-          <button
-            type="button"
-            className="game-btn game-btn-xs game-btn-secondary"
-            aria-pressed={debug}
-            onClick={() => setDebug((d) => !d)}
-            data-testid="world-debug-toggle"
-          >
-            Colliders (F3)
-          </button>
-          <label>
-            Cycle
-            <select
-              value={timeMode}
-              onChange={(e) => setTimeMode(e.target.value as TimeMode)}
-              aria-label="Day/night cycle mode"
-              data-testid="world-time-mode-select"
-            >
-              <option value="fixed">Fixed</option>
-              <option value="accelerated">Accelerated (10m)</option>
-              <option value="realtime">Real-time</option>
-            </select>
-          </label>
-          <label>
-            Time ({formatTimeOfDayClock(timeOfDay)})
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={timeOfDay}
-              onChange={(e) => setTimeOfDay(Number(e.target.value))}
-              aria-label="Time of day"
-              data-testid="world-time-slider"
-            />
-          </label>
-          <button
-            type="button"
-            className="game-btn game-btn-xs game-btn-secondary"
-            aria-pressed={weather === 'rainy'}
-            onClick={toggleWeather}
-            data-testid="world-weather-toggle"
-          >
-            {weather === 'rainy' ? '🌧️ Rainy' : '☀️ Clear'}
-          </button>
-          {buffState.caffeinated && (
-            <span
-              className="game-pill"
-              data-testid="world-caffeinated-badge"
-              style={{ background: '#fef3c7', color: '#92400e', fontWeight: 700 }}
-            >
-              ☕ Caffeinated +20% ({Math.max(1, Math.ceil(buffState.remainingMs / 1000))}s)
-            </span>
-          )}
-          {buffState.sugarRush && (
-            <span
-              className="game-pill"
-              data-testid="world-sugar-rush-badge"
-              style={{ background: '#fce7f3', color: '#9d174d', fontWeight: 700 }}
-            >
-              {buffState.lastSnack?.emoji ?? '🍬'} {buffState.lastSnack?.label ?? 'Sugar Rush'} +15% (
-              {Math.max(1, Math.ceil(buffState.sugarRushRemainingMs / 1000))}s)
-            </span>
-          )}
-        </div>
+        <WorldControlsHud
+          sensitivity={sensitivity}
+          onSensitivityChange={setSensitivity}
+          audio={audio}
+          onAudioChange={onAudioChange}
+          debug={debug}
+          onToggleDebug={() => setDebug((d) => !d)}
+          timeMode={timeMode}
+          onTimeModeChange={setTimeMode}
+          timeOfDay={timeOfDay}
+          onTimeOfDayChange={setTimeOfDay}
+          weather={weather}
+          onToggleWeather={toggleWeather}
+          buffState={buffState}
+          shouldDismiss={locked || effectiveOverlayOpen}
+        />
       </div>
       <WhiteboardOverlay isOpen={whiteboardOpen} onClose={() => setWhiteboardOpen(false)} />
       <ArcadeOverlay game={arcadeGame} onClose={() => setArcadeGame(null)} />
