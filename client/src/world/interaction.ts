@@ -14,6 +14,7 @@ import {
   CONFERENCE_TABLE,
   CONFERENCE_WHITEBOARD,
   DESK_DIMENSIONS,
+  DOORWAYS,
   INTERACTION_RANGE,
   NOC_MONITOR_WALL,
   OFFICE_SPEAKER_SWITCH,
@@ -50,7 +51,8 @@ export type InteractableType =
   | 'speaker-switch'
   | 'noc-monitor-wall'
   | 'server-cooling'
-  | 'server-door-keypad';
+  | 'server-door-keypad'
+  | 'room-door';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
 export interface Obb {
@@ -541,6 +543,26 @@ export function buildInteractables(
     ignoreOccluderId: null,
     interactionRadius: OFFICE_SPEAKER_SWITCH.interactionRadius
   });
+  for (const doorway of DOORWAYS) {
+    if (doorway.id === 'door-server') continue;
+    const [dx, , dz] = doorway.position;
+    const isEastWest = doorway.rotationDeg === 90 || doorway.rotationDeg === 270;
+    const offsetX = isEastWest ? (dx < 0 ? -0.5 : 0.5) : 0;
+    const offsetZ = !isEastWest ? (dz < 0 ? -0.5 : 0.5) : 0;
+    list.push({
+      id: doorway.id,
+      type: 'room-door',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [dx + offsetX, doorway.height / 2, dz + offsetZ],
+        half: [doorway.width / 2, doorway.height / 2, 0.12],
+        rotY: (doorway.rotationDeg * Math.PI) / 180
+      },
+      ignoreOccluderId: null,
+      interactionRadius: 2.8
+    });
+  }
   return list;
 }
 
@@ -643,7 +665,8 @@ export type InteractionPanelKind =
   | 'speaker_toggle'
   | 'noc_monitor_wall'
   | 'server_cooling_toggle'
-  | 'server_door_keypad';
+  | 'server_door_keypad'
+  | 'room_door_toggle';
 
 export interface InteractionRequest {
   kind: InteractionPanelKind;
@@ -660,6 +683,10 @@ export interface InteractionContext {
   serverDoorUnlocked?: boolean;
   serverCoolingMode?: 'normal' | 'high' | 'eco';
   projectorPoweredOn?: boolean;
+  /** Optional map of room door ID -> current open state for contextual open/close prompts. */
+  roomDoorOpenStates?: Readonly<Record<string, boolean>>;
+  /** ID of the targeted interactable (used by per-door prompts). */
+  interactableId?: string;
 }
 
 interface RegistryEntry {
@@ -744,11 +771,26 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
     prompt: ({ serverDoorUnlocked }) =>
       serverDoorUnlocked ? 'Security Keypad (Unlocked — Lock / Manage)' : 'Enter Server Room PIN',
     panel: () => 'server_door_keypad'
+  },
+  'room-door': {
+    prompt: ({ interactableId, roomDoorOpenStates }) => {
+      const label =
+        interactableId === 'door-conference'
+          ? 'Conference Room Door'
+          : interactableId === 'door-breakroom'
+            ? 'Breakroom Door'
+            : interactableId === 'door-patio'
+              ? 'Patio Glass Door'
+              : 'Room Door';
+      const isOpen = interactableId ? Boolean(roomDoorOpenStates?.[interactableId]) : false;
+      return isOpen ? `Close ${label}` : `Open ${label}`;
+    },
+    panel: () => 'room_door_toggle'
   }
 };
 
 export function interactionPrompt(it: Interactable, ctx: InteractionContext = {}): string {
-  return INTERACTION_REGISTRY[it.type].prompt(ctx);
+  return INTERACTION_REGISTRY[it.type].prompt({ ...ctx, interactableId: it.id });
 }
 
 export function resolveInteraction(it: Interactable): InteractionRequest {

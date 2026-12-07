@@ -733,6 +733,7 @@ export function App({
     worldPanel.kind !== 'arcade_game' &&
     worldPanel.kind !== 'rgb_toggle' &&
     worldPanel.kind !== 'speaker_toggle' &&
+    worldPanel.kind !== 'room_door_toggle' &&
     (worldPanel.kind !== 'agent_details' || worldPanelAgent !== null);
 
   // Never leave the world in an "overlay open" state with no visible panel (would trap the player).
@@ -760,7 +761,8 @@ export function App({
         request.kind === 'speaker_toggle' ||
         request.kind === 'noc_monitor_wall' ||
         request.kind === 'server_cooling_toggle' ||
-        request.kind === 'server_door_keypad'
+        request.kind === 'server_door_keypad' ||
+        request.kind === 'room_door_toggle'
       ) {
         // Projector slide cycling, Breakroom coffee brewing, Breakroom TV channel switching,
         // Conference Whiteboard modal, Breakroom Arcade modal, RGB switch, and speaker switch toggling happen directly in-world.
