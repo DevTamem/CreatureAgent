@@ -27,6 +27,7 @@ import type {
   DoorwayDef,
   PlanterDef,
   RoomDef,
+  Vec3,
   VendingSnackItem,
   WallOpening,
   Workstation
@@ -64,6 +65,14 @@ import { OfficeCornerSpeakers, OfficeSpeakerSwitch } from './OfficeSpeakers.js';
 import { RgbPerimeterLights, RgbWallSwitch } from './RgbPerimeterLights.js';
 import { TaskBoardModel } from './TaskBoardModel.js';
 import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
+import { WallClock } from './WallClock.js';
+import {
+  RoomDoors,
+  type RoomDoorId,
+  type RoomDoorManualMode
+} from './RoomDoors.js';
+
+export { WallClock };
 
 export { TaskBoardModel };
 
@@ -783,7 +792,6 @@ function BlobShadow({
   );
 }
 
-const CLOCK_FACE = new THREE.CylinderGeometry(0.28, 0.28, 0.05, 20);
 const BOOK_COLORS = [
   '#d96b43', // terracotta
   '#2a9d8f', // teal
@@ -796,46 +804,6 @@ const BOOK_COLORS = [
 ];
 const BOOKCASE_DARK_BACK = '#4a3222';
 const BOOKCASE_PLINTH = '#6f4528';
-
-/** Wall clock whose hands show the real local time (updated at most once per second). */
-export function WallClock({ position }: { position: [number, number, number] }): React.JSX.Element {
-  const hourRef = useRef<THREE.Group>(null);
-  const minuteRef = useRef<THREE.Group>(null);
-  const lastSecond = useRef(-1);
-  useFrame(() => {
-    const now = new Date();
-    const sec = now.getSeconds();
-    if (sec === lastSecond.current) return;
-    lastSecond.current = sec;
-    const minutes = now.getMinutes() + sec / 60;
-    const hours = (now.getHours() % 12) + minutes / 60;
-    if (minuteRef.current) minuteRef.current.rotation.z = -(minutes / 60) * Math.PI * 2;
-    if (hourRef.current) hourRef.current.rotation.z = -(hours / 12) * Math.PI * 2;
-  });
-  return (
-    <group position={position} name="world-wall-clock">
-      <mesh geometry={CLOCK_FACE} rotation={[Math.PI / 2, 0, 0]}>
-        <ToonMaterial  color="#fffaf0" />
-      </mesh>
-      <mesh position={[0, 0, 0.005]}>
-        <torusGeometry args={[0.29, 0.03, 8, 24]} />
-        <ToonMaterial  color={PALETTE.desk} />
-      </mesh>
-      <group ref={hourRef} position={[0, 0, 0.035]}>
-        <mesh position={[0, 0.07, 0]}>
-          <boxGeometry args={[0.03, 0.14, 0.01]} />
-          <meshBasicMaterial color="#2b2d42" />
-        </mesh>
-      </group>
-      <group ref={minuteRef} position={[0, 0, 0.045]}>
-        <mesh position={[0, 0.1, 0]}>
-          <boxGeometry args={[0.02, 0.2, 0.01]} />
-          <meshBasicMaterial color="#ef476f" />
-        </mesh>
-      </group>
-    </group>
-  );
-}
 
 interface ShelfBookSpec {
   z: number;
@@ -1102,10 +1070,20 @@ export function Bookshelf(): React.JSX.Element {
 }
 const DEFAULT_ATMOSPHERE = sampleAtmosphere(0.5);
 
+const DEFAULT_DOOR_MANUAL_MODES: Readonly<Record<RoomDoorId, RoomDoorManualMode>> = {
+  'door-conference': 'auto',
+  'door-breakroom': 'auto',
+  'door-patio': 'auto'
+};
+const NOOP_DOOR_RESET = () => undefined;
+const NOOP_DOOR_OPEN_CHANGE = () => undefined;
+
 export interface RoomProps {
   boundWorkstations?: readonly BoundWorkstation[];
   atmosphere?: AtmosphereSample;
   weather?: WeatherMode;
+  timeOfDay?: number;
+  sweepClockSeconds?: boolean;
   agents?: readonly Agent[];
   tasks?: readonly Task[];
   systemMetrics?: SystemMetrics | null;
@@ -1127,12 +1105,18 @@ export interface RoomProps {
   serverCoolingMode?: 'normal' | 'high' | 'eco';
   serverDoorUnlocked?: boolean;
   serverKeypadErrorFlash?: boolean;
+  doorManualModes?: Readonly<Record<RoomDoorId, RoomDoorManualMode>>;
+  onResetDoorManualMode?: (doorId: RoomDoorId) => void;
+  onDoorEffectiveOpenChange?: (doorId: RoomDoorId, open: boolean) => void;
+  creaturePositions?: readonly Vec3[];
 }
 
 export function Room({
   boundWorkstations,
   atmosphere = DEFAULT_ATMOSPHERE,
   weather = 'clear',
+  timeOfDay = 0.45,
+  sweepClockSeconds = false,
   agents = [],
   tasks = [],
   systemMetrics = null,
@@ -1153,7 +1137,11 @@ export function Room({
   targetedInteractableId = null,
   serverCoolingMode = 'normal',
   serverDoorUnlocked = false,
-  serverKeypadErrorFlash = false
+  serverKeypadErrorFlash = false,
+  doorManualModes = DEFAULT_DOOR_MANUAL_MODES,
+  onResetDoorManualMode = NOOP_DOOR_RESET,
+  onDoorEffectiveOpenChange = NOOP_DOOR_OPEN_CHANGE,
+  creaturePositions = []
 }: RoomProps): React.JSX.Element {
   const { depth: D } = ROOM;
   const lofiStreaming = tvChannelIndex === 2 && !tvIsStatic && tvPoweredOn;
@@ -1184,6 +1172,12 @@ export function Room({
       {DOORWAYS.map((doorway) => (
         <DoorwayArch key={doorway.id} doorway={doorway} />
       ))}
+      <RoomDoors
+        doorManualModes={doorManualModes}
+        onResetManualMode={onResetDoorManualMode}
+        onEffectiveOpenChange={onDoorEffectiveOpenChange}
+        creaturePositions={creaturePositions}
+      />
 
       {/* Ceiling pendant lights across all rooms that glow at dusk/night */}
       <group
@@ -1219,7 +1213,11 @@ export function Room({
         streaming={lofiStreaming}
         targeted={targetedInteractableId === OFFICE_SPEAKER_SWITCH.id}
       />
-      <WallClock position={[-2, 2.45, -D / 2 + 0.04]} />
+      <WallClock
+        position={[-2, 2.45, -D / 2 + 0.04]}
+        timeOfDay={timeOfDay}
+        sweepSecondsWhenFixed={sweepClockSeconds}
+      />
       <BlobShadow position={[BOOKSHELF.position[0], 0, BOOKSHELF.position[2]]} scale={[0.6, 1.2]} />
 
       {/* Server Room 42U racks + CRT console, Conference Room table + projector screen (P18.3), & Breakroom props (P18.4) */}

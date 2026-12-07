@@ -38,6 +38,12 @@ import type { AudioPreferences } from '../audio/soundEngine.js';
 import { DayNightCycleTicker, useDayNightCycle } from './useDayNightCycle.js';
 import { WorldControlsHud } from './WorldControlsHud.js';
 import {
+  isInteractiveRoomDoorId,
+  toggleDoorManualMode,
+  type RoomDoorId,
+  type RoomDoorManualMode
+} from './RoomDoors.js';
+import {
   playerBuffStore,
   triggerCoffeeMachineInteraction,
   triggerVendingMachineInteraction,
@@ -212,6 +218,26 @@ export function OfficeWorld({
   const [serverCoolingMode, setServerCoolingMode] = useState<ServerCoolingMode>('normal');
   const [serverKeypadErrorFlash, setServerKeypadErrorFlash] = useState(false);
   const [projectorPoweredOn, setProjectorPoweredOn] = useState(true);
+  const [doorManualModes, setDoorManualModes] = useState<Record<RoomDoorId, RoomDoorManualMode>>({
+    'door-conference': 'auto',
+    'door-breakroom': 'auto',
+    'door-patio': 'auto'
+  });
+  const [roomDoorOpenStates, setRoomDoorOpenStates] = useState<Record<RoomDoorId, boolean>>({
+    'door-conference': false,
+    'door-breakroom': false,
+    'door-patio': false
+  });
+  const roomDoorOpenStatesRef = useRef(roomDoorOpenStates);
+  roomDoorOpenStatesRef.current = roomDoorOpenStates;
+
+  const handleResetDoorManualMode = useCallback((doorId: RoomDoorId) => {
+    setDoorManualModes((prev) => (prev[doorId] === 'auto' ? prev : { ...prev, [doorId]: 'auto' }));
+  }, []);
+
+  const handleDoorEffectiveOpenChange = useCallback((doorId: RoomDoorId, open: boolean) => {
+    setRoomDoorOpenStates((prev) => (prev[doorId] === open ? prev : { ...prev, [doorId]: open }));
+  }, []);
   const [serverPin, setServerPin] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(SERVER_PIN_STORAGE_KEY);
@@ -237,6 +263,10 @@ export function OfficeWorld({
   );
   const [creaturePositions, setCreaturePositions] = useState<ReadonlyMap<string, Vec3>>(
     () => new Map()
+  );
+  const creaturePositionList = useMemo(
+    () => [...creaturePositions.values()],
+    [creaturePositions]
   );
   const projectorSlideIndex = controlledSlideIndex ?? internalSlideIndex;
 
@@ -391,6 +421,16 @@ export function OfficeWorld({
     } else if (resolved.kind === 'server_door_keypad') {
       soundEngine.play('activate');
       setServerKeypadOpen(true);
+    } else if (resolved.kind === 'room_door_toggle') {
+      soundEngine.play('activate');
+      if (isInteractiveRoomDoorId(resolved.interactableId)) {
+        const doorId = resolved.interactableId;
+        const currentlyOpen = roomDoorOpenStatesRef.current[doorId];
+        setDoorManualModes((prev) => ({
+          ...prev,
+          [doorId]: toggleDoorManualMode(currentlyOpen)
+        }));
+      }
     } else {
       soundEngine.play('activate');
       if (resolved.kind === 'projector_cycle') {
@@ -582,6 +622,8 @@ export function OfficeWorld({
                 boundWorkstations={boundWorkstations}
                 atmosphere={atmosphere}
                 weather={weather}
+                timeOfDay={timeOfDay}
+                sweepClockSeconds={timeMode === 'fixed'}
                 agents={agents}
                 tasks={tasks}
                 systemMetrics={systemMetrics}
@@ -603,6 +645,10 @@ export function OfficeWorld({
                 serverCoolingMode={serverCoolingMode}
                 serverDoorUnlocked={serverDoorUnlocked}
                 serverKeypadErrorFlash={serverKeypadErrorFlash}
+                doorManualModes={doorManualModes}
+                onResetDoorManualMode={handleResetDoorManualMode}
+                onDoorEffectiveOpenChange={handleDoorEffectiveOpenChange}
+                creaturePositions={creaturePositionList}
               />
               <CatHouse />
               <DogBed />
@@ -654,7 +700,8 @@ export function OfficeWorld({
               officeSpeakersEnabled,
               serverDoorUnlocked,
               serverCoolingMode,
-              projectorPoweredOn
+              projectorPoweredOn,
+              roomDoorOpenStates
             })}
             {target.type === 'breakroom-tv' && (
               <span
