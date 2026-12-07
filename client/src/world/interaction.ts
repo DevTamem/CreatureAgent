@@ -18,6 +18,16 @@ import {
   INTERACTION_RANGE,
   NOC_MONITOR_WALL,
   OFFICE_SPEAKER_SWITCH,
+  PERSONAL_BASKETBALL,
+  PERSONAL_BASKETBALL_HOOP,
+  PERSONAL_CHAIR,
+  PERSONAL_DND_SIGN,
+  PERSONAL_FIDGET_CRADLE,
+  PERSONAL_FIDGET_DUCK,
+  PERSONAL_FIDGET_LAVA,
+  PERSONAL_FLOOR_LAMP,
+  PERSONAL_MONITOR,
+  PERSONAL_VINYL_CONSOLE,
   PLANTERS,
   PLAYER,
   PROJECTOR_SCREEN,
@@ -52,7 +62,17 @@ export type InteractableType =
   | 'noc-monitor-wall'
   | 'server-cooling'
   | 'server-door-keypad'
-  | 'room-door';
+  | 'room-door'
+  | 'personal-chair'
+  | 'personal-monitor'
+  | 'personal-vinyl'
+  | 'personal-hoop'
+  | 'personal-basketball'
+  | 'personal-fidget-cradle'
+  | 'personal-fidget-lava'
+  | 'personal-fidget-duck'
+  | 'personal-floor-lamp'
+  | 'personal-dnd-sign';
 
 /** Oriented box. `rotY` is a rotation about Y in radians (three.js convention). */
 export interface Obb {
@@ -259,7 +279,8 @@ export function buildOccluders(workstations: readonly Workstation[] = WORKSTATIO
 export function buildInteractables(
   agentByDesk: ReadonlyMap<string, string>,
   workstations: readonly Workstation[] = WORKSTATIONS,
-  creaturePositions?: ReadonlyMap<string, Vec3>
+  creaturePositions?: ReadonlyMap<string, Vec3>,
+  basketballPos: Vec3 | null = PERSONAL_BASKETBALL.spawnPosition
 ): Interactable[] {
   const { width: w, depth: d, height: h } = DESK_DIMENSIONS;
   const list: Interactable[] = [];
@@ -563,6 +584,202 @@ export function buildInteractables(
       interactionRadius: 2.8
     });
   }
+  // Personal Office interactables
+  list.push(
+    {
+      id: PERSONAL_CHAIR.id,
+      type: 'personal-chair',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [
+          PERSONAL_CHAIR.position[0],
+          PERSONAL_CHAIR.size[1] / 2,
+          PERSONAL_CHAIR.position[2]
+        ],
+        half: [
+          PERSONAL_CHAIR.size[0] / 2,
+          PERSONAL_CHAIR.size[1] / 2,
+          PERSONAL_CHAIR.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_CHAIR.interactionRadius
+    },
+    {
+      id: PERSONAL_MONITOR.id,
+      type: 'personal-monitor',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: PERSONAL_MONITOR.position,
+        half: [
+          PERSONAL_MONITOR.size[0] / 2,
+          PERSONAL_MONITOR.size[1] / 2,
+          PERSONAL_MONITOR.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_MONITOR.interactionRadius
+    },
+    {
+      id: PERSONAL_VINYL_CONSOLE.id,
+      type: 'personal-vinyl',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [
+          PERSONAL_VINYL_CONSOLE.position[0],
+          PERSONAL_VINYL_CONSOLE.size[1] / 2,
+          PERSONAL_VINYL_CONSOLE.position[2]
+        ],
+        half: [
+          PERSONAL_VINYL_CONSOLE.size[0] / 2,
+          PERSONAL_VINYL_CONSOLE.size[1] / 2,
+          PERSONAL_VINYL_CONSOLE.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_VINYL_CONSOLE.interactionRadius
+    },
+    {
+      id: PERSONAL_BASKETBALL_HOOP.id,
+      type: 'personal-hoop',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: PERSONAL_BASKETBALL_HOOP.position,
+        half: [
+          PERSONAL_BASKETBALL_HOOP.size[0] / 2,
+          PERSONAL_BASKETBALL_HOOP.size[1] / 2,
+          PERSONAL_BASKETBALL_HOOP.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_BASKETBALL_HOOP.interactionRadius
+    },
+    {
+      id: PERSONAL_FIDGET_CRADLE.id,
+      type: 'personal-fidget-cradle',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [
+          PERSONAL_FIDGET_CRADLE.position[0],
+          PERSONAL_FIDGET_CRADLE.position[1] + PERSONAL_FIDGET_CRADLE.size[1] / 2,
+          PERSONAL_FIDGET_CRADLE.position[2]
+        ],
+        half: [
+          PERSONAL_FIDGET_CRADLE.size[0] / 2,
+          PERSONAL_FIDGET_CRADLE.size[1] / 2,
+          PERSONAL_FIDGET_CRADLE.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_FIDGET_CRADLE.interactionRadius
+    },
+    {
+      id: PERSONAL_FIDGET_LAVA.id,
+      type: 'personal-fidget-lava',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [
+          PERSONAL_FIDGET_LAVA.position[0],
+          PERSONAL_FIDGET_LAVA.position[1] + PERSONAL_FIDGET_LAVA.size[1] / 2,
+          PERSONAL_FIDGET_LAVA.position[2]
+        ],
+        half: [
+          PERSONAL_FIDGET_LAVA.size[0] / 2,
+          PERSONAL_FIDGET_LAVA.size[1] / 2,
+          PERSONAL_FIDGET_LAVA.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_FIDGET_LAVA.interactionRadius
+    },
+    {
+      id: PERSONAL_FIDGET_DUCK.id,
+      type: 'personal-fidget-duck',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [
+          PERSONAL_FIDGET_DUCK.position[0],
+          PERSONAL_FIDGET_DUCK.position[1] + PERSONAL_FIDGET_DUCK.size[1] / 2,
+          PERSONAL_FIDGET_DUCK.position[2]
+        ],
+        half: [
+          PERSONAL_FIDGET_DUCK.size[0] / 2,
+          PERSONAL_FIDGET_DUCK.size[1] / 2,
+          PERSONAL_FIDGET_DUCK.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_FIDGET_DUCK.interactionRadius
+    },
+    {
+      id: PERSONAL_FLOOR_LAMP.id,
+      type: 'personal-floor-lamp',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [
+          PERSONAL_FLOOR_LAMP.position[0],
+          PERSONAL_FLOOR_LAMP.size[1] / 2,
+          PERSONAL_FLOOR_LAMP.position[2]
+        ],
+        half: [
+          PERSONAL_FLOOR_LAMP.size[0] / 2,
+          PERSONAL_FLOOR_LAMP.size[1] / 2,
+          PERSONAL_FLOOR_LAMP.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_FLOOR_LAMP.interactionRadius
+    },
+    {
+      id: PERSONAL_DND_SIGN.id,
+      type: 'personal-dnd-sign',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: PERSONAL_DND_SIGN.position,
+        half: [
+          PERSONAL_DND_SIGN.size[0] / 2,
+          PERSONAL_DND_SIGN.size[1] / 2,
+          PERSONAL_DND_SIGN.size[2] / 2
+        ],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_DND_SIGN.interactionRadius
+    }
+  );
+  if (basketballPos !== null) {
+    const r = PERSONAL_BASKETBALL.radius + 0.08;
+    list.push({
+      id: PERSONAL_BASKETBALL.id,
+      type: 'personal-basketball',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: basketballPos,
+        half: [r, r, r],
+        rotY: 0
+      },
+      ignoreOccluderId: null,
+      interactionRadius: PERSONAL_BASKETBALL.interactionRadius
+    });
+  }
   return list;
 }
 
@@ -666,7 +883,17 @@ export type InteractionPanelKind =
   | 'noc_monitor_wall'
   | 'server_cooling_toggle'
   | 'server_door_keypad'
-  | 'room_door_toggle';
+  | 'room_door_toggle'
+  | 'personal_sit_toggle'
+  | 'personal_monitor_os'
+  | 'personal_vinyl_cycle'
+  | 'personal_hoop_shoot'
+  | 'personal_basketball_pickup'
+  | 'personal_fidget_cradle'
+  | 'personal_fidget_lava'
+  | 'personal_fidget_duck'
+  | 'personal_floor_lamp_toggle'
+  | 'personal_dnd_toggle';
 
 export interface InteractionRequest {
   kind: InteractionPanelKind;
@@ -687,6 +914,12 @@ export interface InteractionContext {
   roomDoorOpenStates?: Readonly<Record<string, boolean>>;
   /** ID of the targeted interactable (used by per-door prompts). */
   interactableId?: string;
+  /** Personal Office dynamic prompt context. */
+  personalSeated?: boolean;
+  personalVinylTrack?: string | null;
+  personalLavaOn?: boolean;
+  personalFloorLampOn?: boolean;
+  personalDndOn?: boolean;
 }
 
 interface RegistryEntry {
@@ -781,11 +1014,58 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
             ? 'Breakroom Door'
             : interactableId === 'door-patio'
               ? 'Patio Glass Door'
-              : 'Room Door';
+              : interactableId === 'door-personal'
+                ? 'Personal Office Door'
+                : 'Room Door';
       const isOpen = interactableId ? Boolean(roomDoorOpenStates?.[interactableId]) : false;
       return isOpen ? `Close ${label}` : `Open ${label}`;
     },
     panel: () => 'room_door_toggle'
+  },
+  'personal-chair': {
+    prompt: ({ personalSeated }) =>
+      personalSeated ? 'Stand Up from Desk [Space]' : 'Sit at Personal Desk',
+    panel: () => 'personal_sit_toggle'
+  },
+  'personal-monitor': {
+    prompt: () => 'Use Personal Monitor OS',
+    panel: () => 'personal_monitor_os'
+  },
+  'personal-vinyl': {
+    prompt: ({ personalVinylTrack }) =>
+      personalVinylTrack ? `Vinyl: ${personalVinylTrack} (Next Track)` : 'Play Vinyl Turntable',
+    panel: () => 'personal_vinyl_cycle'
+  },
+  'personal-hoop': {
+    prompt: () => 'Recall Basketball to Court',
+    panel: () => 'personal_hoop_shoot'
+  },
+  'personal-basketball': {
+    prompt: () => 'Pick Up Basketball',
+    panel: () => 'personal_basketball_pickup'
+  },
+  'personal-fidget-cradle': {
+    prompt: () => "Click Newton's Cradle",
+    panel: () => 'personal_fidget_cradle'
+  },
+  'personal-fidget-lava': {
+    prompt: ({ personalLavaOn }) =>
+      personalLavaOn === false ? 'Turn On Lava Lamp' : 'Turn Off Lava Lamp',
+    panel: () => 'personal_fidget_lava'
+  },
+  'personal-fidget-duck': {
+    prompt: () => 'Squeak Rubber Duck (Dev Wisdom)',
+    panel: () => 'personal_fidget_duck'
+  },
+  'personal-floor-lamp': {
+    prompt: ({ personalFloorLampOn }) =>
+      personalFloorLampOn === false ? 'Turn On Floor Lamp' : 'Turn Off Floor Lamp',
+    panel: () => 'personal_floor_lamp_toggle'
+  },
+  'personal-dnd-sign': {
+    prompt: ({ personalDndOn }) =>
+      personalDndOn ? 'Do Not Disturb: ON (Switch to Open)' : 'Set Do Not Disturb Sign',
+    panel: () => 'personal_dnd_toggle'
   }
 };
 

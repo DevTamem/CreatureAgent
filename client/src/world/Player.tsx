@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {
   LAYER,
   NO_KEYS,
+  PERSONAL_CHAIR,
   PLAYER,
   applyMouseLook,
   dampVelocity,
@@ -26,6 +27,10 @@ export interface PlayerProps {
   pointTrigger?: number;
   /** Optional explicit override for the 30s caffeinated +20% walk speed buff. */
   caffeinated?: boolean;
+  /** When true, player is smoothly seated at the Personal Office executive chair. */
+  seated?: boolean;
+  /** Called when the player requests to stand up from seated mode (e.g. Space). */
+  onStandUp?: () => void;
 }
 
 export const HAND_POINT_DURATION = 0.65;
@@ -113,7 +118,9 @@ export function Player({
   overlayOpen,
   onLockChange,
   pointTrigger = 0,
-  caffeinated
+  caffeinated,
+  seated = false,
+  onStandUp
 }: PlayerProps): React.JSX.Element {
   const body = useRef<RapierRigidBody>(null);
   const keys = useRef<MoveKeys>({ ...NO_KEYS });
@@ -121,6 +128,10 @@ export function Player({
   const vel = useRef({ x: 0, z: 0 });
   const locked = useRef(false);
   const overlayRef = useRef(overlayOpen);
+  const seatedRef = useRef(seated);
+  const onStandUpRef = useRef(onStandUp);
+  const seatBlendRef = useRef(seated ? 1 : 0);
+  const prevSeatedRef = useRef(seated);
   const sensRef = useRef(sensitivity);
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
@@ -140,6 +151,26 @@ export function Player({
   const prevPointTriggerRef = useRef(pointTrigger);
 
   sensRef.current = sensitivity;
+  seatedRef.current = seated;
+  onStandUpRef.current = onStandUp;
+
+  // Snap gaze toward the ultrawide monitor when sitting down and park body behind chair
+  useEffect(() => {
+    if (seated && !prevSeatedRef.current) {
+      keys.current = { ...NO_KEYS };
+      vel.current = { x: 0, z: 0 };
+      look.current = { yaw: PERSONAL_CHAIR.seatYaw, pitch: PERSONAL_CHAIR.seatPitch };
+      const rb = body.current;
+      if (rb) {
+        rb.setTranslation(
+          { x: PERSONAL_CHAIR.standPosition[0], y: BODY_Y, z: PERSONAL_CHAIR.standPosition[2] },
+          true
+        );
+        rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      }
+    }
+    prevSeatedRef.current = seated;
+  }, [seated]);
 
   // Trigger pointing animation when pointTrigger increments from parent interaction
   useEffect(() => {
@@ -225,7 +256,12 @@ export function Player({
       if (down && e.code === 'KeyE' && !e.repeat) {
         pointTimerRef.current = HAND_POINT_DURATION;
       }
-      if (!locked.current) return;
+      if (down && seatedRef.current && !e.repeat && (e.code === 'Space' || e.code === 'KeyQ')) {
+        e.preventDefault();
+        onStandUpRef.current?.();
+        return;
+      }
+      if (!locked.current || seatedRef.current) return;
       const k = keyToMove(e.code);
       if (!k) return;
       e.preventDefault();
@@ -344,7 +380,14 @@ export function Player({
       return;
     }
 
-    const active = locked.current && !overlayRef.current;
+    const isSeated = seatedRef.current;
+    const seatTarget = isSeated ? 1 : 0;
+    const seatLerp = 1 - Math.exp(-10 * (safeDt || 1 / 60));
+    seatBlendRef.current += (seatTarget - seatBlendRef.current) * seatLerp;
+    if (!isSeated && seatBlendRef.current < 0.002) seatBlendRef.current = 0;
+    if (isSeated && seatBlendRef.current > 0.998) seatBlendRef.current = 1;
+
+    const active = locked.current && !overlayRef.current && !isSeated;
     const wish = active ? wishDirection(keys.current, look.current.yaw) : { x: 0, z: 0 };
     vel.current = dampVelocity(
       vel.current,
@@ -353,9 +396,21 @@ export function Player({
     );
     const lv = rb.linvel();
     // Keep vertical velocity for gravity only; never apply upward input (no jumping).
-    rb.setLinvel({ x: vel.current.x, y: Math.min(lv.y, 0), z: vel.current.z }, true);
+    if (isSeated) {
+      rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    } else {
+      rb.setLinvel({ x: vel.current.x, y: Math.min(lv.y, 0), z: vel.current.z }, true);
+    }
 
-    camera.position.set(t.x, t.y - PLAYER.height / 2 + PLAYER.eyeHeight, t.z);
+    const standX = t.x;
+    const standY = t.y - PLAYER.height / 2 + PLAYER.eyeHeight;
+    const standZ = t.z;
+    const sb = seatBlendRef.current;
+    const camX = standX + (PERSONAL_CHAIR.seatCameraPos[0] - standX) * sb;
+    const camY = standY + (PERSONAL_CHAIR.seatCameraPos[1] - standY) * sb;
+    const camZ = standZ + (PERSONAL_CHAIR.seatCameraPos[2] - standZ) * sb;
+
+    camera.position.set(camX, camY, camZ);
     euler.current.set(look.current.pitch, look.current.yaw, 0);
     camera.quaternion.setFromEuler(euler.current);
     camera.updateMatrixWorld();

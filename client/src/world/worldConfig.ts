@@ -30,7 +30,7 @@ export const ROOM = {
 } as const;
 
 export interface RoomDef {
-  id: 'main' | 'server' | 'breakroom' | 'conference' | 'patio';
+  id: 'main' | 'server' | 'breakroom' | 'conference' | 'patio' | 'personal';
   name: string;
   center: [number, number, number];
   size: [width: number, depth: number, height: number];
@@ -96,6 +96,15 @@ export const ROOMS: readonly RoomDef[] = [
     floorColor: '#b08968', // Warm cedar wood planking
     floorAccentColor: '#7f5539',
     wallColor: '#e6ccb2'
+  },
+  {
+    id: 'personal',
+    name: 'Personal Office',
+    center: [-6, 0, 11],
+    size: [9, 8, 3.2],
+    floorColor: '#8d5b3c', // Warm walnut executive wood floor
+    floorAccentColor: '#3e3546', // Plush dark creator rug
+    wallColor: '#36323e' // Moody charcoal-slate study walls
   }
 ];
 
@@ -134,6 +143,15 @@ export const DOORWAYS: readonly DoorwayDef[] = [
     position: [0, 0, -6],
     width: 2.2,
     height: 2.5,
+    rotationDeg: 0
+  },
+  {
+    id: 'door-personal',
+    fromRoom: 'main',
+    toRoom: 'personal',
+    position: [-4, 0, 6],
+    width: 1.8,
+    height: 2.4,
     rotationDeg: 0
   }
 ];
@@ -1250,5 +1268,155 @@ export function pointInsideFurniture(
   ) {
     return true;
   }
+  if (
+    Math.abs(x - PERSONAL_DESK.position[0]) <= PERSONAL_DESK.size[0] / 2 + margin &&
+    Math.abs(z - PERSONAL_DESK.position[2]) <= PERSONAL_DESK.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  if (
+    Math.abs(x - PERSONAL_BOOKSHELF.position[0]) <= PERSONAL_BOOKSHELF.size[0] / 2 + margin &&
+    Math.abs(z - PERSONAL_BOOKSHELF.position[2]) <= PERSONAL_BOOKSHELF.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  if (
+    Math.abs(x - PERSONAL_VINYL_CONSOLE.position[0]) <= PERSONAL_VINYL_CONSOLE.size[0] / 2 + margin &&
+    Math.abs(z - PERSONAL_VINYL_CONSOLE.position[2]) <= PERSONAL_VINYL_CONSOLE.size[2] / 2 + margin
+  ) {
+    return true;
+  }
+  if (
+    Math.abs(x - PERSONAL_LOUNGE_CHAIR.position[0]) <= PERSONAL_LOUNGE_CHAIR.size[0] / 2 + margin &&
+    Math.abs(z - PERSONAL_LOUNGE_CHAIR.position[2]) <= PERSONAL_LOUNGE_CHAIR.size[2] / 2 + margin
+  ) {
+    return true;
+  }
   return false;
 }
+
+/* ---------------- Personal Office Props & Layout ---------------- */
+
+/** Panoramic rain-view window on the Personal Office south wall (Z = 15, centered at local cx = 0). */
+export const PERSONAL_OFFICE_WINDOW = {
+  cx: 0,
+  width: 3.6,
+  sillHeight: 0.9,
+  height: 1.5
+} as const;
+
+/** Executive creator desk along the west accent wall of the Personal Office (facing +X). */
+export const PERSONAL_DESK = {
+  id: 'personal-desk-1',
+  position: [-9.45, 0, 11.2] as Vec3,
+  size: [0.95, 0.76, 2.2] as Vec3,
+  interactionRadius: 2.6
+} as const;
+
+/** Ergonomic high-back chair paired with the Personal Desk; defines smooth sit-down camera anchors. */
+export const PERSONAL_CHAIR = {
+  id: 'personal-chair-1',
+  position: [-8.35, 0, 11.2] as Vec3,
+  size: [0.68, 1.15, 0.68] as Vec3,
+  /** Camera position (world XYZ) when seated at the desk. */
+  seatCameraPos: [-8.28, 1.24, 11.2] as Vec3,
+  /** Camera yaw (rad) looking west (-X) straight at the ultrawide monitor. */
+  seatYaw: Math.PI / 2,
+  /** Camera pitch (rad) slightly angled toward the monitor center. */
+  seatPitch: -0.04,
+  /** Safe standing spot behind the chair when exiting seated mode. */
+  standPosition: [-7.35, 0, 11.2] as Vec3,
+  interactionRadius: 2.6
+} as const;
+
+/** Ultrawide curved personal monitor on top of the Personal Desk. */
+export const PERSONAL_MONITOR = {
+  id: 'personal-monitor-1',
+  position: [-9.62, 1.16, 11.2] as Vec3,
+  size: [0.24, 0.56, 1.26] as Vec3,
+  interactionRadius: 2.8
+} as const;
+
+/** Study bookshelf along the Personal Office north wall (west of door-personal), matching Main Office proportions. */
+export const PERSONAL_BOOKSHELF = {
+  id: 'personal-bookshelf-1',
+  position: [-8.4, 1.0, 7.25] as Vec3,
+  size: [2.0, 2.0, 0.4] as Vec3
+} as const;
+
+/** Mid-century wooden credenza + spinning Vinyl Turntable in the north-east corner. */
+export const PERSONAL_VINYL_CONSOLE = {
+  id: 'personal-vinyl-1',
+  position: [-2.35, 0, 7.75] as Vec3,
+  size: [1.3, 0.95, 0.65] as Vec3,
+  interactionRadius: 2.6
+} as const;
+
+/** Wall-mounted mini basketball hoop on the east wall of the Personal Office. */
+export const PERSONAL_BASKETBALL_HOOP = {
+  id: 'personal-hoop-1',
+  position: [-1.62, 1.85, 10.6] as Vec3,
+  size: [0.45, 0.85, 0.9] as Vec3,
+  rimPosition: [-1.92, 1.68, 10.6] as Vec3,
+  interactionRadius: 4.5
+} as const;
+
+/** Pickable & throwable basketball resting in the Personal Office. */
+export const PERSONAL_BASKETBALL = {
+  id: 'personal-basketball-1',
+  spawnPosition: [-4.2, 0.14, 10.6] as Vec3,
+  radius: 0.13,
+  interactionRadius: 2.8
+} as const;
+
+/** Plush reading armchair in the South-East Cozy Lounge Corner. */
+export const PERSONAL_LOUNGE_CHAIR = {
+  id: 'personal-lounge-chair-1',
+  position: [-3.15, 0, 13.55] as Vec3,
+  size: [1.05, 0.95, 1.05] as Vec3
+} as const;
+
+/** Warm brass floor lamp beside the Cozy Lounge armchair. */
+export const PERSONAL_FLOOR_LAMP = {
+  id: 'personal-floor-lamp-1',
+  position: [-2.12, 0, 14.15] as Vec3,
+  size: [0.42, 1.85, 0.42] as Vec3,
+  interactionRadius: 2.6
+} as const;
+
+/** VIP Pet Cushion in the Personal Office where the Office Cat & Dog can visit and nap. */
+export const PERSONAL_VIP_PET_BED = {
+  id: 'personal-vip-pet-bed-1',
+  position: [-4.95, 0, 13.75] as Vec3,
+  size: [0.95, 0.16, 0.75] as Vec3
+} as const;
+
+/** Hallway "Do Not Disturb" sign on the Main Office side of door-personal. */
+export const PERSONAL_DND_SIGN = {
+  id: 'personal-dnd-sign-1',
+  position: [-2.75, 1.48, 5.93] as Vec3,
+  size: [0.36, 0.2, 0.08] as Vec3,
+  interactionRadius: 2.6
+} as const;
+
+/** Clickable Desk Fidgets & Toys on the Personal Desk surface (Y = 0.76). */
+export const PERSONAL_FIDGET_CRADLE = {
+  id: 'personal-fidget-cradle',
+  position: [-9.35, 0.76, 10.36] as Vec3,
+  size: [0.24, 0.26, 0.28] as Vec3,
+  interactionRadius: 2.6
+} as const;
+
+export const PERSONAL_FIDGET_LAVA = {
+  id: 'personal-fidget-lava',
+  position: [-9.58, 0.76, 12.06] as Vec3,
+  size: [0.2, 0.44, 0.2] as Vec3,
+  interactionRadius: 2.6
+} as const;
+
+export const PERSONAL_FIDGET_DUCK = {
+  id: 'personal-fidget-duck',
+  position: [-9.22, 0.76, 11.78] as Vec3,
+  size: [0.18, 0.18, 0.18] as Vec3,
+  interactionRadius: 2.6
+} as const;

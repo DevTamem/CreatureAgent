@@ -38,6 +38,8 @@ const NODE_SPECS: readonly NodeSpec[] = [
   N('door_breakroom_break', 'breakroom', 5, 7.6, false),
   N('door_patio_main', 'main', 0, -5.3, false),
   N('door_patio_patio', 'patio', 0, -7.6, false),
+  N('door_personal_main', 'main', -4, 5.3, false),
+  N('door_personal_personal', 'personal', -4, 7.6, false),
 
   // Conference room (table at (-13, -2), chairs around it)
   N('conf_east', 'conference', -9.2, -2),
@@ -59,7 +61,11 @@ const NODE_SPECS: readonly NodeSpec[] = [
 
   // Patio (picnic tables at (+-3.5, -11))
   N('patio_center', 'patio', 0, -10.5),
-  N('patio_north', 'patio', 0, -13.5)
+  N('patio_north', 'patio', 0, -13.5),
+
+  // Personal Office (VIP pet cushion & cozy center)
+  N('personal_center', 'personal', -5.5, 10.5),
+  N('personal_vip_cushion', 'personal', -4.95, 13.75)
 ];
 
 const EDGES: ReadonlyArray<readonly [string, string]> = [
@@ -82,6 +88,10 @@ const EDGES: ReadonlyArray<readonly [string, string]> = [
   ['server_center', 'server_south'],
   ['main_east', 'door_breakroom_main'],
   ['main_south', 'door_breakroom_main'],
+  ['main_south', 'door_personal_main'],
+  ['door_personal_main', 'door_personal_personal'],
+  ['door_personal_personal', 'personal_center'],
+  ['personal_center', 'personal_vip_cushion'],
   ['door_breakroom_main', 'door_breakroom_break'],
   ['door_breakroom_break', 'break_center'],
   ['break_center', 'break_west'],

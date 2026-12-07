@@ -79,8 +79,15 @@ describe('worldConfig movement logic', () => {
 });
 
 describe('Phase 18.1 multi-room spatial architecture & doorway alignment', () => {
-  it('defines all 5 connected rooms (main, conference, server, breakroom, patio)', () => {
-    expect(ROOMS.map((r) => r.id)).toEqual(['main', 'conference', 'server', 'breakroom', 'patio']);
+  it('defines all 6 connected rooms (main, conference, server, breakroom, patio, personal)', () => {
+    expect(ROOMS.map((r) => r.id)).toEqual([
+      'main',
+      'conference',
+      'server',
+      'breakroom',
+      'patio',
+      'personal'
+    ]);
   });
 
   it('matches doorway opening width and height on both connecting wall sides', () => {

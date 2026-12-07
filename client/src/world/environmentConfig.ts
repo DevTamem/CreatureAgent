@@ -152,7 +152,8 @@ export const CEILING_PENDANTS: readonly CeilingPendantDef[] = [
   { id: 'pendant-main-east', roomId: 'main', position: [4, 3.05, -0.5] },
   { id: 'pendant-conference', roomId: 'conference', position: [ROOMS[1]!.center[0], 3.05, ROOMS[1]!.center[2]] },
   { id: 'pendant-server', roomId: 'server', position: [ROOMS[2]!.center[0], 3.05, ROOMS[2]!.center[2]] },
-  { id: 'pendant-breakroom', roomId: 'breakroom', position: [ROOMS[3]!.center[0], 3.05, ROOMS[3]!.center[2]] }
+  { id: 'pendant-breakroom', roomId: 'breakroom', position: [ROOMS[3]!.center[0], 3.05, ROOMS[3]!.center[2]] },
+  { id: 'pendant-personal', roomId: 'personal', position: [-6, 3.05, 11] }
 ];
 
 /**
