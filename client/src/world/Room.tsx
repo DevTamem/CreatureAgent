@@ -11,6 +11,7 @@ import {
   OFFICE_SPEAKER_SWITCH,
   PALETTE,
   PATIO_RAILING_HEIGHT,
+  PERSONAL_OFFICE_WINDOW,
   PLANTERS,
   RGB_LIGHT_SWITCH,
   ROOM,
@@ -61,6 +62,7 @@ import { ServerRoomProps } from './ServerRoomProps.js';
 import { ConferenceRoomProps } from './ConferenceRoomProps.js';
 import { BreakroomProps } from './BreakroomProps.js';
 import { PatioProps } from './PatioProps.js';
+import { PersonalOfficeProps, type PersonalOfficePropsState } from './PersonalOfficeProps.js';
 import { OfficeCornerSpeakers, OfficeSpeakerSwitch } from './OfficeSpeakers.js';
 import { RgbPerimeterLights, RgbWallSwitch } from './RgbPerimeterLights.js';
 import { TaskBoardModel } from './TaskBoardModel.js';
@@ -125,8 +127,20 @@ export function WallVisual({
   );
 }
 
-function Window({ cx }: { cx: number }): React.JSX.Element {
-  const { width: w, height: h, sillHeight: s } = WINDOWS;
+function Window({
+  cx,
+  width = WINDOWS.width,
+  height = WINDOWS.height,
+  sillHeight = WINDOWS.sillHeight
+}: {
+  cx: number;
+  width?: number;
+  height?: number;
+  sillHeight?: number;
+}): React.JSX.Element {
+  const w = width;
+  const h = height;
+  const s = sillHeight;
   const T = ROOM.wallThickness;
   const f = 0.08;
   const cy = s + h / 2;
@@ -223,7 +237,21 @@ export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
     return northDoorOpenings;
   }, [room.id, northDoorOpenings, mainNorthWindowsX]);
 
-  const southOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'south', DOORWAYS), [room]);
+  const southDoorOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'south', DOORWAYS), [room]);
+  const southOpenings = useMemo(() => {
+    if (room.id === 'personal') {
+      return [
+        ...southDoorOpenings,
+        {
+          cx: PERSONAL_OFFICE_WINDOW.cx,
+          w: PERSONAL_OFFICE_WINDOW.width,
+          bottom: PERSONAL_OFFICE_WINDOW.sillHeight,
+          top: PERSONAL_OFFICE_WINDOW.sillHeight + PERSONAL_OFFICE_WINDOW.height
+        }
+      ];
+    }
+    return southDoorOpenings;
+  }, [room.id, southDoorOpenings]);
   const westOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'west', DOORWAYS), [room]);
   const eastOpenings = useMemo(() => getRoomWallDoorwayOpenings(room, 'east', DOORWAYS), [room]);
 
@@ -287,6 +315,14 @@ export function RoomShell({ room }: { room: RoomDef }): React.JSX.Element {
           color={room.wallColor}
           openings={southOpenings}
         />
+        {room.id === 'personal' && (
+          <Window
+            cx={PERSONAL_OFFICE_WINDOW.cx}
+            width={PERSONAL_OFFICE_WINDOW.width}
+            height={PERSONAL_OFFICE_WINDOW.height}
+            sillHeight={PERSONAL_OFFICE_WINDOW.sillHeight}
+          />
+        )}
       </group>
 
       {/* West wall / perimeter curbing */}
@@ -1073,10 +1109,29 @@ const DEFAULT_ATMOSPHERE = sampleAtmosphere(0.5);
 const DEFAULT_DOOR_MANUAL_MODES: Readonly<Record<RoomDoorId, RoomDoorManualMode>> = {
   'door-conference': 'auto',
   'door-breakroom': 'auto',
-  'door-patio': 'auto'
+  'door-patio': 'auto',
+  'door-personal': 'auto'
 };
 const NOOP_DOOR_RESET = () => undefined;
 const NOOP_DOOR_OPEN_CHANGE = () => undefined;
+const DEFAULT_PERSONAL_OFFICE: PersonalOfficePropsState = {
+  moodId: 'warm-study',
+  vinylIndex: null,
+  lavaLampOn: true,
+  floorLampOn: true,
+  dndOn: false,
+  cradleTrigger: 0,
+  duckTrigger: 0,
+  holdingBasketball: false,
+  basketballThrowTrigger: 0,
+  basketballResetTrigger: 0,
+  hoopScore: 0,
+  hoopStreak: 0,
+  onHoopScore: () => undefined,
+  activeAgentCount: 0,
+  pomodoroLabel: '25:00',
+  activeOsTabLabel: 'Command'
+};
 
 export interface RoomProps {
   boundWorkstations?: readonly BoundWorkstation[];
@@ -1109,6 +1164,7 @@ export interface RoomProps {
   onResetDoorManualMode?: (doorId: RoomDoorId) => void;
   onDoorEffectiveOpenChange?: (doorId: RoomDoorId, open: boolean) => void;
   creaturePositions?: readonly Vec3[];
+  personalOffice?: PersonalOfficePropsState;
 }
 
 export function Room({
@@ -1141,7 +1197,8 @@ export function Room({
   doorManualModes = DEFAULT_DOOR_MANUAL_MODES,
   onResetDoorManualMode = NOOP_DOOR_RESET,
   onDoorEffectiveOpenChange = NOOP_DOOR_OPEN_CHANGE,
-  creaturePositions = []
+  creaturePositions = [],
+  personalOffice = DEFAULT_PERSONAL_OFFICE
 }: RoomProps): React.JSX.Element {
   const { depth: D } = ROOM;
   const lofiStreaming = tvChannelIndex === 2 && !tvIsStatic && tvPoweredOn;
@@ -1252,6 +1309,7 @@ export function Room({
         lofiStationLabel={lofiStationLabel}
       />
       <PatioProps weather={weather} atmosphere={atmosphere} />
+      <PersonalOfficeProps {...personalOffice} />
 
       {effectiveBounds.map((bound) => (
         <React.Fragment key={bound.ws.deskId}>

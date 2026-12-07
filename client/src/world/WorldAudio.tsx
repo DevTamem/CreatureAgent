@@ -47,7 +47,8 @@ export function WorldAudio({
   tvIsStatic = false,
   tvPoweredOn = true,
   officeSpeakersEnabled = true,
-  lofiVideoId = DEFAULT_LOFI_VIDEO_ID
+  lofiVideoId = DEFAULT_LOFI_VIDEO_ID,
+  personalVinylActive = false
 }: {
   boundWorkstations: readonly BoundWorkstation[];
   audio: AudioPreferences;
@@ -59,6 +60,7 @@ export function WorldAudio({
   tvPoweredOn?: boolean;
   officeSpeakersEnabled?: boolean;
   lofiVideoId?: string;
+  personalVinylActive?: boolean;
 }): React.JSX.Element | null {
   const camera = useThree((s) => s.camera);
   const last = useRef({ x: camera.position.x, z: camera.position.z, init: false });
@@ -185,16 +187,22 @@ export function WorldAudio({
     soundEngine.setTvSpatialVolume(tvSpatialVol);
     soundEngine.setTvChannel(tvChannelIndex, tvPoweredOn);
 
-    // Sync real YouTube Lo-Fi Radio stream with Breakroom TV + Office Corner Speakers spatial proximity & mute
-    const isLofiActive = tvChannelIndex === 2 && !tvIsStatic && tvPoweredOn;
+    // Sync real YouTube Lo-Fi Radio stream with Breakroom TV + Office Corner Speakers + Personal Vinyl Turntable
+    const isTvLofiActive = tvChannelIndex === 2 && !tvIsStatic && tvPoweredOn;
+    const isLofiActive = isTvLofiActive || personalVinylActive;
     const breakroomAttenuation = acousticEngine.getZoneState('breakroom').attenuationGain;
-    const tvContribution = tvSpatialVol * breakroomAttenuation;
-    const speakerSpatialVol = officeSpeakersEnabled
-      ? calculateOfficeSpeakerSpatialVolume(cx, cz)
-      : 0;
+    const tvContribution = isTvLofiActive ? tvSpatialVol * breakroomAttenuation : 0;
+    const speakerSpatialVol =
+      isTvLofiActive && officeSpeakersEnabled
+        ? calculateOfficeSpeakerSpatialVolume(cx, cz)
+        : 0;
     const mainAttenuation = acousticEngine.getZoneState('main').attenuationGain;
     const speakerContribution = speakerSpatialVol * mainAttenuation;
-    const combinedLofiGain = Math.max(tvContribution, speakerContribution);
+    const personalZone = acousticEngine.getZoneState('personal');
+    const vinylContribution = personalVinylActive
+      ? personalZone.attenuationGain * personalZone.distanceVolume
+      : 0;
+    const combinedLofiGain = Math.max(tvContribution, speakerContribution, vinylContribution);
 
     if (isLofiActive && audio.soundEnabled && !soundEngine.isTabHidden() && combinedLofiGain > 0.001) {
       const targetVolume = Math.round(combinedLofiGain * audio.soundVolume * 100);

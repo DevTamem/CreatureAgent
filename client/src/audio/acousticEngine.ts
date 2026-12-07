@@ -9,14 +9,15 @@
  * `GainNode` parameters over 0.35s via `exponentialRampToValueAtTime`.
  */
 
-export type RoomId = 'main' | 'conference' | 'server' | 'breakroom' | 'patio';
+export type RoomId = 'main' | 'conference' | 'server' | 'breakroom' | 'patio' | 'personal';
 
 export const ALL_ROOM_IDS: readonly RoomId[] = [
   'main',
   'conference',
   'server',
   'breakroom',
-  'patio'
+  'patio',
+  'personal'
 ] as const;
 
 export interface RoomAcousticBounds {
@@ -76,6 +77,14 @@ export const ROOM_ACOUSTIC_BOUNDS: Readonly<Record<RoomId, RoomAcousticBounds>> 
     minZ: -15,
     maxZ: -7,
     center: [0, 0, -11]
+  },
+  personal: {
+    id: 'personal',
+    minX: -10.5,
+    maxX: -1.5,
+    minZ: 7,
+    maxZ: 15,
+    center: [-6, 0, 11]
   }
 } as const;
 
@@ -115,7 +124,8 @@ export function isRoomId(value: unknown): value is RoomId {
     value === 'conference' ||
     value === 'server' ||
     value === 'breakroom' ||
-    value === 'patio'
+    value === 'patio' ||
+    value === 'personal'
   );
 }
 
@@ -433,7 +443,8 @@ export class AcousticEngine {
       conference: this.createInitialZoneState('conference'),
       server: this.createInitialZoneState('server'),
       breakroom: this.createInitialZoneState('breakroom'),
-      patio: this.createInitialZoneState('patio')
+      patio: this.createInitialZoneState('patio'),
+      personal: this.createInitialZoneState('personal')
     };
   }
 

@@ -19,6 +19,7 @@ import { bindWorkstationsToBackend } from './workstationBinding.js';
 import {
   PLAYER,
   BREAKROOM_ARCADE_MACHINES,
+  PERSONAL_BASKETBALL,
   SERVER_DEFAULT_PIN,
   resolveWorkstations,
   type ArcadeGameId,
@@ -58,6 +59,17 @@ import {
 import { cycleLofiStationIndex, getLofiStation } from '../audio/youtubeAudio.js';
 import { WhiteboardOverlay } from './whiteboard/WhiteboardOverlay.js';
 import { ArcadeOverlay } from './arcade/ArcadeOverlay.js';
+import {
+  RUBBER_DUCK_WISDOM,
+  VINYL_TRACKS,
+  type PersonalMoodId
+} from './PersonalOfficeProps.js';
+import {
+  PersonalMonitorOs,
+  formatPomodoro,
+  type PersonalOsTabId,
+  type PomodoroState
+} from '../components/personal-os/PersonalMonitorOs.js';
 import { ToonGradientProvider } from './toon/toonStyle.js';
 import { CatPet } from './cat/CatPet.js';
 import { CatHouse } from './cat/CatHouse.js';
@@ -221,13 +233,93 @@ export function OfficeWorld({
   const [doorManualModes, setDoorManualModes] = useState<Record<RoomDoorId, RoomDoorManualMode>>({
     'door-conference': 'auto',
     'door-breakroom': 'auto',
-    'door-patio': 'auto'
+    'door-patio': 'auto',
+    'door-personal': 'auto'
   });
   const [roomDoorOpenStates, setRoomDoorOpenStates] = useState<Record<RoomDoorId, boolean>>({
     'door-conference': false,
     'door-breakroom': false,
-    'door-patio': false
+    'door-patio': false,
+    'door-personal': false
   });
+  // Personal Office state
+  const [personalSeated, setPersonalSeated] = useState(false);
+  const [personalOsOpen, setPersonalOsOpen] = useState(false);
+  const [personalOsTab, setPersonalOsTab] = useState<PersonalOsTabId>('command');
+  const [personalMoodId, setPersonalMoodId] = useState<PersonalMoodId>('warm-study');
+  const [personalVinylIndex, setPersonalVinylIndex] = useState<number | null>(null);
+  const [personalLavaOn, setPersonalLavaOn] = useState(true);
+  const [personalFloorLampOn, setPersonalFloorLampOn] = useState(true);
+  const [personalDndOn, setPersonalDndOn] = useState(false);
+  const [personalCradleTrigger, setPersonalCradleTrigger] = useState(0);
+  const [personalDuckTrigger, setPersonalDuckTrigger] = useState(0);
+  const [holdingBasketball, setHoldingBasketball] = useState(false);
+  const holdingBasketballRef = useRef(false);
+  holdingBasketballRef.current = holdingBasketball;
+  const [basketballPos, setBasketballPos] = useState<Vec3>(PERSONAL_BASKETBALL.spawnPosition);
+  const [basketballThrowTrigger, setBasketballThrowTrigger] = useState(0);
+  const [basketballResetTrigger, setBasketballResetTrigger] = useState(0);
+  const [personalHoopScore, setPersonalHoopScore] = useState(0);
+  const [personalHoopStreak, setPersonalHoopStreak] = useState(0);
+  const [personalToast, setPersonalToast] = useState<string | null>(null);
+  const personalToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pomodoro, setPomodoro] = useState<PomodoroState>({
+    mode: 'focus',
+    secondsLeft: 25 * 60,
+    running: false,
+    completedSessions: 0
+  });
+
+  const showPersonalToast = useCallback((msg: string) => {
+    setPersonalToast(msg);
+    if (personalToastTimerRef.current) clearTimeout(personalToastTimerRef.current);
+    personalToastTimerRef.current = setTimeout(() => {
+      setPersonalToast(null);
+      personalToastTimerRef.current = null;
+    }, 4200);
+  }, []);
+
+  // Pomodoro tick effect
+  useEffect(() => {
+    if (!pomodoro.running) return;
+    const id = setInterval(() => {
+      setPomodoro((prev) => {
+        if (!prev.running) return prev;
+        if (prev.secondsLeft <= 1) {
+          soundEngine.play('chime-complete');
+          const nextCompleted =
+            prev.mode === 'focus' ? prev.completedSessions + 1 : prev.completedSessions;
+          return {
+            ...prev,
+            secondsLeft: 0,
+            running: false,
+            completedSessions: nextCompleted
+          };
+        }
+        return { ...prev, secondsLeft: prev.secondsLeft - 1 };
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [pomodoro.running]);
+
+  const handleSelectVinyl = useCallback((idx: number | null) => {
+    setPersonalVinylIndex(idx);
+    if (idx !== null) {
+      const track = VINYL_TRACKS[idx % VINYL_TRACKS.length]!;
+      setLofiStationIndex(track.stationIndex);
+      soundEngine.play('activate');
+      showPersonalToast(`♪ Vinyl spinning: ${track.title}`);
+    } else {
+      soundEngine.play('activate');
+      showPersonalToast('Vinyl turntable stopped');
+    }
+  }, [showPersonalToast]);
+
+  const handleHoopScore = useCallback(() => {
+    setPersonalHoopScore((s) => s + 1);
+    setPersonalHoopStreak((st) => st + 1);
+    showPersonalToast('🏀 SWISH! +1 point!');
+  }, [showPersonalToast]);
   const roomDoorOpenStatesRef = useRef(roomDoorOpenStates);
   roomDoorOpenStatesRef.current = roomDoorOpenStates;
 
@@ -247,7 +339,12 @@ export function OfficeWorld({
     }
   });
   const effectiveOverlayOpen =
-    overlayOpen || whiteboardOpen || arcadeGame !== null || serverKeypadOpen || nocDashboardOpen;
+    overlayOpen ||
+    whiteboardOpen ||
+    arcadeGame !== null ||
+    serverKeypadOpen ||
+    nocDashboardOpen ||
+    personalOsOpen;
   const tvStaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isEHoldingRef = useRef(false);
@@ -354,8 +451,13 @@ export function OfficeWorld({
         byDesk.set(b.ws.deskId, b.agent.id);
       }
     }
-    return buildInteractables(byDesk, workstations, creaturePositions);
-  }, [boundWorkstations, creaturePositions, workstations]);
+    return buildInteractables(
+      byDesk,
+      workstations,
+      creaturePositions,
+      holdingBasketball ? null : basketballPos
+    );
+  }, [basketballPos, boundWorkstations, creaturePositions, holdingBasketball, workstations]);
 
   const interactActive = locked && !effectiveOverlayOpen;
   const target = interactActive ? (interactables.find((i) => i.id === targetId) ?? null) : null;
@@ -375,9 +477,17 @@ export function OfficeWorld({
 
   const activate = useCallback(() => {
     setPointTrigger((c) => c + 1);
+    const now = performance.now();
+    if (holdingBasketballRef.current) {
+      if (now - lastActivation.current < 220) return;
+      lastActivation.current = now;
+      soundEngine.play('hover');
+      setHoldingBasketball(false);
+      setBasketballThrowTrigger((n) => n + 1);
+      return;
+    }
     const current = targetRef.current;
     if (!current) return;
-    const now = performance.now();
     if (now - lastActivation.current < ACTIVATION_COOLDOWN_MS) return;
     lastActivation.current = now;
     const resolved = resolveInteraction(current);
@@ -431,6 +541,57 @@ export function OfficeWorld({
           [doorId]: toggleDoorManualMode(currentlyOpen)
         }));
       }
+    } else if (resolved.kind === 'personal_sit_toggle') {
+      soundEngine.play('activate');
+      setPersonalSeated((s) => !s);
+    } else if (resolved.kind === 'personal_monitor_os') {
+      soundEngine.play('activate');
+      setPersonalSeated(true);
+      setPersonalOsOpen(true);
+    } else if (resolved.kind === 'personal_vinyl_cycle') {
+      setPersonalVinylIndex((prev) => {
+        const next = prev === null ? 0 : prev + 1 >= VINYL_TRACKS.length ? null : prev + 1;
+        if (next !== null) {
+          const track = VINYL_TRACKS[next]!;
+          setLofiStationIndex(track.stationIndex);
+          soundEngine.play('activate');
+          showPersonalToast(`♪ Vinyl spinning: ${track.title}`);
+        } else {
+          soundEngine.play('activate');
+          showPersonalToast('Vinyl turntable stopped');
+        }
+        return next;
+      });
+    } else if (resolved.kind === 'personal_basketball_pickup') {
+      soundEngine.play('activate');
+      setHoldingBasketball(true);
+      showPersonalToast('🏀 Picked up basketball! Aim at the hoop & Click or [E] to throw.');
+    } else if (resolved.kind === 'personal_hoop_shoot') {
+      soundEngine.play('activate');
+      setHoldingBasketball(false);
+      setBasketballResetTrigger((n) => n + 1);
+      showPersonalToast('🏀 Basketball recalled to court');
+    } else if (resolved.kind === 'personal_fidget_cradle') {
+      soundEngine.play('activate');
+      setPersonalCradleTrigger((n) => n + 1);
+    } else if (resolved.kind === 'personal_fidget_lava') {
+      soundEngine.play('activate');
+      setPersonalLavaOn((v) => !v);
+    } else if (resolved.kind === 'personal_fidget_duck') {
+      soundEngine.play('hover');
+      setPersonalDuckTrigger((n) => n + 1);
+      const quote = RUBBER_DUCK_WISDOM[Math.floor(Math.random() * RUBBER_DUCK_WISDOM.length)]!;
+      showPersonalToast(`🦆 ${quote}`);
+    } else if (resolved.kind === 'personal_floor_lamp_toggle') {
+      soundEngine.play('activate');
+      setPersonalFloorLampOn((v) => !v);
+    } else if (resolved.kind === 'personal_dnd_toggle') {
+      soundEngine.play('activate');
+      setPersonalDndOn((v) => {
+        const next = !v;
+        showPersonalToast(next ? '🚪 Do Not Disturb: ON' : '🚪 Personal Office: Welcome In');
+        return next;
+      });
     } else {
       soundEngine.play('activate');
       if (resolved.kind === 'projector_cycle') {
@@ -438,7 +599,7 @@ export function OfficeWorld({
       }
     }
     onInteractRef.current?.(resolved);
-  }, [cycleProjectorSlide, cycleTvChannel]);
+  }, [cycleProjectorSlide, cycleTvChannel, showPersonalToast]);
 
   // Subtle hover pop when the crosshair lands on a new interactable.
   useEffect(() => {
@@ -477,6 +638,14 @@ export function OfficeWorld({
       if (e.code === 'Escape' && isEHoldingRef.current) {
         isEHoldingRef.current = false;
         setTvCctvExpanded(false);
+        return;
+      }
+      if (e.code === 'KeyR' && !e.repeat && holdingBasketballRef.current) {
+        e.preventDefault();
+        soundEngine.play('activate');
+        setHoldingBasketball(false);
+        setBasketballResetTrigger((n) => n + 1);
+        showPersonalToast('🏀 Basketball returned to court');
         return;
       }
       if (e.code === 'KeyR' && !e.repeat && tvChannelIndex === 2 && tvPoweredOn) {
@@ -616,6 +785,7 @@ export function OfficeWorld({
               tvPoweredOn={tvPoweredOn}
               officeSpeakersEnabled={officeSpeakersEnabled}
               lofiVideoId={lofiStation.videoId}
+              personalVinylActive={personalVinylIndex !== null}
             />
             <Physics gravity={[0, -12, 0]} debug={debug} timeStep="vary">
               <Room
@@ -649,6 +819,30 @@ export function OfficeWorld({
                 onResetDoorManualMode={handleResetDoorManualMode}
                 onDoorEffectiveOpenChange={handleDoorEffectiveOpenChange}
                 creaturePositions={creaturePositionList}
+                personalOffice={{
+                  moodId: personalMoodId,
+                  vinylIndex: personalVinylIndex,
+                  lavaLampOn: personalLavaOn,
+                  floorLampOn: personalFloorLampOn,
+                  dndOn: personalDndOn,
+                  cradleTrigger: personalCradleTrigger,
+                  duckTrigger: personalDuckTrigger,
+                  holdingBasketball,
+                  basketballThrowTrigger,
+                  basketballResetTrigger,
+                  onBasketballPosChange: setBasketballPos,
+                  hoopScore: personalHoopScore,
+                  hoopStreak: personalHoopStreak,
+                  onHoopScore: handleHoopScore,
+                  activeAgentCount: agents.length,
+                  pomodoroLabel: formatPomodoro(pomodoro.secondsLeft),
+                  activeOsTabLabel:
+                    personalOsTab === 'command'
+                      ? 'Command'
+                      : personalOsTab === 'focus'
+                        ? 'Focus'
+                        : 'Games'
+                }}
               />
               <CatHouse />
               <DogBed />
@@ -658,6 +852,8 @@ export function OfficeWorld({
                 onLockChange={handleLock}
                 pointTrigger={pointTrigger}
                 caffeinated={buffState.caffeinated}
+                seated={personalSeated}
+                onStandUp={() => setPersonalSeated(false)}
               />
             </Physics>
             <WorldCreatures
@@ -701,7 +897,15 @@ export function OfficeWorld({
               serverDoorUnlocked,
               serverCoolingMode,
               projectorPoweredOn,
-              roomDoorOpenStates
+              roomDoorOpenStates,
+              personalSeated,
+              personalVinylTrack:
+                personalVinylIndex !== null
+                  ? VINYL_TRACKS[personalVinylIndex % VINYL_TRACKS.length]!.title
+                  : null,
+              personalLavaOn,
+              personalFloorLampOn,
+              personalDndOn
             })}
             {target.type === 'breakroom-tv' && (
               <span
@@ -719,6 +923,74 @@ export function OfficeWorld({
           </div>
         )}
         {interactActive && !target && <PetInteractionPrompt />}
+        {personalSeated && !effectiveOverlayOpen && (
+          <div
+            data-testid="personal-seated-badge"
+            style={{
+              position: 'fixed',
+              bottom: 72,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '7px 16px',
+              borderRadius: 999,
+              background: 'rgba(15, 23, 42, 0.88)',
+              border: '1px solid rgba(129, 140, 248, 0.5)',
+              color: '#e2e8f0',
+              fontSize: 13,
+              fontWeight: 600,
+              pointerEvents: 'none',
+              zIndex: 35
+            }}
+          >
+            🪑 Seated at Personal Desk · Look at Monitor & press [E] for OS · [Space] to Stand Up
+          </div>
+        )}
+        {holdingBasketball && !effectiveOverlayOpen && (
+          <div
+            data-testid="personal-basketball-hud"
+            style={{
+              position: 'fixed',
+              bottom: 72,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '7px 16px',
+              borderRadius: 999,
+              background: 'rgba(15, 23, 42, 0.9)',
+              border: '1px solid rgba(249, 115, 22, 0.7)',
+              color: '#ffedd5',
+              fontSize: 13,
+              fontWeight: 600,
+              pointerEvents: 'none',
+              zIndex: 36
+            }}
+          >
+            🏀 Holding Basketball · Aim at Hoop & Left-Click or [E] to Throw · [R] to Reset
+          </div>
+        )}
+        {personalToast && (
+          <div
+            data-testid="personal-office-toast"
+            role="status"
+            style={{
+              position: 'fixed',
+              bottom: 114,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '8px 18px',
+              borderRadius: 10,
+              background: 'rgba(15, 23, 42, 0.94)',
+              border: '1px solid rgba(251, 191, 36, 0.6)',
+              color: '#fef3c7',
+              fontSize: 13,
+              fontWeight: 600,
+              pointerEvents: 'none',
+              zIndex: 45,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.4)'
+            }}
+          >
+            {personalToast}
+          </div>
+        )}
         {tvCctvExpanded && (
           <div
             className="world-cctv-expanded-frame"
@@ -861,6 +1133,70 @@ export function OfficeWorld({
         onChangeCoolingMode={setServerCoolingMode}
         onToggleDoorLock={() => setServerDoorUnlocked((v) => !v)}
         onClose={() => setNocDashboardOpen(false)}
+      />
+      <PersonalMonitorOs
+        open={personalOsOpen}
+        onClose={() => setPersonalOsOpen(false)}
+        activeTab={personalOsTab}
+        onTabChange={setPersonalOsTab}
+        agents={agents}
+        tasks={tasks}
+        onOpenAgentTerminal={(agentId) => {
+          onInteractRef.current?.({
+            kind: 'terminal',
+            interactableId: `personal-os-agent-${agentId}`,
+            deskId: null,
+            agentId
+          });
+        }}
+        onOpenTaskBoard={() => {
+          onInteractRef.current?.({
+            kind: 'task_board',
+            interactableId: 'personal-os-task-board',
+            deskId: null,
+            agentId: null
+          });
+        }}
+        pomodoro={pomodoro}
+        onPomodoroToggle={() =>
+          setPomodoro((prev) => ({ ...prev, running: !prev.running }))
+        }
+        onPomodoroReset={() =>
+          setPomodoro((prev) => ({
+            ...prev,
+            running: false,
+            secondsLeft:
+              prev.mode === 'focus' ? 25 * 60 : prev.mode === 'short' ? 5 * 60 : 15 * 60
+          }))
+        }
+        onPomodoroModeChange={(mode) =>
+          setPomodoro((prev) => ({
+            ...prev,
+            mode,
+            running: false,
+            secondsLeft: mode === 'focus' ? 25 * 60 : mode === 'short' ? 5 * 60 : 15 * 60
+          }))
+        }
+        moodId={personalMoodId}
+        onMoodChange={setPersonalMoodId}
+        vinylIndex={personalVinylIndex}
+        onVinylSelect={handleSelectVinyl}
+        weatherMode={weather}
+        onWeatherModeChange={(nextWeather) => {
+          if (nextWeather !== weather) toggleWeather();
+        }}
+        timeMode={timeMode}
+        onTimeModeChange={setTimeMode}
+        fixedTime={timeOfDay}
+        onFixedTimeChange={setTimeOfDay}
+        lavaLampOn={personalLavaOn}
+        onToggleLavaLamp={() => setPersonalLavaOn((v) => !v)}
+        floorLampOn={personalFloorLampOn}
+        onToggleFloorLamp={() => setPersonalFloorLampOn((v) => !v)}
+        dndOn={personalDndOn}
+        onToggleDnd={() => setPersonalDndOn((v) => !v)}
+        hoopScore={personalHoopScore}
+        hoopStreak={personalHoopStreak}
       />
     </div>
   );

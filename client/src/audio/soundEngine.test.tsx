@@ -364,7 +364,7 @@ describe('Phase 20.2: Room-Specific Ambient Loops, BiquadFilterNode Routing & Gl
     const mainFilter = engine.getRoomFilterNode('main');
     expect(serverFilter).not.toBeNull();
     expect(mainFilter).not.toBeNull();
-    expect(log.filters).toBe(5);
+    expect(log.filters).toBe(6);
 
     // While player is in Main Office: main filter is 20,000 Hz, server filter is < 600 Hz (500 Hz)
     expect(mainFilter!.frequency.value).toBe(20_000);

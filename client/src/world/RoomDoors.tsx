@@ -8,26 +8,29 @@ import { soundEngine } from '../audio/soundEngine.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
-export type RoomDoorId = 'door-conference' | 'door-breakroom' | 'door-patio';
+export type RoomDoorId = 'door-conference' | 'door-breakroom' | 'door-patio' | 'door-personal';
 export type RoomDoorManualMode = 'auto' | 'open' | 'closed';
-export type RoomDoorTheme = 'conference' | 'breakroom' | 'patio';
+export type RoomDoorTheme = 'conference' | 'breakroom' | 'patio' | 'personal';
 
 export const INTERACTIVE_ROOM_DOOR_IDS: readonly RoomDoorId[] = [
   'door-conference',
   'door-breakroom',
-  'door-patio'
+  'door-patio',
+  'door-personal'
 ];
 
 export const ROOM_DOOR_LABELS: Readonly<Record<RoomDoorId, string>> = {
   'door-conference': 'Conference Room Door',
   'door-breakroom': 'Breakroom Door',
-  'door-patio': 'Patio Glass Door'
+  'door-patio': 'Patio Glass Door',
+  'door-personal': 'Personal Office Door'
 };
 
 export const ROOM_DOOR_THEMES: Readonly<Record<RoomDoorId, RoomDoorTheme>> = {
   'door-conference': 'conference',
   'door-breakroom': 'breakroom',
-  'door-patio': 'patio'
+  'door-patio': 'patio',
+  'door-personal': 'personal'
 };
 
 /** Distance (m, XZ) at which approaching player/creatures auto-open a door. */
@@ -264,6 +267,63 @@ function PatioSlidingLeaf({ width, height, side }: DoorLeafGeometryProps): React
   );
 }
 
+/** Executive dark-walnut & smoked-glass door leaf (Personal Office). */
+function PersonalDoorLeaf({ width, height, side }: DoorLeafGeometryProps): React.JSX.Element {
+  const t = 0.06;
+  const walnutColor = '#4a3123';
+  const trimColor = '#2b1d15';
+  const brassColor = '#d4a64a';
+  const stileW = 0.1;
+  const midRailY = 1.25;
+  const topRailH = 0.14;
+  const winW = Math.max(0.2, width - stileW * 2);
+  const winH = Math.max(0.3, height - topRailH - midRailY - 0.06);
+  const winCenterY = midRailY + 0.06 + winH / 2;
+  const handleX = side === 'left' ? width / 2 - 0.12 : -width / 2 + 0.12;
+
+  return (
+    <group>
+      {/* Lower solid walnut panel */}
+      <mesh position={[0, midRailY / 2, 0]} castShadow receiveShadow>
+        <SoftBoxGeometry args={[width, midRailY, t]} />
+        <ToonMaterial color={walnutColor} />
+      </mesh>
+      {/* Recessed dark trim inset */}
+      <mesh position={[0, midRailY / 2, 0]}>
+        <boxGeometry args={[width - 0.22, midRailY - 0.24, t + 0.012]} />
+        <ToonMaterial color={trimColor} outline={false} />
+      </mesh>
+      {/* Upper stiles & top rail */}
+      <mesh position={[-width / 2 + stileW / 2, midRailY + (height - midRailY) / 2, 0]} castShadow>
+        <SoftBoxGeometry args={[stileW, height - midRailY, t]} />
+        <ToonMaterial color={walnutColor} />
+      </mesh>
+      <mesh position={[width / 2 - stileW / 2, midRailY + (height - midRailY) / 2, 0]} castShadow>
+        <SoftBoxGeometry args={[stileW, height - midRailY, t]} />
+        <ToonMaterial color={walnutColor} />
+      </mesh>
+      <mesh position={[0, height - topRailH / 2, 0]} castShadow>
+        <SoftBoxGeometry args={[winW, topRailH, t]} />
+        <ToonMaterial color={walnutColor} />
+      </mesh>
+      {/* Smoked privacy glass pane */}
+      <mesh position={[0, winCenterY, 0]}>
+        <boxGeometry args={[winW, winH, 0.016]} />
+        <meshBasicMaterial color="#1e1b2e" transparent opacity={0.45} depthWrite={false} />
+      </mesh>
+      {/* Brushed brass pull handles */}
+      <mesh position={[handleX, 1.06, t / 2 + 0.028]}>
+        <cylinderGeometry args={[0.014, 0.014, 0.34, 10]} />
+        <ToonMaterial color={brassColor} outline={false} />
+      </mesh>
+      <mesh position={[handleX, 1.06, -t / 2 - 0.028]}>
+        <cylinderGeometry args={[0.014, 0.014, 0.34, 10]} />
+        <ToonMaterial color={brassColor} outline={false} />
+      </mesh>
+    </group>
+  );
+}
+
 interface SingleRoomDoorProps {
   doorway: DoorwayDef;
   doorId: RoomDoorId;
@@ -397,6 +457,8 @@ function SingleRoomDoor({
             <group position={[leafWidth / 2, 0, 0]}>
               {theme === 'conference' ? (
                 <ConferenceDoorLeaf width={leafWidth} height={leafHeight} side="left" />
+              ) : theme === 'personal' ? (
+                <PersonalDoorLeaf width={leafWidth} height={leafHeight} side="left" />
               ) : (
                 <BreakroomDoorLeaf width={leafWidth} height={leafHeight} side="left" />
               )}
@@ -407,6 +469,8 @@ function SingleRoomDoor({
             <group position={[-leafWidth / 2, 0, 0]}>
               {theme === 'conference' ? (
                 <ConferenceDoorLeaf width={leafWidth} height={leafHeight} side="right" />
+              ) : theme === 'personal' ? (
+                <PersonalDoorLeaf width={leafWidth} height={leafHeight} side="right" />
               ) : (
                 <BreakroomDoorLeaf width={leafWidth} height={leafHeight} side="right" />
               )}
