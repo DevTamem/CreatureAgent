@@ -8,6 +8,12 @@ import {
   PATIO_PICNIC_TABLES,
   PATIO_PLANTERS,
   PATIO_RAILING_HEIGHT,
+  PERSONAL_CHAIR,
+  PERSONAL_DESK,
+  PERSONAL_FIDGET_CRADLE,
+  PERSONAL_FIDGET_DUCK,
+  PERSONAL_FIDGET_LAVA,
+  PERSONAL_MONITOR,
   PLAYER,
   PLANTERS,
   ROOM,
@@ -445,5 +451,33 @@ describe('Phase 20.3 — Outdoor Patio & Rooftop Garden Expansion', () => {
     expect(isOutOfBounds({ x: 0, y: 1.6, z: -17 })).toBe(true);
     expect(isOutOfBounds({ x: -10, y: 1.6, z: -11 })).toBe(true);
     expect(isOutOfBounds({ x: 10, y: 1.6, z: -11 })).toBe(true);
+  });
+});
+
+describe('Personal Office desk placement', () => {
+  it('places the personal desk flush against the west wall with monitor, fidgets, and chair aligned', () => {
+    const personal = ROOMS.find((r) => r.id === 'personal')!;
+    const westWallX = personal.center[0] - personal.size[0] / 2;
+    const deskBackX = PERSONAL_DESK.position[0] - PERSONAL_DESK.size[0] / 2;
+    const deskFrontX = PERSONAL_DESK.position[0] + PERSONAL_DESK.size[0] / 2;
+
+    // Back edge of the desk touches the west wall
+    expect(deskBackX).toBeCloseTo(westWallX, 5);
+
+    // Monitor and desktop fidgets stay within the desk X span
+    for (const item of [
+      PERSONAL_MONITOR,
+      PERSONAL_FIDGET_CRADLE,
+      PERSONAL_FIDGET_LAVA,
+      PERSONAL_FIDGET_DUCK
+    ]) {
+      expect(item.position[0]).toBeGreaterThan(deskBackX);
+      expect(item.position[0]).toBeLessThan(deskFrontX);
+    }
+
+    // Chair and stand anchor sit cleanly in front of the desk
+    expect(PERSONAL_CHAIR.position[0]).toBeGreaterThan(deskFrontX);
+    expect(PERSONAL_CHAIR.standPosition[0]).toBeGreaterThan(PERSONAL_CHAIR.position[0]);
+    expect(pointInsideFurniture(PERSONAL_CHAIR.standPosition[0], PERSONAL_CHAIR.standPosition[2], PLAYER.radius)).toBe(false);
   });
 });

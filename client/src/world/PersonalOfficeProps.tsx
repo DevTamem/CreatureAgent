@@ -29,6 +29,11 @@ import {
 import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
 import { ObjectLabel } from './ObjectLabel.js';
 import { soundEngine } from '../audio/soundEngine.js';
+import {
+  resolveWallpaperId,
+  type ConcreteWallpaperId,
+  type WallpaperId
+} from '../components/personal-os/personalOsWallpapers.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -127,6 +132,7 @@ export function getMoodPreset(id: PersonalMoodId): PersonalMoodPreset {
 
 export interface PersonalOfficePropsState {
   moodId: PersonalMoodId;
+  wallpaperId?: WallpaperId;
   vinylIndex: number | null; // null = stopped
   lavaLampOn: boolean;
   floorLampOn: boolean;
@@ -145,9 +151,259 @@ export interface PersonalOfficePropsState {
   activeOsTabLabel: string;
 }
 
-/** Creates a crisp live 512x256 CanvasTexture for the 3D Ultrawide Personal Monitor. */
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawScenicWallpaperOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  wallpaper: ConcreteWallpaperId
+): void {
+  if (wallpaper === 'mountain-sunset') {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#141332');
+    sky.addColorStop(0.36, '#4c1d57');
+    sky.addColorStop(0.68, '#c2415c');
+    sky.addColorStop(0.88, '#f59e0b');
+    sky.addColorStop(1, '#fde68a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Glowing sun
+    const sun = ctx.createRadialGradient(W * 0.52, H * 0.56, 12, W * 0.52, H * 0.56, 130);
+    sun.addColorStop(0, '#fffbeb');
+    sun.addColorStop(0.35, 'rgba(251,191,36,0.85)');
+    sun.addColorStop(1, 'rgba(249,115,22,0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(0, 0, W, H);
+
+    // Layered alpine silhouettes
+    ctx.fillStyle = '#5c2150';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.72);
+    ctx.lineTo(W * 0.14, H * 0.52);
+    ctx.lineTo(W * 0.28, H * 0.64);
+    ctx.lineTo(W * 0.44, H * 0.46);
+    ctx.lineTo(W * 0.61, H * 0.6);
+    ctx.lineTo(W * 0.77, H * 0.45);
+    ctx.lineTo(W * 0.91, H * 0.58);
+    ctx.lineTo(W, H * 0.5);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#2d133b';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.8);
+    ctx.lineTo(W * 0.18, H * 0.62);
+    ctx.lineTo(W * 0.36, H * 0.74);
+    ctx.lineTo(W * 0.54, H * 0.58);
+    ctx.lineTo(W * 0.74, H * 0.73);
+    ctx.lineTo(W * 0.9, H * 0.6);
+    ctx.lineTo(W, H * 0.72);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#150c22';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.88);
+    ctx.lineTo(W * 0.24, H * 0.75);
+    ctx.lineTo(W * 0.48, H * 0.86);
+    ctx.lineTo(W * 0.72, H * 0.74);
+    ctx.lineTo(W, H * 0.84);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+  } else if (wallpaper === 'rainy-skyline') {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#070b18');
+    sky.addColorStop(0.5, '#131c3a');
+    sky.addColorStop(0.84, '#1e2b58');
+    sky.addColorStop(1, '#0f172a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Moon glow
+    const moon = ctx.createRadialGradient(W * 0.78, H * 0.22, 8, W * 0.78, H * 0.22, 72);
+    moon.addColorStop(0, '#e0f2fe');
+    moon.addColorStop(0.35, 'rgba(147,197,253,0.35)');
+    moon.addColorStop(1, 'rgba(59,130,246,0)');
+    ctx.fillStyle = moon;
+    ctx.fillRect(0, 0, W, H);
+
+    // Skyline buildings
+    const bldgs = [
+      [14, 66, 130],
+      [90, 58, 100],
+      [158, 86, 165],
+      [256, 62, 118],
+      [330, 96, 185],
+      [438, 72, 138],
+      [522, 108, 196],
+      [642, 68, 126],
+      [722, 88, 168],
+      [822, 76, 145],
+      [910, 98, 175]
+    ] as const;
+    bldgs.forEach(([bx, bw, bh], idx) => {
+      const by = H - bh;
+      ctx.fillStyle = idx % 2 === 0 ? '#0d1428' : '#121b33';
+      ctx.fillRect(bx, by, bw, bh);
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < 3; col++) {
+          if ((idx * 5 + row * 3 + col) % 3 === 0) continue;
+          const wx = bx + 10 + col * Math.max(15, (bw - 24) / 3);
+          const wy = by + 14 + row * 22;
+          if (wy > H - 24 || wx + 7 > bx + bw - 6) continue;
+          ctx.fillStyle = (row + idx) % 3 === 0 ? 'rgba(251,191,36,0.72)' : 'rgba(125,211,252,0.62)';
+          ctx.fillRect(wx, wy, 7, 10);
+        }
+      }
+    });
+
+    // Rain streaks
+    ctx.strokeStyle = 'rgba(147,197,253,0.22)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 26; i++) {
+      const rx = (i * 43) % W;
+      const ry = (i * 59) % (H - 40);
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 10, ry + 32);
+      ctx.stroke();
+    }
+  } else if (wallpaper === 'aurora-mesh') {
+    const sky = ctx.createLinearGradient(0, 0, W, H);
+    sky.addColorStop(0, '#030712');
+    sky.addColorStop(0.5, '#0b1530');
+    sky.addColorStop(1, '#160f2e');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // Aurora curtains
+    const a1 = ctx.createLinearGradient(0, 0, W, H * 0.5);
+    a1.addColorStop(0, 'rgba(34,211,238,0)');
+    a1.addColorStop(0.3, 'rgba(34,211,238,0.52)');
+    a1.addColorStop(0.65, 'rgba(168,85,247,0.5)');
+    a1.addColorStop(1, 'rgba(236,72,153,0)');
+    ctx.fillStyle = a1;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.4);
+    ctx.bezierCurveTo(W * 0.25, H * 0.12, W * 0.52, H * 0.52, W, H * 0.2);
+    ctx.lineTo(W, H * 0.48);
+    ctx.bezierCurveTo(W * 0.55, H * 0.72, W * 0.25, H * 0.35, 0, H * 0.62);
+    ctx.closePath();
+    ctx.fill();
+
+    const a2 = ctx.createLinearGradient(0, 0, W, H * 0.4);
+    a2.addColorStop(0, 'rgba(52,211,153,0)');
+    a2.addColorStop(0.45, 'rgba(52,211,153,0.38)');
+    a2.addColorStop(0.8, 'rgba(56,189,248,0.38)');
+    a2.addColorStop(1, 'rgba(99,102,241,0)');
+    ctx.fillStyle = a2;
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.26);
+    ctx.bezierCurveTo(W * 0.3, H * 0.45, W * 0.65, H * 0.14, W, H * 0.32);
+    ctx.lineTo(W, H * 0.52);
+    ctx.bezierCurveTo(W * 0.62, H * 0.36, W * 0.3, H * 0.64, 0, H * 0.44);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark mountain silhouette
+    ctx.fillStyle = '#070c1a';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.8);
+    ctx.lineTo(W * 0.2, H * 0.64);
+    ctx.lineTo(W * 0.42, H * 0.76);
+    ctx.lineTo(W * 0.64, H * 0.6);
+    ctx.lineTo(W * 0.86, H * 0.74);
+    ctx.lineTo(W, H * 0.66);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // golden-lofi
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#26103c');
+    sky.addColorStop(0.38, '#831843');
+    sky.addColorStop(0.7, '#fb7185');
+    sky.addColorStop(0.95, '#fdba74');
+    sky.addColorStop(1, '#fef08a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    const glow = ctx.createRadialGradient(W * 0.34, H * 0.5, 10, W * 0.34, H * 0.5, 115);
+    glow.addColorStop(0, '#fff7ed');
+    glow.addColorStop(0.45, 'rgba(253,186,116,0.55)');
+    glow.addColorStop(1, 'rgba(251,113,133,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Rolling twilight hills
+    ctx.fillStyle = '#4c1d4b';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.74);
+    ctx.quadraticCurveTo(W * 0.3, H * 0.6, W * 0.6, H * 0.72);
+    ctx.quadraticCurveTo(W * 0.85, H * 0.8, W, H * 0.68);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#1f0c2e';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.84);
+    ctx.quadraticCurveTo(W * 0.36, H * 0.74, W * 0.72, H * 0.84);
+    ctx.lineTo(W, H * 0.78);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Subtle twinkling stars along top sky
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  const starCoords = [
+    [90, 48],
+    [210, 66],
+    [340, 42],
+    [495, 58],
+    [660, 44],
+    [820, 62],
+    [940, 46]
+  ] as const;
+  for (const [sx, sy] of starCoords) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Creates a crisp live 1024x400 CanvasTexture mirroring the macOS-inspired Personal OS desktop. */
 function usePersonalMonitorTexture(
   mood: PersonalMoodPreset,
+  wallpaperId: WallpaperId,
   vinylTitle: string | null,
   activeAgentCount: number,
   pomodoroLabel: string,
@@ -156,8 +412,8 @@ function usePersonalMonitorTexture(
   const texture = useMemo(() => {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
+    canvas.width = 1024;
+    canvas.height = 400;
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -169,72 +425,235 @@ function usePersonalMonitorTexture(
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const grad = ctx.createLinearGradient(0, 0, 512, 256);
-    grad.addColorStop(0, '#0f172a');
-    grad.addColorStop(0.55, '#1e1b4b');
-    grad.addColorStop(1, '#111827');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
+    const W = 1024;
+    const H = 400;
+    const activeWallpaper = resolveWallpaperId(wallpaperId, mood.id);
 
-    // Subtle accent glow bar at top
+    // 1. Scenic Desktop Wallpaper
+    drawScenicWallpaperOnCanvas(ctx, W, H, activeWallpaper);
+
+    // 2. Frosted macOS Top Menu Bar
+    ctx.fillStyle = 'rgba(14, 19, 34, 0.68)';
+    ctx.fillRect(0, 0, W, 28);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(0, 27, W, 1);
+
     ctx.fillStyle = mood.screenAccent;
-    ctx.fillRect(0, 0, 512, 6);
-
-    // Header
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText('✦', 14, 19);
     ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 20px system-ui, sans-serif';
-    ctx.fillText('PERSONAL OS', 24, 38);
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillText('CreatureOS', 34, 19);
+    ctx.fillStyle = 'rgba(226,232,240,0.75)';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText('Desktop   Wallpaper   Room Controls', 124, 19);
 
-    ctx.fillStyle = mood.screenAccent;
-    ctx.font = 'bold 14px monospace';
-    ctx.fillText(`[${activeOsTabLabel.toUpperCase()}]`, 176, 37);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 12px monospace';
+    const rightStatus = `⏱ ${pomodoroLabel}   ${vinylTitle ? `♪ ${vinylTitle}` : '♪ Vinyl Off'}`;
+    ctx.fillText(rightStatus, W - 310, 19);
 
-    // Status cards
+    // 3. Left Desktop Icons
+    const desktopIcons = [
+      { label: 'Command', color: '#2563eb', glyph: 'CMD' },
+      { label: 'Focus', color: '#ea580c', glyph: 'FOC' },
+      { label: 'Games', color: '#9333ea', glyph: 'PLY' },
+      { label: 'Walls', color: '#0d9488', glyph: 'IMG' }
+    ] as const;
+    desktopIcons.forEach((icon, i) => {
+      const ix = 26;
+      const iy = 48 + i * 74;
+      drawRoundedRect(ctx, ix, iy, 44, 44, 11);
+      ctx.fillStyle = icon.color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(icon.glyph, ix + 22, iy + 26);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.fillText(icon.label, ix + 22, iy + 59);
+      ctx.textAlign = 'left';
+    });
+
+    // 4. Center Frosted Glass App Window with macOS Traffic Lights
+    const wx = 128;
+    const wy = 48;
+    const ww = 610;
+    const wh = 264;
+    drawRoundedRect(ctx, wx, wy, ww, wh, 14);
+    ctx.fillStyle = 'rgba(14, 20, 38, 0.82)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.26)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Window title bar
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.fillRect(24, 58, 222, 130);
-    ctx.fillRect(266, 58, 222, 130);
-
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('OFFICE COMMAND', 38, 82);
-    ctx.fillStyle = '#34d399';
-    ctx.font = 'bold 28px monospace';
-    ctx.fillText(`${activeAgentCount} AGENTS`, 38, 122);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '13px system-ui, sans-serif';
-    ctx.fillText('Press [E] to open desktop', 38, 152);
-    ctx.fillText('CCTV • Focus • Mini-Games', 38, 172);
-
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = 'bold 12px monospace';
-    ctx.fillText('FOCUS & VINYL', 280, 82);
-    ctx.fillStyle = mood.screenAccent;
-    ctx.font = 'bold 28px monospace';
-    ctx.fillText(pomodoroLabel, 280, 122);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = '13px system-ui, sans-serif';
-    ctx.fillText(vinylTitle ? `♪ ${vinylTitle}` : '♪ Vinyl Standby', 280, 152);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillText(`Mood: ${mood.label}`, 280, 172);
-
-    // Taskbar at bottom
-    ctx.fillStyle = 'rgba(15,23,42,0.92)';
-    ctx.fillRect(0, 212, 512, 44);
-    ctx.fillStyle = mood.screenAccent;
-    ctx.fillRect(24, 224, 110, 20);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 11px monospace';
-    ctx.fillText('COMMAND HUB', 36, 238);
-
+    ctx.fillRect(wx + 1, wy + 1, ww - 2, 32);
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(146, 224, 110, 20);
-    ctx.fillRect(268, 224, 110, 20);
+    ctx.fillRect(wx + 1, wy + 33, ww - 2, 1);
+
+    // Traffic lights
+    const lights = ['#ff5f57', '#febc2e', '#28c840'] as const;
+    lights.forEach((c, idx) => {
+      ctx.beginPath();
+      ctx.arc(wx + 18 + idx * 17, wy + 17, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = c;
+      ctx.fill();
+    });
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Personal OS — ${activeOsTabLabel}`, wx + ww / 2, wy + 21);
+    ctx.textAlign = 'left';
+
+    // Window inner glass cards
+    drawRoundedRect(ctx, wx + 18, wy + 48, 276, 196, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('CREATURE ROSTER & CCTV', wx + 32, wy + 72);
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText(`${activeAgentCount} AGENTS`, wx + 32, wy + 116);
     ctx.fillStyle = '#e2e8f0';
-    ctx.fillText('FOCUS STUDIO', 158, 238);
-    ctx.fillText('MINI-GAMES', 286, 238);
+    ctx.font = '14px system-ui, sans-serif';
+    ctx.fillText('Press [E] to use desktop', wx + 32, wy + 154);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText('Multi-window • Draggable • Dock', wx + 32, wy + 178);
+    ctx.fillText(`Mood: ${mood.label}`, wx + 32, wy + 200);
+
+    // Mini CCTV preview pane on right side of window
+    drawRoundedRect(ctx, wx + 310, wy + 48, 282, 196, 10);
+    ctx.fillStyle = 'rgba(6, 14, 28, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(52,211,153,0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#34d399';
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText('CAM 01 — MAIN OFFICE', wx + 324, wy + 72);
+    ctx.fillText('REC ●', wx + 536, wy + 72);
+    ctx.fillStyle = '#a7f3d0';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText('LIVE TELEMETRY', wx + 324, wy + 132);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.font = '12px monospace';
+    ctx.fillText('SYSTEMS NOMINAL • 100%', wx + 324, wy + 158);
+    ctx.fillStyle = '#64748b';
+    ctx.fillText('WALLPAPER SYNCED', wx + 324, wy + 224);
+
+    // 5. Right Floating Desktop Widgets
+    const widX = 762;
+    const widW = 240;
+
+    // Widget 1: Clock & Mood
+    drawRoundedRect(ctx, widX, 48, widW, 82, 14);
+    ctx.fillStyle = 'rgba(15, 22, 42, 0.58)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(226,232,240,0.72)';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.fillText('PERSONAL OFFICE', widX + 14, 67);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.fillText(mood.label, widX + 14, 98);
+    ctx.fillStyle = mood.screenAccent;
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillText('● Desktop Ready', widX + 14, 118);
+
+    // Widget 2: Pomodoro Focus
+    drawRoundedRect(ctx, widX, 142, widW, 84, 14);
+    ctx.fillStyle = 'rgba(15, 22, 42, 0.58)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(226,232,240,0.72)';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.fillText('FOCUS TIMER', widX + 14, 161);
+    ctx.fillStyle = mood.screenAccent;
+    ctx.font = 'bold 30px monospace';
+    ctx.fillText(pomodoroLabel, widX + 14, 198);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillText('Pomodoro Studio', widX + 14, 216);
+
+    // Widget 3: Now Playing Vinyl
+    drawRoundedRect(ctx, widX, 238, widW, 82, 14);
+    ctx.fillStyle = 'rgba(15, 22, 42, 0.58)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(226,232,240,0.72)';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.fillText('NOW PLAYING · ROOM ONLY', widX + 14, 257);
+    // Mini vinyl disc
+    ctx.beginPath();
+    ctx.arc(widX + 34, 288, 18, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.strokeStyle = vinylTitle ? mood.biasColor : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(widX + 34, 288, 6, 0, Math.PI * 2);
+    ctx.fillStyle = vinylTitle ? mood.screenAccent : '#64748b';
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillText(vinylTitle ? vinylTitle.slice(0, 18) : 'Turntable Standby', widX + 62, 285);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.fillText(vinylTitle ? 'Spinning Lo-Fi' : 'Room Isolated', widX + 62, 303);
+
+    // 6. Floating Bottom macOS Glass Dock
+    const dockW = 310;
+    const dockH = 54;
+    const dockX = (W - dockW) / 2;
+    const dockY = H - dockH - 12;
+    drawRoundedRect(ctx, dockX, dockY, dockW, dockH, 18);
+    ctx.fillStyle = 'rgba(18, 25, 46, 0.62)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const dockColors = ['#2563eb', '#ea580c', '#9333ea', '#0d9488', '#475569'] as const;
+    dockColors.forEach((col, i) => {
+      const dx = dockX + 18 + i * 56;
+      const dy = dockY + 9;
+      drawRoundedRect(ctx, dx, dy, 36, 36, 10);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (i === 0) {
+        ctx.beginPath();
+        ctx.arc(dx + 18, dockY + dockH - 4, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+    });
 
     texture.needsUpdate = true;
-  }, [texture, mood, vinylTitle, activeAgentCount, pomodoroLabel, activeOsTabLabel]);
+  }, [texture, mood, wallpaperId, vinylTitle, activeAgentCount, pomodoroLabel, activeOsTabLabel]);
 
   useEffect(() => {
     return () => {
@@ -668,6 +1087,7 @@ function PersonalBookshelf(): React.JSX.Element {
  */
 export function PersonalOfficeProps({
   moodId,
+  wallpaperId = 'auto',
   vinylIndex,
   lavaLampOn,
   floorLampOn,
@@ -690,6 +1110,7 @@ export function PersonalOfficeProps({
 
   const monitorTexture = usePersonalMonitorTexture(
     mood,
+    wallpaperId,
     activeVinyl?.title ?? null,
     activeAgentCount,
     pomodoroLabel,

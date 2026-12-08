@@ -9,7 +9,7 @@ import {
   soundEngine
 } from '../audio/soundEngine.js';
 import type { AudioPreferences } from '../audio/soundEngine.js';
-import { acousticEngine } from '../audio/acousticEngine.js';
+import { acousticEngine, type AcousticZoneState, type RoomId } from '../audio/acousticEngine.js';
 import {
   initYouTubeAudio,
   playYouTubeAudio,
@@ -28,6 +28,22 @@ const TYPING_INTERVAL_S = 0.16;
 const RAIN_INTERVAL_S = 0.22;
 export const TV_LOFI_INTERVAL_S = 0.35;
 export const AMBIENT_ROOM_LOOP_INTERVAL_S = 0.42;
+
+/**
+ * Computes the audible gain for the Personal Office vinyl turntable.
+ * Music played inside the Personal Office is isolated to that room and
+ * completely silent outside of it.
+ */
+export function calculatePersonalVinylGain(
+  personalVinylActive: boolean,
+  playerRoom: RoomId,
+  personalZone: Pick<AcousticZoneState, 'attenuationGain' | 'distanceVolume'>
+): number {
+  if (!personalVinylActive || playerRoom !== 'personal') {
+    return 0;
+  }
+  return personalZone.attenuationGain * personalZone.distanceVolume;
+}
 
 /**
  * Renders no geometry. Syncs audio preferences to the shared engine and plays footsteps (from the
@@ -199,9 +215,11 @@ export function WorldAudio({
     const mainAttenuation = acousticEngine.getZoneState('main').attenuationGain;
     const speakerContribution = speakerSpatialVol * mainAttenuation;
     const personalZone = acousticEngine.getZoneState('personal');
-    const vinylContribution = personalVinylActive
-      ? personalZone.attenuationGain * personalZone.distanceVolume
-      : 0;
+    const vinylContribution = calculatePersonalVinylGain(
+      personalVinylActive,
+      acousticEngine.getPlayerRoom(),
+      personalZone
+    );
     const combinedLofiGain = Math.max(tvContribution, speakerContribution, vinylContribution);
 
     if (isLofiActive && audio.soundEnabled && !soundEngine.isTabHidden() && combinedLofiGain > 0.001) {

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { calculatePersonalVinylGain } from '../world/WorldAudio.js';
 import {
   ACOUSTIC_TRANSITION_DURATION_S,
   ADJACENT_ROOM_ATTENUATION_DB,
@@ -294,6 +295,39 @@ describe('Phase 20.2: Room-Aware Acoustic Zone Dampening Engine', () => {
       const nodes = tracked.get(roomId)!.nodes;
       expect(nodes.attenuationGain.gain.value).toBe(0);
       expect(nodes.distanceGain.gain.value).toBe(0);
+    }
+  });
+
+  it('isolates personal room vinyl music so it is only audible inside the personal room', () => {
+    const engine = new AcousticEngine();
+
+    // Inside Personal Office -> audible at full gain
+    engine.updatePlayerPosition(-6, 11, 0);
+    expect(engine.getPlayerRoom()).toBe('personal');
+    expect(
+      calculatePersonalVinylGain(true, engine.getPlayerRoom(), engine.getZoneState('personal'))
+    ).toBeCloseTo(1, 5);
+
+    // Inactive vinyl -> silent even inside Personal Office
+    expect(
+      calculatePersonalVinylGain(false, engine.getPlayerRoom(), engine.getZoneState('personal'))
+    ).toBe(0);
+
+    // Outside Personal Office (Main Office, Breakroom, Conference, Server, Patio) -> completely silent
+    const outsidePositions: readonly [number, number, RoomId][] = [
+      [0, 0, 'main'],
+      [-4, 5.5, 'main'],
+      [5, 11, 'breakroom'],
+      [-13, -2, 'conference'],
+      [13, -3, 'server'],
+      [0, -11, 'patio']
+    ];
+    for (const [x, z, expectedRoom] of outsidePositions) {
+      engine.updatePlayerPosition(x, z, 1);
+      expect(engine.getPlayerRoom()).toBe(expectedRoom);
+      expect(
+        calculatePersonalVinylGain(true, engine.getPlayerRoom(), engine.getZoneState('personal'))
+      ).toBe(0);
     }
   });
 });
