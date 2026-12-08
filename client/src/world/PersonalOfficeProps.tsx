@@ -34,6 +34,10 @@ import {
   type ConcreteWallpaperId,
   type WallpaperId
 } from '../components/personal-os/personalOsWallpapers.js';
+import {
+  getLockAvatarSpec,
+  type LockAvatarId
+} from '../components/personal-os/personalOsLock.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
@@ -149,6 +153,8 @@ export interface PersonalOfficePropsState {
   activeAgentCount: number;
   pomodoroLabel: string;
   activeOsTabLabel: string;
+  osLocked?: boolean;
+  lockAvatarId?: LockAvatarId;
 }
 
 function drawRoundedRect(
@@ -400,14 +406,16 @@ function drawScenicWallpaperOnCanvas(
   }
 }
 
-/** Creates a crisp live 1024x400 CanvasTexture mirroring the macOS-inspired Personal OS desktop. */
+/** Creates a crisp live 1024x400 CanvasTexture mirroring either the OS Lock Screen or live Desktop. */
 function usePersonalMonitorTexture(
   mood: PersonalMoodPreset,
   wallpaperId: WallpaperId,
   vinylTitle: string | null,
   activeAgentCount: number,
   pomodoroLabel: string,
-  activeOsTabLabel: string
+  activeOsTabLabel: string,
+  osLocked = true,
+  lockAvatarId: LockAvatarId = 'capybara'
 ): THREE.CanvasTexture | null {
   const texture = useMemo(() => {
     if (typeof document === 'undefined') return null;
@@ -431,6 +439,105 @@ function usePersonalMonitorTexture(
 
     // 1. Scenic Desktop Wallpaper
     drawScenicWallpaperOnCanvas(ctx, W, H, activeWallpaper);
+
+    if (osLocked) {
+      // Frosted dark glass veil for Lock Screen readability
+      const veil = ctx.createLinearGradient(0, 0, 0, H);
+      veil.addColorStop(0, 'rgba(6, 10, 24, 0.42)');
+      veil.addColorStop(0.5, 'rgba(8, 13, 30, 0.34)');
+      veil.addColorStop(1, 'rgba(6, 10, 24, 0.56)');
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, W, H);
+
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const dateStr = now.toLocaleDateString([], {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric'
+      });
+      const avatar = getLockAvatarSpec(lockAvatarId);
+
+      // Subtle top lock bar
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('✦ CreatureOS', 24, 28);
+      ctx.textAlign = 'right';
+      ctx.fillText('🔒 LOCKED', W - 24, 28);
+
+      // Large centered Lock Screen clock & date
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 72px system-ui, -apple-system, sans-serif';
+      ctx.fillText(timeStr, W / 2, 114);
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+      ctx.font = '600 17px system-ui, sans-serif';
+      ctx.fillText(dateStr, W / 2, 142);
+
+      // Circular Creature Avatar PFP with frosted glass ring
+      const cx = W / 2;
+      const cy = 224;
+      const radius = 44;
+
+      // Outer frosted glow ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 7, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Avatar gradient circle
+      const avatarGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+      avatarGrad.addColorStop(0, avatar.bgStart);
+      avatarGrad.addColorStop(1, avatar.bgEnd);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = avatarGrad;
+      ctx.fill();
+      ctx.strokeStyle = avatar.ringColor;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Avatar creature icon
+      ctx.font = '44px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(avatar.emoji, cx, cy + 3);
+      ctx.textBaseline = 'alphabetic';
+
+      // User label
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 18px system-ui, sans-serif';
+      ctx.fillText('Personal Office', cx, 298);
+
+      // 4 PIN dots indicator
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.arc(cx - 33 + i * 22, 322, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Bottom "Press E to Unlock" frosted pill
+      drawRoundedRect(ctx, cx - 122, 344, 244, 34, 17);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 14px system-ui, sans-serif';
+      ctx.fillText('🔒  Press [E] to Unlock', cx, 366);
+      ctx.textAlign = 'left';
+
+      texture.needsUpdate = true;
+      return;
+    }
 
     // 2. Frosted macOS Top Menu Bar
     ctx.fillStyle = 'rgba(14, 19, 34, 0.68)';
@@ -653,7 +760,17 @@ function usePersonalMonitorTexture(
     });
 
     texture.needsUpdate = true;
-  }, [texture, mood, wallpaperId, vinylTitle, activeAgentCount, pomodoroLabel, activeOsTabLabel]);
+  }, [
+    texture,
+    mood,
+    wallpaperId,
+    vinylTitle,
+    activeAgentCount,
+    pomodoroLabel,
+    activeOsTabLabel,
+    osLocked,
+    lockAvatarId
+  ]);
 
   useEffect(() => {
     return () => {
@@ -1103,7 +1220,9 @@ export function PersonalOfficeProps({
   onHoopScore,
   activeAgentCount,
   pomodoroLabel,
-  activeOsTabLabel
+  activeOsTabLabel,
+  osLocked = true,
+  lockAvatarId = 'capybara'
 }: PersonalOfficePropsState): React.JSX.Element {
   const mood = useMemo(() => getMoodPreset(moodId), [moodId]);
   const activeVinyl = vinylIndex !== null ? VINYL_TRACKS[vinylIndex % VINYL_TRACKS.length]! : null;
@@ -1114,7 +1233,9 @@ export function PersonalOfficeProps({
     activeVinyl?.title ?? null,
     activeAgentCount,
     pomodoroLabel,
-    activeOsTabLabel
+    activeOsTabLabel,
+    osLocked,
+    lockAvatarId
   );
   const hoopScoreTexture = useHoopScoreTexture(hoopScore, hoopStreak);
 
