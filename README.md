@@ -33,16 +33,17 @@ Every creature posture and monitor state reflects actual backend process state�
 
 ## ✨ Features
 
-- **5-Zone Cel-Shaded 3D World & Physics**: Explore the Main Office, Conference Room, Server Room, Breakroom & Cafe, and Outdoor Rooftop Patio with Rapier 3D collision physics, dynamic day/night cycles, window rain shaders, and animated first-person hands.
+- **6-Zone Cel-Shaded 3D World & Physics**: Explore the Main Open Office, Conference Room, Server Room, Breakroom & Cafe, Outdoor Rooftop Patio, and **Personal Office** with Rapier 3D collision physics, interactive proximity-aware room doors, a world-time-synced analog wall clock, dynamic day/night cycles, window rain shaders, a compact World Controls HUD, and animated first-person hands.
+- **Personal Office & Sit-Down Monitor OS**: Step into a private study with a sit-down 3D workstation monitor running a windowed desktop OS—featuring a **Command & CCTV Hub** (live 3D multi-camera CCTV feeds & quick terminal launch), **Focus & Ambience Studio** (Pomodoro timer, lighting mood presets, weather/time & vinyl controls), **Desktop Mini-Games** (2048, Minesweeper, Typing), custom wallpapers, and an optional **4-digit PIN lock screen** with avatar presets. Also includes a playable basketball hoop, room-isolated vinyl record player, floor & lava lamps, Do-Not-Disturb sign, and desk fidget toys.
 - **Live CLI Terminal Streaming (`node-pty`)**: **Google Antigravity CLI (`agy`)** is currently the only supported real coding CLI, running over Windows ConPTY / Unix PTY (with a built-in offline `mock` adapter for testing without a CLI installed). Live ANSI output renders directly onto 3D desk monitors and `@xterm/xterm` panels.
 - **7 Creature Species & Personalization**: Choose from Fox, Owl, Otter, Dragon, Capybara, Axolotl, and Sprite. Customize outfits (headwear, eyewear, neckwear, handhelds) on a 3D turntable and decorate desks with plants, toys, keyboards, wall posters, and sticky notes.
-- **Task Board & Optional GitHub Integration**: Manage tasks (`backlog` → `ready` → `in_progress` → `review` → `done`) with prompt previews and an explicit confirmation gate before spawning real processes. Optionally link GitHub repos to import issues.
+- **3D Task Board & Optional GitHub Integration**: Manage tasks (`backlog` → `ready` → `in_progress` → `review` → `done`) from both the 2D dashboard and a live, push-pinned 3D wall Kanban board with prompt previews, an explicit confirmation gate before spawning real processes, permanent deletion for archived agents and tasks, and optional GitHub issue import.
 - **Interactive Office Props**:
-  - **Autonomous Office Cat**: Roams across rooms, reacts to `[E]` petting, and sleeps in its Cat House from 12:00 AM–7:00 AM.
-  - **Breakroom**: Playable **Neon Snake** and **Pixel Breaker** arcade cabinets, espresso bar & vending machine speed buffs, and a multi-channel TV (live CCTV, office news, Lo-Fi radio).
+  - **Autonomous Office Pets**: Both an **Office Cat** and **Office Puppy** roam across rooms, react to `[E]` petting, and sleep in their Cat House / Dog Bed from 12:00 AM–7:00 AM.
+  - **Breakroom**: Playable **Neon Snake** and **Pixel Breaker** arcade cabinets, espresso bar & vending machine speed buffs, and a multi-channel TV (live CCTV, office news, and multiple Lo-Fi radio stations).
   - **Conference Room**: Interactive `1024×512` whiteboard with sticky notes, undo/redo, and a controllable ceiling projector.
   - **Server Room**: PIN-protected keypad, retro CRT diagnostics console, NOC monitor wall, and live host CPU/memory/SQLite telemetry.
-- **Procedural Web Audio**: Zero-asset Web Audio synthesizer for footsteps, typing, chimes, and room-aware acoustic low-pass dampening across doorways.
+- **Procedural & Spatial Web Audio**: Zero-asset Web Audio synthesizer for footsteps, typing, chimes, room-isolated vinyl playback, and room-aware acoustic low-pass dampening across doorways.
 - **Local-First Persistence & Security**: SQLite (WAL mode) with automatic startup crash reconciliation, `127.0.0.1` loopback binding, `fs.realpathSync` workspace confinement, discrete CLI argument vectors (no shell interpolation), environment scrubbing, and secret redaction.
 
 ---
@@ -113,7 +114,7 @@ All variables are optional and default to safe local-only values (see [`.env.exa
 |---|---|
 | `W` `A` `S` `D` / Arrow Keys | Move around the office |
 | Mouse | Look around (pointer lock) |
-| `E` / Left Click | Interact with desks, creatures, terminals, whiteboard, arcade, TV, espresso, or cat |
+| `E` / Left Click | Interact with desks, creatures, terminals, room doors, Personal Office monitor/props, whiteboard, arcade, TV, espresso, or office pets |
 | Hold `E` (at Breakroom TV) | Enlarge tactical CCTV monitor view |
 | `Tab` or `Escape` | Toggle the 2D Command Dashboard / close active modal or terminal |
 | `F3` | Toggle Rapier 3D physics wireframes |
@@ -146,7 +147,7 @@ npm run build     # Build shared, server, and client bundles
 ## 📖 Documentation
 
 - [`docs/backend.md`](./docs/backend.md) — Backend API, SQLite WAL, and ConPTY details
-- [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) — 5-zone coordinates, physics layers, and interactables
+- [`docs/3d-world-conventions.md`](./docs/3d-world-conventions.md) — Multi-zone coordinates, physics layers, and interactables
 - [`docs/profiles/antigravity.md`](./docs/profiles/antigravity.md) — Antigravity CLI profile specification
 
 ---
