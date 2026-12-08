@@ -6,6 +6,7 @@ import {
   CREATURE_HANDHELD_CATALOG,
   type Agent,
   type CreatureWearables,
+  type CreatureVariantId,
   type CreatureHeadwear,
   type CreatureEyewear,
   type CreatureNeckwear,
@@ -21,6 +22,7 @@ export interface WardrobePanelProps {
   initialWearables?: Partial<CreatureWearables> | null;
   speciesId?: string;
   appearanceId?: string;
+  variant?: CreatureVariantId;
   onSave?: (wearables: CreatureWearables) => Promise<void> | void;
   onClose?: () => void;
   onChange?: (wearables: CreatureWearables) => void;
@@ -75,6 +77,7 @@ export function WardrobePanel({
   initialWearables,
   speciesId,
   appearanceId,
+  variant,
   onSave,
   onClose,
   onChange
@@ -146,6 +149,7 @@ export function WardrobePanel({
           <AvatarPreviewTurntable
             speciesId={resolvedSpeciesId}
             appearanceId={resolvedAppearanceId}
+            variant={variant ?? agent?.variant}
             wearables={wearables}
           />
           <div className="wardrobe-equipped-summary" data-testid="wardrobe-equipped-summary">

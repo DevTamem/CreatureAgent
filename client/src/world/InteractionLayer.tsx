@@ -362,6 +362,7 @@ export function WorldCreatures({
               seatPosition={seatPosition}
               rotationRad={rotationRad}
               speciesVisuals={speciesVisuals}
+              variant={agent.variant}
               posture={posture}
               wearables={wearables ?? agent.wearables}
               autonomousState={autonomousState}

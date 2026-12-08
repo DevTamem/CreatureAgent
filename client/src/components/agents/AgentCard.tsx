@@ -8,6 +8,7 @@ import {
   sanitizeErrorMessage
 } from '../../domain/creatures.js';
 import type { StartAgentRequestDto } from '../../api/apiClient.js';
+import { getCreatureVariantSpec } from '../../config/creatureVariants.js';
 
 export interface AgentCardProps {
   agent: Agent;
@@ -143,6 +144,8 @@ export function AgentCard({
             <span className="agent-role-tag">{agent.role}</span>
             <span className="agent-species-tag">
               {species.name} • {appearance?.label ?? agent.appearanceId}
+              {' • '}
+              {getCreatureVariantSpec(agent.variant).label}
             </span>
           </div>
         </div>

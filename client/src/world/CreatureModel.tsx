@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { MathUtils } from 'three';
 import type * as THREE from 'three';
 import type { CreatureWearables as CreatureWearablesType } from '@creature/shared';
 import {
@@ -26,7 +27,38 @@ import {
   type NavNodeId
 } from './navGraph.js';
 import type { TvChannelId } from './tv/TvChannelManager.js';
-import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
+import { CreatureToonScope, ToonMaterial } from './toon/toonStyle.js';
+import {
+  GOOGLY_PUPIL_RATIO,
+  getCreatureVariantSpec,
+  type BodyLobe,
+  type CreatureVariantId,
+  type CreatureVariantSpec,
+  type GooglyEyeSpec
+} from '../config/creatureVariants.js';
+import {
+  POSE_FIELDS,
+  POSE_KINDS,
+  clamp,
+  createDoneFxState,
+  createFxOutput,
+  createNubState,
+  createPose,
+  createPupilState,
+  fillStatePose,
+  gazeModeForPose,
+  nubRestAngle,
+  statusToPoseKind,
+  stepDoneFx,
+  stepNub,
+  stepPupil,
+  type DoneFxState,
+  type FxOutput,
+  type NubState,
+  type Pose,
+  type PoseKind,
+  type PupilState
+} from './creatureAnimation.js';
 
 export interface CreatureModelProps {
   agentId: string;
@@ -34,6 +66,8 @@ export interface CreatureModelProps {
   rotationRad: number;
   speciesVisuals: CreatureSpeciesVisualSpec;
   posture: CreaturePostureSpec;
+  /** Squishy bean silhouette; unknown/missing values safely fall back to `'pudding'`. */
+  variant?: CreatureVariantId;
   wearables?: CreatureWearablesType;
   autonomousState?: CreatureAutonomousState;
   breakroomPosture?: BreakroomActivityPosture | null;
@@ -42,11 +76,137 @@ export interface CreatureModelProps {
   liveNavRef?: React.MutableRefObject<Map<string, CreatureNavMachineState>>;
 }
 
+/** Seated body baseline (bottom of the bean sits on the chair). */
+const BODY_BASE_Y = 0.54;
+const PUPIL_COLOR = '#14121f';
+
+interface AnimState {
+  weights: Record<PoseKind, number>;
+  poses: Record<PoseKind, Pose>;
+  out: Pose;
+  fx: FxOutput;
+  done: DoneFxState;
+  pupils: PupilState[];
+  nubs: NubState[];
+  legs: number[];
+  prevKind: PoseKind | null;
+  errorStart: number;
+  prevBodyY: number;
+  prevBodyVy: number;
+  prevHeadY: number;
+  prevHeadVy: number;
+  initialised: boolean;
+}
+
+function createAnimState(eyeCount: number): AnimState {
+  const poses = {} as Record<PoseKind, Pose>;
+  const weights = {} as Record<PoseKind, number>;
+  for (const k of POSE_KINDS) {
+    poses[k] = createPose();
+    weights[k] = 0;
+  }
+  return {
+    weights,
+    poses,
+    out: createPose(),
+    fx: createFxOutput(),
+    done: createDoneFxState(),
+    pupils: Array.from({ length: eyeCount }, () => createPupilState()),
+    nubs: [createNubState(), createNubState()],
+    // [lx, ly, lz, lrx, rx, ry, rz, rrx]
+    legs: [-0.12, 0.5, 0.12, 0, 0.12, 0.5, 0.12, 0],
+    prevKind: null,
+    errorStart: -100,
+    prevBodyY: 0,
+    prevBodyVy: 0,
+    prevHeadY: 0,
+    prevHeadVy: 0,
+    initialised: false
+  };
+}
+
+function BodyLobeMesh({ lobe, color }: { lobe: BodyLobe; color: string }): React.JSX.Element {
+  return (
+    <mesh position={lobe.position as [number, number, number]} scale={lobe.scale as [number, number, number]} castShadow>
+      {lobe.shape === 'sphere' && <sphereGeometry args={[lobe.radius, 32, 24]} />}
+      {lobe.shape === 'capsule' && (
+        <capsuleGeometry args={[lobe.radius, lobe.length ?? 0.3, 10, 28]} />
+      )}
+      {lobe.shape === 'cone' && <coneGeometry args={[lobe.radius, lobe.length ?? 0.4, 32, 1]} />}
+      <ToonMaterial color={color} />
+    </mesh>
+  );
+}
+
+interface GooglyEyeProps {
+  spec: GooglyEyeSpec;
+  index: number;
+  eyeRefs: React.MutableRefObject<(THREE.Group | null)[]>;
+  pupilRefs: React.MutableRefObject<(THREE.Mesh | null)[]>;
+}
+
+/** Googly eye: white sclera plus a *separate child mesh* pupil that is driven in `useFrame`. */
+function GooglyEye({ spec, index, eyeRefs, pupilRefs }: GooglyEyeProps): React.JSX.Element {
+  const r = spec.radius;
+  const pr = r * GOOGLY_PUPIL_RATIO;
+  return (
+    <group
+      ref={(g) => {
+        eyeRefs.current[index] = g;
+      }}
+      position={spec.position as [number, number, number]}
+      name={`world-creature-eye-${index}`}
+    >
+      <mesh castShadow>
+        <sphereGeometry args={[r, 24, 18]} />
+        <ToonMaterial color="#ffffff" outlineThickness={0.014} />
+      </mesh>
+      <mesh
+        ref={(m) => {
+          pupilRefs.current[index] = m;
+        }}
+        position={[0, 0, r * 0.7]}
+        name={`world-creature-pupil-${index}`}
+      >
+        <sphereGeometry args={[pr, 16, 12]} />
+        <meshBasicMaterial color={PUPIL_COLOR} />
+      </mesh>
+    </group>
+  );
+}
+
+function ArmMesh({
+  variant,
+  primaryColor,
+  surfaceColor
+}: {
+  variant: CreatureVariantSpec;
+  primaryColor: string;
+  surfaceColor: string;
+}): React.JSX.Element {
+  const ls = variant.arms.lengthScale;
+  const th = variant.arms.thickness;
+  return (
+    <>
+      <mesh position={[0, -0.11 * ls, 0]} scale={[th, ls, th]} castShadow>
+        <capsuleGeometry args={[0.045, 0.15, 6, 14]} />
+        <ToonMaterial color={primaryColor} />
+      </mesh>
+      <mesh position={[0, -0.23 * ls, 0]} scale={th}>
+        <sphereGeometry args={[0.055, 16, 12]} />
+        <ToonMaterial color={surfaceColor} />
+      </mesh>
+    </>
+  );
+}
+
 /**
- * Low-poly cartoon creature character seated at a workstation, walking along navGraph waypoints,
- * lounging on a Breakroom beanbag, holding an espresso cup, or attending a Conference Room meeting.
- * Uses only declarative R3F primitive meshes and ref-based transform updates so rendering
- * never leaks geometries/materials or impacts backend/socket performance.
+ * Squishy "bean gremlin" creature seated at a workstation, walking along navGraph waypoints,
+ * lounging in the Breakroom or attending a Conference Room meeting.
+ *
+ * The silhouette comes from the variant registry; all state animation is driven through
+ * ref-based transform updates in a single `useFrame` (squash-and-stretch pose blending with
+ * damped cross-fades, spring-driven googly pupils and nubs) so rendering never re-renders React.
  */
 export function CreatureModel({
   agentId,
@@ -54,6 +214,7 @@ export function CreatureModel({
   rotationRad,
   speciesVisuals,
   posture,
+  variant: variantId,
   wearables,
   autonomousState = 'WORKING',
   breakroomPosture = null,
@@ -61,8 +222,11 @@ export function CreatureModel({
   tvChannelId = 'cctv',
   liveNavRef
 }: CreatureModelProps): React.JSX.Element {
+  const variant = getCreatureVariantSpec(variantId);
   const rootRef = useRef<THREE.Group>(null);
   const torsoRef = useRef<THREE.Group>(null);
+  const tiltRef = useRef<THREE.Group>(null);
+  const squashRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);
   const rightArmRef = useRef<THREE.Group>(null);
@@ -70,19 +234,33 @@ export function CreatureModel({
   const rightLegRef = useRef<THREE.Mesh>(null);
   const coffeeMugRef = useRef<THREE.Group>(null);
   const indicatorRef = useRef<THREE.Group>(null);
-  const leftEyeRef = useRef<THREE.Mesh>(null);
-  const rightEyeRef = useRef<THREE.Mesh>(null);
+  const mouthRef = useRef<THREE.Group>(null);
+  const eyeRefs = useRef<(THREE.Group | null)[]>([]);
+  const pupilRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const nubRefs = useRef<(THREE.Group | null)[]>([]);
+  const animRef = useRef<AnimState | null>(null);
+
   const seed = seedFromId(agentId);
   const effectiveWearables = resolveCreatureWearables(wearables);
   const isComponentWalking = autonomousState === 'TRANSITIONING';
 
-  const { primaryColor, surfaceColor, earStyle, tailStyle, hasWings, hasBeak, hasHeadProp } =
-    speciesVisuals;
+  // Species coat colours still apply; the untouched default sprite coat adopts the variant palette.
+  const isDefaultCoat =
+    speciesVisuals.speciesId === 'default' && speciesVisuals.appearanceId === 'default';
+  const primaryColor = isDefaultCoat ? variant.palette.primary : speciesVisuals.primaryColor;
+  const surfaceColor = isDefaultCoat ? variant.palette.surface : speciesVisuals.surfaceColor;
+  const { earStyle, hasHeadProp } = speciesVisuals;
+  const { anchors, face, arms, legs: legSpec, motion } = variant;
+  const handLift = -0.23 * (arms.lengthScale - 1);
+  const hasHeadwear = effectiveWearables.headwear !== 'none';
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(Math.max(rawDt, 1 / 240), 1 / 20);
     const t = clock.getElapsedTime();
     const root = rootRef.current;
     const torso = torsoRef.current;
+    const tilt = tiltRef.current;
+    const squash = squashRef.current;
     const head = headRef.current;
     const leftArm = leftArmRef.current;
     const rightArm = rightArmRef.current;
@@ -90,8 +268,9 @@ export function CreatureModel({
     const rightLeg = rightLegRef.current;
     const mug = coffeeMugRef.current;
     const ind = indicatorRef.current;
-    const leftEye = leftEyeRef.current;
-    const rightEye = rightEyeRef.current;
+    const mouth = mouthRef.current;
+
+    const A = (animRef.current ??= createAnimState(face.eyes.length));
 
     const liveNav = liveNavRef?.current.get(agentId);
     const activeState = liveNav?.state ?? autonomousState;
@@ -120,161 +299,245 @@ export function CreatureModel({
       root.userData.isWalking = isWalking;
       root.userData.tvChannelId = tvChannelId;
       root.userData.wearables = effectiveWearables;
+      root.userData.variant = variant.id;
     }
 
     if (mug) {
-      mug.visible =
-        effectiveWearables.handheld === 'none' && (isBreakroom || isOnPatio);
+      mug.visible = effectiveWearables.handheld === 'none' && (isBreakroom || isOnPatio);
     }
 
-    // Blinking runs in every state (alive, not state-specific); synchronized when watching TV in the Breakroom.
-    if (leftEye && rightEye) {
-      const blinkSeed = isBreakroom && !isOnPatio && tvChannelId !== 'off' ? 0.25 : seed;
-      const open = blinkOpenness(t, blinkSeed) * (posture.status === 'working' ? 0.85 : 1);
-      leftEye.scale.y = open;
-      rightEye.scale.y = open;
+    // ── 1. Which pose kind is active? (scripted nav postures override status poses) ──
+    const isAway = isWalking || isLounge || isLeaning || isHoldingCoffee;
+    const kind: PoseKind = isAway ? 'away' : statusToPoseKind(posture.status);
+    if (!A.initialised) {
+      A.weights[kind] = 1;
+      A.initialised = true;
     }
+    if (A.prevKind !== kind) {
+      if (kind === 'error') A.errorStart = t;
+      A.prevKind = kind;
+    }
+    const errorAge = kind === 'error' ? t - A.errorStart : 100;
 
-    if (leftLeg && rightLeg) {
+    // ── 2. Build every state pose, cross-fade weights with damping (smooth lerping) ──
+    const ctx = { t, seed, posture, motion, errorAge };
+    fillStatePose(A.poses.idle, 'idle', ctx);
+    fillStatePose(A.poses.working, 'working', ctx);
+    fillStatePose(A.poses.thinking, 'thinking', ctx);
+    fillStatePose(A.poses.error, 'error', ctx);
+    fillStatePose(A.poses.done, 'done', ctx);
+
+    if (isAway) {
+      const away = A.poses.away;
+      away.headZ = posture.headTiltZ;
+      away.mouth = 0.8;
+      away.armLZ = posture.armSpreadZ;
+      away.armRZ = -posture.armSpreadZ;
       if (isWalking) {
-        leftLeg.position.set(-0.11, 0.34, 0.04 + wobble * 0.06);
-        rightLeg.position.set(0.11, 0.34, 0.04 - wobble * 0.06);
-        leftLeg.rotation.x = wobble * 0.45;
-        rightLeg.rotation.x = -wobble * 0.45;
+        away.y = 0.04 + Math.abs(wobble) * 0.045;
+        away.lean = 0.08;
+        away.roll = wobble * 0.07;
+        away.sq = -Math.abs(wobble) * 0.05;
+        away.armLX = -0.35 - wobble * 0.35;
+        away.armLZ = 0.1;
+        away.armRX = -0.35 + wobble * 0.35;
+        away.armRZ = -0.1;
       } else if (isLounge) {
-        leftLeg.position.set(-0.12, 0.36, 0.18);
-        rightLeg.position.set(0.12, 0.36, 0.18);
-        leftLeg.rotation.x = -0.25;
-        rightLeg.rotation.x = -0.25;
+        away.y = -0.14 + Math.sin(t * 1.6) * 0.014;
+        away.lean = -0.28;
+        away.roll = 0;
+        away.sq = Math.sin(t * 1.6) * 0.03 * motion.squash;
+        away.armLX = -0.18;
+        away.armLZ = 0.22;
+        away.armRX = -0.85 + Math.sin(t * 1.8) * 0.05;
+        away.armRZ = -0.14;
       } else if (isLeaning) {
-        leftLeg.position.set(-0.12, 0.48, 0.06);
-        rightLeg.position.set(0.12, 0.48, 0.14);
-        leftLeg.rotation.x = 0.08;
-        rightLeg.rotation.x = -0.12;
+        away.y = -0.01 + Math.sin(t * 1.4) * 0.012;
+        away.lean = 0.18;
+        away.roll = 0.05;
+        away.sq = Math.sin(t * 1.4) * 0.03 * motion.squash;
+        away.armLX = -0.78;
+        away.armLZ = 0.18;
+        away.armRX = -1.05 + Math.sin(t * 1.8) * 0.06;
+        away.armRZ = -0.12;
       } else {
-        leftLeg.position.set(-0.11, 0.5, 0.12);
-        rightLeg.position.set(0.11, 0.5, 0.12);
-        leftLeg.rotation.x = 0;
-        rightLeg.rotation.x = 0;
+        away.y = 0.02 + Math.sin(t * 2.0) * 0.012;
+        away.lean = -0.04;
+        away.roll = 0;
+        away.sq = Math.sin(t * 2.0) * 0.035 * motion.squash;
+        away.armLX = -0.25;
+        away.armLZ = 0.12;
+        away.armRX = -1.18 + Math.sin(t * 2.2) * 0.08;
+        away.armRZ = -0.08;
       }
+      away.headX = posture.headTiltX;
+      away.headY = posture.headYawY;
     }
 
-    if (torso) {
-      let bobY = 0;
-      if (isWalking) {
-        bobY = Math.abs(wobble) * 0.045;
-        torso.position.y = 0.66 + bobY;
-        torso.rotation.x = 0.08;
-        torso.rotation.z = wobble * 0.07;
-      } else if (isLounge) {
-        bobY = Math.sin(t * 1.6) * 0.014;
-        torso.position.y = 0.48 + bobY;
-        torso.rotation.x = -0.28;
-        torso.rotation.z = 0;
-      } else if (isLeaning) {
-        bobY = Math.sin(t * 1.4) * 0.012;
-        torso.position.y = 0.61 + bobY;
-        torso.rotation.x = 0.18;
-        torso.rotation.z = 0.05;
-      } else if (isHoldingCoffee) {
-        bobY = Math.sin(t * 2.0) * 0.012;
-        torso.position.y = 0.64 + bobY;
-        torso.rotation.x = -0.04;
-        torso.rotation.z = 0;
-      } else {
-        if (posture.status === 'idle') {
-          bobY = Math.sin(t * 1.8) * 0.012;
-        } else if (posture.status === 'working') {
-          bobY = Math.sin(t * 6.5) * 0.008;
-        } else if (posture.status === 'completed') {
-          bobY = Math.abs(Math.sin(t * 4.2)) * 0.04;
-        } else if (posture.status === 'error') {
-          bobY = Math.sin(t * 12) * 0.006;
-        }
-        torso.position.y = 0.62 + posture.torsoOffsetY + bobY;
-        torso.rotation.x = posture.torsoTiltX;
-        torso.rotation.z = 0;
-      }
+    let weightSum = 0;
+    for (const k of POSE_KINDS) {
+      const lambda = k === 'error' && kind === 'error' ? 16 : 9;
+      A.weights[k] = MathUtils.damp(A.weights[k], k === kind ? 1 : 0, lambda, dt);
+      weightSum += A.weights[k];
+    }
+    const out = A.out;
+    for (const f of POSE_FIELDS) out[f] = 0;
+    for (const k of POSE_KINDS) {
+      const w = A.weights[k] / (weightSum || 1);
+      if (w < 1e-4) continue;
+      const p = A.poses[k];
+      for (const f of POSE_FIELDS) out[f] += p[f] * w;
     }
 
-    if (head) {
+    // ── 3. Celebration hop / spin overlay (self-contained smooth timeline) ──
+    const fx = stepDoneFx(A.done, t, kind === 'done', motion.hop, A.fx);
+
+    // ── 4. Head: breakroom / patio / walking keep their legacy look-direction logic ──
+    let headX = out.headX;
+    let headY = out.headY;
+    let headZ = out.headZ;
+    if (isWalking || isOnPatio || isBreakroom) {
       let extraYaw = 0;
-      let extraTiltZ = 0;
-      let targetPitchX = isLounge ? 0.14 : isLeaning ? -0.1 : posture.headTiltX;
+      let pitch = isLounge ? 0.14 : isLeaning ? -0.1 : posture.headTiltX;
       if (isWalking) {
         extraYaw = wobble * 0.05;
       } else if (isOnPatio) {
         extraYaw = lookAroundYaw(t, seed) * 0.45;
-        targetPitchX = isLeaning ? -0.12 + Math.sin(t * 1.2) * 0.03 : 0.04;
-        head.userData.watchingTv = false;
-        head.userData.lookingOutPatio = true;
-      } else if (isBreakroom) {
+        pitch = isLeaning ? -0.12 + Math.sin(t * 1.2) * 0.03 : 0.04;
+        if (head) {
+          head.userData.watchingTv = false;
+          head.userData.lookingOutPatio = true;
+        }
+      } else {
         const tvHead = computeBreakroomTvHeadOrientation(activePos, activeRot, BREAKROOM_TV.position);
         const lofiNod =
           tvChannelId === 'lofi'
             ? Math.sin(t * 4.2) * 0.09
             : Math.sin(t * 1.8 + seed * 3) * 0.025;
-        targetPitchX = (isLounge ? 0.12 : 0) + tvHead.pitchRad + lofiNod;
+        pitch = (isLounge ? 0.12 : 0) + tvHead.pitchRad + lofiNod;
         extraYaw = tvHead.yawRad + lookAroundYaw(t, seed) * 0.25;
-        head.userData.watchingTv = tvChannelId !== 'off';
-        head.userData.tvTarget = BREAKROOM_TV.position;
-        head.userData.tvHeadYaw = tvHead.yawRad;
-        head.userData.tvHeadPitch = tvHead.pitchRad;
-      } else if (posture.status === 'idle') {
-        extraYaw = lookAroundYaw(t, seed);
-      } else if (posture.status === 'working') {
-        extraYaw = Math.sin(t * 3.2) * 0.06;
-      } else if (posture.status === 'waiting') {
-        extraTiltZ = Math.sin(t * 2.2) * 0.04;
-      } else if (posture.status === 'error') {
-        extraYaw = Math.sin(t * 10) * 0.05;
-      }
-      head.rotation.x = targetPitchX;
-      head.rotation.y = posture.headYawY + extraYaw;
-      head.rotation.z = posture.headTiltZ + extraTiltZ;
-    }
-
-    if (leftArm && rightArm) {
-      if (isWalking) {
-        leftArm.rotation.x = -0.35 - wobble * 0.35;
-        leftArm.rotation.z = 0.1;
-        rightArm.rotation.x = -0.35 + wobble * 0.35;
-        rightArm.rotation.z = -0.1;
-      } else if (isLeaning) {
-        leftArm.rotation.x = -0.78;
-        leftArm.rotation.z = 0.18;
-        rightArm.rotation.x = -1.05 + Math.sin(t * 1.8) * 0.06;
-        rightArm.rotation.z = -0.12;
-      } else if (isHoldingCoffee) {
-        leftArm.rotation.x = -0.25;
-        leftArm.rotation.z = 0.12;
-        rightArm.rotation.x = -1.18 + Math.sin(t * 2.2) * 0.08;
-        rightArm.rotation.z = -0.08;
-      } else if (isLounge) {
-        leftArm.rotation.x = -0.18;
-        leftArm.rotation.z = 0.22;
-        rightArm.rotation.x = -0.85 + Math.sin(t * 1.8) * 0.05;
-        rightArm.rotation.z = -0.14;
-      } else {
-        let leftDelta = 0;
-        let rightDelta = 0;
-        if (posture.status === 'working') {
-          leftDelta = Math.sin(t * 11) * 0.14;
-          rightDelta = -Math.sin(t * 11) * 0.14;
-        } else if (posture.status === 'completed') {
-          leftDelta = Math.sin(t * 5) * 0.12;
-          rightDelta = Math.sin(t * 5) * 0.12;
+        if (head) {
+          head.userData.watchingTv = tvChannelId !== 'off';
+          head.userData.tvTarget = BREAKROOM_TV.position;
+          head.userData.tvHeadYaw = tvHead.yawRad;
+          head.userData.tvHeadPitch = tvHead.pitchRad;
         }
-        leftArm.rotation.x = -posture.leftArmPitchX + leftDelta;
-        leftArm.rotation.z = posture.armSpreadZ;
-        rightArm.rotation.x = -posture.rightArmPitchX + rightDelta;
-        rightArm.rotation.z = -posture.armSpreadZ;
+      }
+      headX = pitch;
+      headY = posture.headYawY + extraYaw;
+      headZ = posture.headTiltZ;
+    }
+
+    // ── 5. Apply body transforms ──
+    const bodyBase = BODY_BASE_Y + variant.seatDrop;
+    const sqTotal = clamp(out.sq + fx.sq, -0.45, 0.5);
+    const bodyY = bodyBase + out.y + fx.hopY;
+    if (torso) {
+      torso.position.y = bodyY;
+      torso.rotation.y = fx.spin;
+    }
+    if (tilt) {
+      tilt.rotation.x = out.lean + fx.lean;
+      tilt.rotation.z = out.roll;
+    }
+    if (squash) {
+      const sy = 1 + sqTotal;
+      const sxz = 1 / Math.sqrt(sy);
+      squash.scale.set(sxz, sy, sxz);
+    }
+    if (head) {
+      head.rotation.set(headX, headY, headZ);
+    }
+    if (leftArm && rightArm) {
+      leftArm.rotation.x = out.armLX;
+      leftArm.rotation.z = out.armLZ;
+      rightArm.rotation.x = out.armRX;
+      rightArm.rotation.z = out.armRZ;
+    }
+    if (mouth) {
+      const m = out.mouth;
+      const mag = Math.max(0.12, Math.abs(m));
+      mouth.scale.set(1 + Math.abs(m) * 0.15, m < 0 ? -mag : mag, 1);
+    }
+
+    // ── 6. Legs (damped between seated / walking / lounging poses) ──
+    if (leftLeg && rightLeg) {
+      const lx = legSpec.x;
+      let target: number[];
+      if (isWalking) {
+        target = [
+          -lx, 0.34, 0.04 + wobble * 0.06, wobble * 0.45,
+          lx, 0.34, 0.04 - wobble * 0.06, -wobble * 0.45
+        ];
+      } else if (isLounge) {
+        target = [-lx, 0.36, 0.18, -0.25, lx, 0.36, 0.18, -0.25];
+      } else if (isLeaning) {
+        target = [-lx, 0.48, 0.06, 0.08, lx, 0.48, 0.14, -0.12];
+      } else {
+        target = [-lx, 0.5, 0.12, 0, lx, 0.5, 0.12, 0];
+      }
+      const lambda = isWalking ? 26 : 14;
+      for (let i = 0; i < 8; i++) A.legs[i] = MathUtils.damp(A.legs[i], target[i], lambda, dt);
+      leftLeg.position.set(A.legs[0], A.legs[1], A.legs[2]);
+      leftLeg.rotation.x = A.legs[3];
+      rightLeg.position.set(A.legs[4], A.legs[5], A.legs[6]);
+      rightLeg.rotation.x = A.legs[7];
+    }
+
+    // ── 7. Googly eyes: blink + jiggling, darting pupils with body inertia ──
+    const bodyYWorld = bodyY + sqTotal * variant.height * 0.5;
+    const bodyVy = (bodyYWorld - A.prevBodyY) / dt;
+    const bodyAcc = clamp(bodyVy - A.prevBodyVy, -3, 3);
+    const headVy = (headY - A.prevHeadY) / dt;
+    const headAcc = clamp(headVy - A.prevHeadVy, -3, 3);
+    // Skip the very first frame so the initial pop does not slam the pupils.
+    const kickY = A.prevBodyY === 0 ? 0 : -bodyAcc * 0.45;
+    const kickX = A.prevBodyY === 0 ? 0 : -headAcc * 0.18;
+    A.prevBodyY = bodyYWorld;
+    A.prevBodyVy = bodyVy;
+    A.prevHeadY = headY;
+    A.prevHeadVy = headVy;
+
+    const blinkSeed = isBreakroom && !isOnPatio && tvChannelId !== 'off' ? 0.25 : seed;
+    const open = blinkOpenness(t, blinkSeed) * (posture.status === 'working' ? 0.85 : 1);
+    const gaze = gazeModeForPose(kind);
+    for (let i = 0; i < face.eyes.length; i++) {
+      const eye = eyeRefs.current[i];
+      const pupilMesh = pupilRefs.current[i];
+      if (eye) eye.scale.y = open;
+      const P = A.pupils[i];
+      stepPupil(P, dt, t, gaze, i, kickX * (i === 0 ? 1 : 0.8), kickY * (i === 0 ? 1 : 1.15));
+      if (pupilMesh) {
+        const er = face.eyes[i].radius;
+        const a = 0.62;
+        const px = P.x * a;
+        const py = P.y * a;
+        const pz = Math.sqrt(Math.max(0.05, 1 - px * px - py * py));
+        pupilMesh.position.set(px * er * 0.78, py * er * 0.78, pz * er * 0.78);
       }
     }
 
+    // ── 8. Sprout nubs bounce with body motion and droop on error ──
+    if (variant.nubs) {
+      ([0, 1] as const).forEach((side) => {
+        const nub = nubRefs.current[side];
+        const state = A.nubs[side];
+        stepNub(
+          state,
+          dt,
+          nubRestAngle(kind, side),
+          -bodyAcc * 0.9 + (side === 0 ? -1 : 1) * headAcc * 0.25
+        );
+        if (nub) {
+          nub.rotation.z = side === 0 ? state.angle : -state.angle;
+          nub.rotation.x = -out.lean * 0.4;
+          nub.visible = effectiveWearables.headwear === 'none';
+        }
+      });
+    }
     if (ind) {
       ind.rotation.y = t * 1.8;
-      ind.position.y = 1.56 + Math.sin(t * 3) * 0.03;
+      ind.position.y = variant.indicatorY + out.y + fx.hopY + Math.sin(t * 3) * 0.03;
       const pulse =
         posture.indicator === 'question_mark'
           ? questionPulse(t)
@@ -284,6 +547,9 @@ export function CreatureModel({
       ind.scale.setScalar(pulse);
     }
   });
+
+  const nubSpec = variant.nubs;
+  const faceOrigin = face.origin as [number, number, number];
 
   return (
     <group
@@ -295,6 +561,7 @@ export function CreatureModel({
         testId: `world-creature-${agentId}`,
         species: speciesVisuals.speciesId,
         appearance: speciesVisuals.appearanceId,
+        variant: variant.id,
         posture: posture.postureName,
         visualStatus: posture.status,
         autonomousState,
@@ -308,339 +575,185 @@ export function CreatureModel({
         wearables: effectiveWearables
       }}
     >
-      {/* Articulated lower legs (seated on chair/beanbag or walking along waypoints) */}
-      <mesh ref={leftLegRef} position={[-0.11, 0.5, 0.12]} castShadow>
-        <SoftBoxGeometry args={[0.11, 0.1, 0.24]} />
-        <ToonMaterial  color={primaryColor} />
-      </mesh>
-      <mesh ref={rightLegRef} position={[0.11, 0.5, 0.12]} castShadow>
-        <SoftBoxGeometry args={[0.11, 0.1, 0.24]} />
-        <ToonMaterial  color={primaryColor} />
-      </mesh>
-
-      {/* Articulated Torso + Head + Arms + Species Anatomy */}
-      <group
-        ref={torsoRef}
-        position={[0, 0.62 + posture.torsoOffsetY, 0]}
-        rotation={[posture.torsoTiltX, 0, 0]}
-      >
-        {/* Main Torso */}
-        <mesh position={[0, 0.18, 0]} castShadow>
-          <icosahedronGeometry args={[0.26, 1]} />
-          <ToonMaterial  color={primaryColor} />
+      <CreatureToonScope>
+        {/* Stubby seated legs (chair / beanbag / walking) */}
+        <mesh ref={leftLegRef} position={[-legSpec.x, 0.5, 0.12]} castShadow>
+          <capsuleGeometry args={[legSpec.width * 0.5, 0.16, 6, 12]} />
+          <ToonMaterial color={primaryColor} />
+        </mesh>
+        <mesh ref={rightLegRef} position={[legSpec.x, 0.5, 0.12]} castShadow>
+          <capsuleGeometry args={[legSpec.width * 0.5, 0.16, 6, 12]} />
+          <ToonMaterial color={primaryColor} />
         </mesh>
 
-        {/* Belly Patch */}
-        <mesh position={[0, 0.17, 0.17]}>
-          <sphereGeometry args={[0.16, 16, 12]} />
-          <ToonMaterial  color={surfaceColor} />
-        </mesh>
-
-        {/* Species Tail (behind torso toward -Z) */}
-        {tailStyle === 'bushy' && (
-          <group position={[0, 0.06, -0.26]} rotation={[-0.5, 0, 0]}>
-            <mesh position={[0, 0, -0.08]} castShadow>
-              <coneGeometry args={[0.13, 0.34, 20]} />
-              <ToonMaterial  color={primaryColor} />
-            </mesh>
-            <mesh position={[0, 0.14, -0.08]}>
-              <sphereGeometry args={[0.08, 16, 12]} />
-              <ToonMaterial  color={surfaceColor} />
-            </mesh>
-          </group>
-        )}
-        {tailStyle === 'sleek' && (
-          <mesh position={[0, 0.04, -0.28]} rotation={[-0.7, 0, 0]} castShadow>
-            <coneGeometry args={[0.09, 0.32, 20]} />
-            <ToonMaterial  color={primaryColor} />
-          </mesh>
-        )}
-        {tailStyle === 'spined' && (
-          <group position={[0, 0.05, -0.26]} rotation={[-0.55, 0, 0]}>
-            <mesh castShadow>
-              <coneGeometry args={[0.1, 0.34, 20]} />
-              <ToonMaterial  color={primaryColor} />
-            </mesh>
-            <mesh position={[0, 0.16, 0]}>
-              <octahedronGeometry args={[0.07, 0]} />
-              <ToonMaterial  color="#fbbf24" />
-            </mesh>
-          </group>
-        )}
-        {tailStyle === 'feathered' && (
-          <mesh position={[0, 0.04, -0.24]} rotation={[0.4, 0, 0]} castShadow>
-            <SoftBoxGeometry args={[0.22, 0.05, 0.18]} />
-            <ToonMaterial  color={primaryColor} />
-          </mesh>
-        )}
-        {tailStyle === 'fin' && (
-          <mesh position={[0, 0.08, -0.27]} rotation={[0.2, 0, 0]} castShadow>
-            <SoftBoxGeometry args={[0.04, 0.22, 0.26]} />
-            <ToonMaterial  color={surfaceColor} />
-          </mesh>
-        )}
-
-        {/* Species Wings (Owl / Dragon) */}
-        {hasWings && (
-          <>
-            <mesh position={[-0.22, 0.22, -0.14]} rotation={[0.2, -0.4, 0.3]} castShadow>
-              <SoftBoxGeometry args={[0.18, 0.24, 0.04]} />
-              <ToonMaterial  color={primaryColor} />
-            </mesh>
-            <mesh position={[0.22, 0.22, -0.14]} rotation={[0.2, 0.4, -0.3]} castShadow>
-              <SoftBoxGeometry args={[0.18, 0.24, 0.04]} />
-              <ToonMaterial  color={primaryColor} />
-            </mesh>
-          </>
-        )}
-
-        {/* Neckwear Wearable Socket */}
-        <CreatureNeckwear
-          neckwear={effectiveWearables.neckwear}
-          isWalking={isComponentWalking}
-        />
-
-        {/* Left Arm */}
+        {/* Body rig: position/spin -> lean/roll -> squash-and-stretch (planted at the bean's bottom) */}
         <group
-          ref={leftArmRef}
-          position={[-0.25, 0.24, 0.04]}
-          rotation={[-posture.leftArmPitchX, 0, posture.armSpreadZ]}
+          ref={torsoRef}
+          position={[0, BODY_BASE_Y + variant.seatDrop, 0]}
+          name={`world-creature-body-${agentId}`}
         >
-          <mesh position={[0, -0.11, 0]} castShadow>
-            <capsuleGeometry args={[0.045, 0.15, 6, 14]} />
-            <ToonMaterial  color={primaryColor} />
-          </mesh>
-          <mesh position={[0, -0.23, 0]}>
-            <sphereGeometry args={[0.055, 16, 12]} />
-            <ToonMaterial  color={surfaceColor} />
-          </mesh>
-        </group>
-
-        {/* Right Arm (with Breakroom Espresso Cup when in IDLE_BREAKROOM) */}
-        <group
-          ref={rightArmRef}
-          position={[0.25, 0.24, 0.04]}
-          rotation={[-posture.rightArmPitchX, 0, -posture.armSpreadZ]}
-        >
-          <mesh position={[0, -0.11, 0]} castShadow>
-            <capsuleGeometry args={[0.045, 0.15, 6, 14]} />
-            <ToonMaterial  color={primaryColor} />
-          </mesh>
-          <mesh position={[0, -0.23, 0]}>
-            <sphereGeometry args={[0.055, 16, 12]} />
-            <ToonMaterial  color={surfaceColor} />
-          </mesh>
-          {/* Handheld Wearable Socket */}
-          <CreatureHandheld handheld={effectiveWearables.handheld} />
-
-          {/* Held Breakroom Espresso / Patio Tea Mug */}
-          <group
-            ref={coffeeMugRef}
-            position={[0, -0.24, 0.055]}
-            rotation={[Math.PI / 2, 0, 0]}
-            visible={
-              effectiveWearables.handheld === 'none' &&
-              (autonomousState === 'IDLE_BREAKROOM' || isPatioNodeId(targetNodeId))
-            }
-            name={`world-creature-mug-${agentId}`}
-            userData={{
-              testId: `world-creature-mug-${agentId}`,
-              accessory: 'coffee_tea_mug'
-            }}
-          >
-            <mesh castShadow>
-              <cylinderGeometry args={[0.042, 0.036, 0.095, 20]} />
-              <ToonMaterial  color="#ffd166" />
-            </mesh>
-            {/* Ceramic Mug Side Handle */}
-            <mesh position={[0.044, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-              <torusGeometry args={[0.022, 0.007, 6, 10, Math.PI]} />
-              <ToonMaterial  color="#f4a261" />
-            </mesh>
-          </group>
-        </group>
-
-        {/* Head Assembly */}
-        <group
-          ref={headRef}
-          position={[0, 0.54, 0.02]}
-          rotation={[posture.headTiltX, posture.headYawY, posture.headTiltZ]}
-        >
-          {/* Main Head */}
-          <mesh castShadow>
-            <icosahedronGeometry args={[0.22, 1]} />
-            <ToonMaterial  color={primaryColor} />
-          </mesh>
-
-          {/* Eyes */}
-          <mesh ref={leftEyeRef} position={[-0.08, 0.04, 0.19]}>
-            <sphereGeometry args={[0.036, 16, 12]} />
-            <meshBasicMaterial color="#1e1b4b" />
-          </mesh>
-          <mesh ref={rightEyeRef} position={[0.08, 0.04, 0.19]}>
-            <sphereGeometry args={[0.036, 16, 12]} />
-            <meshBasicMaterial color="#1e1b4b" />
-          </mesh>
-          {/* Eye catchlights */}
-          <mesh position={[-0.068, 0.052, 0.22]}>
-            <sphereGeometry args={[0.012, 16, 12]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
-          <mesh position={[0.092, 0.052, 0.22]}>
-            <sphereGeometry args={[0.012, 16, 12]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
-
-          {/* Snout or Beak */}
-          {hasBeak ? (
-            <mesh position={[0, -0.02, 0.23]} rotation={[Math.PI / 2, 0, 0]}>
-              <coneGeometry args={[0.045, 0.1, 4]} />
-              <ToonMaterial  color="#fbbf24" />
-            </mesh>
-          ) : (
-            <group position={[0, -0.03, 0.2]}>
-              <mesh>
-                <SoftBoxGeometry args={[0.12, 0.08, 0.09]} />
-                <ToonMaterial  color={surfaceColor} />
-              </mesh>
-              <mesh position={[0, 0.02, 0.05]}>
-                <sphereGeometry args={[0.022, 16, 12]} />
-                <meshBasicMaterial color="#2b2d42" />
-              </mesh>
-            </group>
-          )}
-
-          {/* Eyewear Wearable Socket */}
-          <CreatureEyewear eyewear={effectiveWearables.eyewear} />
-
-          {/* Headwear Wearable Socket */}
-          <CreatureHeadwear
-            headwear={effectiveWearables.headwear}
-            earStyle={earStyle}
-            isWalking={isComponentWalking}
-            isWorking={posture.status === 'working'}
-          />
-
-          {/* Species-specific Ears / Horns / Gills / Antenna */}
-          {earStyle === 'fox_pointed' && (
-            <>
-              <mesh position={[-0.13, 0.22, 0]} rotation={[0, 0, 0.2]} castShadow>
-                <coneGeometry args={[0.075, 0.19, 4]} />
-                <ToonMaterial  color={primaryColor} />
-              </mesh>
-              <mesh position={[0.13, 0.22, 0]} rotation={[0, 0, -0.2]} castShadow>
-                <coneGeometry args={[0.075, 0.19, 4]} />
-                <ToonMaterial  color={primaryColor} />
-              </mesh>
-            </>
-          )}
-
-          {earStyle === 'owl_tufts' && (
-            <>
-              <mesh position={[-0.14, 0.2, 0.02]} rotation={[0, 0, 0.35]} castShadow>
-                <coneGeometry args={[0.05, 0.14, 4]} />
-                <ToonMaterial  color={primaryColor} />
-              </mesh>
-              <mesh position={[0.14, 0.2, 0.02]} rotation={[0, 0, -0.35]} castShadow>
-                <coneGeometry args={[0.05, 0.14, 4]} />
-                <ToonMaterial  color={primaryColor} />
-              </mesh>
-            </>
-          )}
-
-          {earStyle === 'otter_round' && (
-            <>
-              <mesh position={[-0.18, 0.12, 0]} castShadow>
-                <sphereGeometry args={[0.055, 16, 12]} />
-                <ToonMaterial  color={primaryColor} />
-              </mesh>
-              <mesh position={[0.18, 0.12, 0]} castShadow>
-                <sphereGeometry args={[0.055, 16, 12]} />
-                <ToonMaterial  color={primaryColor} />
-              </mesh>
-            </>
-          )}
-
-          {earStyle === 'dragon_horns' && (
-            <>
-              <mesh position={[-0.11, 0.23, -0.02]} rotation={[-0.25, 0, 0.25]} castShadow>
-                <coneGeometry args={[0.045, 0.18, 20]} />
-                <ToonMaterial  color="#fde68a" />
-              </mesh>
-              <mesh position={[0.11, 0.23, -0.02]} rotation={[-0.25, 0, -0.25]} castShadow>
-                <coneGeometry args={[0.045, 0.18, 20]} />
-                <ToonMaterial  color="#fde68a" />
-              </mesh>
-            </>
-          )}
-
-          {earStyle === 'capybara_small' && (
-            <>
-              <mesh position={[-0.14, 0.16, -0.04]} castShadow>
-                <SoftBoxGeometry args={[0.06, 0.07, 0.05]} />
-                <ToonMaterial  color={primaryColor} />
-              </mesh>
-              <mesh position={[0.14, 0.16, -0.04]} castShadow>
-                <SoftBoxGeometry args={[0.06, 0.07, 0.05]} />
-                <ToonMaterial  color={primaryColor} />
-              </mesh>
-            </>
-          )}
-
-          {earStyle === 'axolotl_gills' && (
-            <>
-              {[-0.06, 0.02, 0.1].map((yOff, idx) => (
-                <React.Fragment key={idx}>
-                  <mesh position={[-0.23, yOff, 0]} rotation={[0, 0, 0.4 + idx * 0.2]}>
-                    <SoftBoxGeometry args={[0.12, 0.035, 0.03]} />
-                    <ToonMaterial  color="#f472b6" />
-                  </mesh>
-                  <mesh position={[0.23, yOff, 0]} rotation={[0, 0, -0.4 - idx * 0.2]}>
-                    <SoftBoxGeometry args={[0.12, 0.035, 0.03]} />
-                    <ToonMaterial  color="#f472b6" />
-                  </mesh>
-                </React.Fragment>
+          <group ref={tiltRef}>
+            <group ref={squashRef}>
+              {/* Silhouette */}
+              {variant.lobes.map((lobe, i) => (
+                <BodyLobeMesh key={i} lobe={lobe} color={primaryColor} />
               ))}
-            </>
-          )}
+              {variant.belly && (
+                <mesh
+                  position={variant.belly.position as [number, number, number]}
+                  scale={variant.belly.scale as [number, number, number]}
+                >
+                  <sphereGeometry args={[variant.belly.radius, 20, 14]} />
+                  <ToonMaterial color={surfaceColor} outline={false} />
+                </mesh>
+              )}
 
-          {earStyle === 'sprite_antenna' && (
-            <group position={[0, 0.23, 0]}>
-              <mesh position={[0, 0, 0]}>
-                <cylinderGeometry args={[0.015, 0.015, 0.12, 20]} />
-                <ToonMaterial  color="#94a3b8" outline={false} />
-              </mesh>
-              <mesh position={[0, 0.08, 0]}>
-                <sphereGeometry args={[0.04, 16, 12]} />
-                <ToonMaterial 
-                  color="#38bdf8"
-                  emissive="#38bdf8"
-                  emissiveIntensity={0.6} outline={false} />
-              </mesh>
-            </group>
-          )}
+              {/* Body accessory anchor (scarves, lanyards, bowties) */}
+              <group
+                name={`creature-body-anchor-${agentId}`}
+                position={anchors.bodyAnchor.position as [number, number, number]}
+                scale={anchors.bodyAnchor.scale as [number, number, number]}
+              >
+                <CreatureNeckwear
+                  neckwear={effectiveWearables.neckwear}
+                  isWalking={isComponentWalking}
+                />
+              </group>
 
-          {/* Zen Capybara Yuzu Citrus Head Prop (hidden when wearing headwear) */}
-          {hasHeadProp && effectiveWearables.headwear === 'none' && (
-            <group position={[0, 0.22, 0.02]}>
-              <mesh>
-                <sphereGeometry args={[0.055, 16, 12]} />
-                <ToonMaterial  color="#facc15" />
-              </mesh>
-              <mesh position={[0.02, 0.055, 0]} rotation={[0, 0, -0.4]}>
-                <SoftBoxGeometry args={[0.04, 0.015, 0.02]} />
-                <ToonMaterial  color="#4ade80" />
-              </mesh>
+              {/* Stubby arms (typing slaps) */}
+              <group
+                ref={leftArmRef}
+                position={[-arms.shoulderX, arms.shoulderY, arms.shoulderZ]}
+                rotation={[-posture.leftArmPitchX, 0, posture.armSpreadZ]}
+              >
+                <ArmMesh variant={variant} primaryColor={primaryColor} surfaceColor={surfaceColor} />
+              </group>
+              <group
+                ref={rightArmRef}
+                position={[arms.shoulderX, arms.shoulderY, arms.shoulderZ]}
+                rotation={[-posture.rightArmPitchX, 0, -posture.armSpreadZ]}
+              >
+                <ArmMesh variant={variant} primaryColor={primaryColor} surfaceColor={surfaceColor} />
+                {/* Handheld accessory rides on the right hand */}
+                <group position={[0, handLift, 0]}>
+                  <CreatureHandheld handheld={effectiveWearables.handheld} />
+                </group>
+                {/* Held Breakroom Espresso / Patio Tea Mug */}
+                <group
+                  ref={coffeeMugRef}
+                  position={[0, -0.24 + handLift, 0.055]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                  visible={
+                    effectiveWearables.handheld === 'none' &&
+                    (autonomousState === 'IDLE_BREAKROOM' || isPatioNodeId(targetNodeId))
+                  }
+                  name={`world-creature-mug-${agentId}`}
+                  userData={{
+                    testId: `world-creature-mug-${agentId}`,
+                    accessory: 'coffee_tea_mug'
+                  }}
+                >
+                  <mesh castShadow>
+                    <cylinderGeometry args={[0.042, 0.036, 0.095, 20]} />
+                    <ToonMaterial color="#ffd166" />
+                  </mesh>
+                  <mesh position={[0.044, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
+                    <torusGeometry args={[0.022, 0.007, 6, 10, Math.PI]} />
+                    <ToonMaterial color="#f4a261" />
+                  </mesh>
+                </group>
+              </group>
+
+              {/* Face / head pivot */}
+              <group ref={headRef} position={faceOrigin} name={`creature-face-${agentId}`}>
+                {face.eyes.map((eye, i) => (
+                  <GooglyEye key={i} spec={eye} index={i} eyeRefs={eyeRefs} pupilRefs={pupilRefs} />
+                ))}
+
+                <group
+                  ref={mouthRef}
+                  position={face.mouth.position as [number, number, number]}
+                  name={`creature-mouth-${agentId}`}
+                >
+                  <mesh rotation={[0, 0, Math.PI]}>
+                    <torusGeometry args={[face.mouth.radius, face.mouth.radius * 0.26, 6, 16, Math.PI]} />
+                    <meshBasicMaterial color="#3a2430" />
+                  </mesh>
+                </group>
+
+                {/* Face accessory anchor (glasses, visors, monocle) */}
+                <group
+                  name={`creature-face-anchor-${agentId}`}
+                  position={anchors.faceAnchor.position as [number, number, number]}
+                  scale={anchors.faceAnchor.scale as [number, number, number]}
+                >
+                  <CreatureEyewear eyewear={effectiveWearables.eyewear} />
+                </group>
+
+                {/* Head accessory anchor (hats, headphones) */}
+                <group
+                  name={`creature-head-anchor-${agentId}`}
+                  position={anchors.headAnchor.position as [number, number, number]}
+                  scale={anchors.headAnchor.scale as [number, number, number]}
+                >
+                  <CreatureHeadwear
+                    headwear={effectiveWearables.headwear}
+                    earStyle={earStyle}
+                    isWalking={isComponentWalking}
+                    isWorking={posture.status === 'working'}
+                  />
+
+                  {/* Zen Capybara yuzu prop (hidden when wearing headwear) */}
+                  {hasHeadProp && !hasHeadwear && (
+                    <group position={[0, 0.22, 0.02]}>
+                      <mesh>
+                        <sphereGeometry args={[0.055, 16, 12]} />
+                        <ToonMaterial color="#facc15" />
+                      </mesh>
+                      <mesh position={[0.02, 0.055, 0]} rotation={[0, 0, -0.4]}>
+                        <boxGeometry args={[0.04, 0.015, 0.02]} />
+                        <ToonMaterial color="#4ade80" />
+                      </mesh>
+                    </group>
+                  )}
+                </group>
+
+                {/* Sprout floppy ear / antenna nubs */}
+                {nubSpec &&
+                  [0, 1].map((side) => (
+                    <group
+                      key={side}
+                      ref={(g) => {
+                        nubRefs.current[side] = g;
+                      }}
+                      position={[
+                        (side === 0 ? -1 : 1) * nubSpec.x,
+                        nubSpec.y - face.origin[1],
+                        0
+                      ]}
+                      name={`creature-nub-${side}`}
+                    >
+                      <mesh position={[0, nubSpec.length * 0.5, 0]} castShadow>
+                        <capsuleGeometry args={[nubSpec.radius, nubSpec.length, 6, 12]} />
+                        <ToonMaterial color={primaryColor} />
+                      </mesh>
+                      <mesh position={[0, nubSpec.length + nubSpec.radius * 1.4, 0]}>
+                        <sphereGeometry args={[nubSpec.radius * 1.5, 14, 10]} />
+                        <ToonMaterial color={variant.palette.accent} />
+                      </mesh>
+                    </group>
+                  ))}
+              </group>
             </group>
-          )}
+          </group>
         </group>
-      </group>
+      </CreatureToonScope>
 
       {/* Overhead 3D Status Indicator */}
       {posture.indicator !== 'none' && (
         <group
           ref={indicatorRef}
-          position={[0, 1.56, 0.02]}
+          position={[0, variant.indicatorY, 0.02]}
           name={`world-creature-indicator-${agentId}`}
           userData={{
             testId: `world-creature-indicator-${agentId}`,
@@ -650,54 +763,66 @@ export function CreatureModel({
           {posture.indicator === 'working_pulse' && (
             <mesh>
               <octahedronGeometry args={[0.075, 0]} />
-              <ToonMaterial 
+              <ToonMaterial
                 color="#38bdf8"
                 emissive="#38bdf8"
-                emissiveIntensity={0.85} outline={false} />
+                emissiveIntensity={0.85}
+                outline={false}
+              />
             </mesh>
           )}
           {posture.indicator === 'question_mark' && (
             <group>
               <mesh position={[0, 0.05, 0]}>
                 <torusGeometry args={[0.055, 0.02, 6, 12, Math.PI * 1.35]} />
-                <ToonMaterial 
+                <ToonMaterial
                   color="#fbbf24"
                   emissive="#f59e0b"
-                  emissiveIntensity={0.8} outline={false} />
+                  emissiveIntensity={0.8}
+                  outline={false}
+                />
               </mesh>
               <mesh position={[0, -0.05, 0]}>
                 <sphereGeometry args={[0.022, 16, 12]} />
-                <ToonMaterial 
+                <ToonMaterial
                   color="#fbbf24"
                   emissive="#f59e0b"
-                  emissiveIntensity={0.8} outline={false} />
+                  emissiveIntensity={0.8}
+                  outline={false}
+                />
               </mesh>
             </group>
           )}
           {posture.indicator === 'celebration_star' && (
             <mesh>
               <octahedronGeometry args={[0.095, 0]} />
-              <ToonMaterial 
+              <ToonMaterial
                 color="#34d399"
                 emissive="#10b981"
-                emissiveIntensity={0.9} outline={false} />
+                emissiveIntensity={0.9}
+                outline={false}
+              />
             </mesh>
           )}
           {posture.indicator === 'warning_bang' && (
             <group>
               <mesh position={[0, 0.05, 0]}>
                 <cylinderGeometry args={[0.024, 0.018, 0.11, 20]} />
-                <ToonMaterial 
+                <ToonMaterial
                   color="#f87171"
                   emissive="#ef4444"
-                  emissiveIntensity={0.9} outline={false} />
+                  emissiveIntensity={0.9}
+                  outline={false}
+                />
               </mesh>
               <mesh position={[0, -0.045, 0]}>
                 <sphereGeometry args={[0.024, 16, 12]} />
-                <ToonMaterial 
+                <ToonMaterial
                   color="#f87171"
                   emissive="#ef4444"
-                  emissiveIntensity={0.9} outline={false} />
+                  emissiveIntensity={0.9}
+                  outline={false}
+                />
               </mesh>
             </group>
           )}

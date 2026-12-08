@@ -3,6 +3,7 @@ import {
   AgentSchema,
   CreatureWearablesSchema,
   isSafeCatalogId,
+  resolveCreatureVariantId,
   type Agent,
   type CreatureWearables
 } from '@creature/shared';
@@ -20,6 +21,7 @@ interface AgentRow {
   role: string;
   species_id: string;
   appearance_id: string;
+  variant?: string | null;
   profile_id: string;
   workspace: string;
   repository_id: string | null;
@@ -65,6 +67,7 @@ function rowToAgent(row: AgentRow): Agent {
     role: row.role,
     speciesId: safeSpeciesId,
     appearanceId: safeAppearanceId,
+    variant: resolveCreatureVariantId(row.variant),
     profileId: row.profile_id ?? 'mock',
     workspace: row.workspace ?? './workspaces/default',
     repositoryId: row.repository_id ?? null,
@@ -135,6 +138,7 @@ export class SqliteAgentRepository implements IAgentRepository {
       const status = input.status ?? 'idle';
       const speciesId = input.speciesId ?? 'default';
       const appearanceId = input.appearanceId ?? 'default';
+      const variant = resolveCreatureVariantId(input.variant);
       const profileId = input.profileId ?? 'mock';
       const workspace = input.workspace ?? './workspaces/default';
       const repositoryId = input.repositoryId ?? null;
@@ -146,10 +150,10 @@ export class SqliteAgentRepository implements IAgentRepository {
       const tx = this.db.transaction(() => {
         const stmt = this.db.prepare(`
           INSERT INTO agents (
-            id, name, role, species_id, appearance_id, profile_id,
+            id, name, role, species_id, appearance_id, variant, profile_id,
             workspace, repository_id, version, status, desk_id,
             wearables, metadata, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `);
 
         stmt.run(
@@ -158,6 +162,7 @@ export class SqliteAgentRepository implements IAgentRepository {
           role,
           speciesId,
           appearanceId,
+          variant,
           profileId,
           workspace,
           repositoryId,
@@ -185,6 +190,7 @@ export class SqliteAgentRepository implements IAgentRepository {
         role,
         speciesId,
         appearanceId,
+        variant,
         profileId,
         workspace,
         repositoryId,
@@ -229,6 +235,10 @@ export class SqliteAgentRepository implements IAgentRepository {
       if (updates.appearanceId !== undefined) {
         sets.push('appearance_id = ?');
         values.push(updates.appearanceId);
+      }
+      if (updates.variant !== undefined) {
+        sets.push('variant = ?');
+        values.push(resolveCreatureVariantId(updates.variant));
       }
       if (updates.profileId !== undefined) {
         sets.push('profile_id = ?');

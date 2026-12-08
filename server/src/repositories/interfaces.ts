@@ -7,6 +7,7 @@ import type {
   WorkspaceRepository,
   TaskStatus,
   CreatureWearables,
+  CreatureVariantId,
   DeskAccessories
 } from '@creature/shared';
 
@@ -16,6 +17,7 @@ export interface CreateAgentInput {
   role?: string;
   speciesId?: string;
   appearanceId?: string;
+  variant?: CreatureVariantId;
   deskId?: string | null;
   profileId?: string;
   workspace?: string;
@@ -32,6 +34,7 @@ export interface UpdateAgentInput {
   role?: string;
   speciesId?: string;
   appearanceId?: string;
+  variant?: CreatureVariantId;
   deskId?: string | null;
   profileId?: string;
   workspace?: string;

@@ -1,6 +1,6 @@
 import React, { Suspense, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import type { CreatureWearables } from '@creature/shared';
+import type { CreatureVariantId, CreatureWearables } from '@creature/shared';
 import {
   getCreaturePostureSpec,
   getCreatureSpeciesVisualSpec,
@@ -12,6 +12,7 @@ import { ToonGradientProvider, ToonMaterial } from '../../world/toon/toonStyle.j
 export interface AvatarPreviewTurntableProps {
   speciesId?: string;
   appearanceId?: string;
+  variant?: CreatureVariantId;
   wearables?: Partial<CreatureWearables> | null;
   className?: string;
   autoRotate?: boolean;
@@ -50,6 +51,7 @@ class TurntableErrorBoundary extends React.Component<
 export function AvatarPreviewTurntable({
   speciesId = 'species-fox',
   appearanceId = 'appearance-amber',
+  variant,
   wearables,
   className = '',
   autoRotate = false
@@ -139,6 +141,7 @@ export function AvatarPreviewTurntable({
                     seatPosition={[0, -0.90, 0]}
                     rotationRad={0}
                     speciesVisuals={speciesVisuals}
+                    variant={variant}
                     posture={posture}
                     wearables={resolvedWearables}
                   />
