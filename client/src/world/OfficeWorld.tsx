@@ -70,6 +70,10 @@ import {
   type PersonalOsTabId,
   type PomodoroState
 } from '../components/personal-os/PersonalMonitorOs.js';
+import {
+  loadSavedWallpaper,
+  type WallpaperId
+} from '../components/personal-os/personalOsWallpapers.js';
 import { ToonGradientProvider } from './toon/toonStyle.js';
 import { CatPet } from './cat/CatPet.js';
 import { CatHouse } from './cat/CatHouse.js';
@@ -247,6 +251,9 @@ export function OfficeWorld({
   const [personalOsOpen, setPersonalOsOpen] = useState(false);
   const [personalOsTab, setPersonalOsTab] = useState<PersonalOsTabId>('command');
   const [personalMoodId, setPersonalMoodId] = useState<PersonalMoodId>('warm-study');
+  const [personalWallpaperId, setPersonalWallpaperId] = useState<WallpaperId>(() =>
+    loadSavedWallpaper()
+  );
   const [personalVinylIndex, setPersonalVinylIndex] = useState<number | null>(null);
   const [personalLavaOn, setPersonalLavaOn] = useState(true);
   const [personalFloorLampOn, setPersonalFloorLampOn] = useState(true);
@@ -821,6 +828,7 @@ export function OfficeWorld({
                 creaturePositions={creaturePositionList}
                 personalOffice={{
                   moodId: personalMoodId,
+                  wallpaperId: personalWallpaperId,
                   vinylIndex: personalVinylIndex,
                   lavaLampOn: personalLavaOn,
                   floorLampOn: personalFloorLampOn,
@@ -1179,6 +1187,8 @@ export function OfficeWorld({
         }
         moodId={personalMoodId}
         onMoodChange={setPersonalMoodId}
+        wallpaperId={personalWallpaperId}
+        onWallpaperChange={setPersonalWallpaperId}
         vinylIndex={personalVinylIndex}
         onVinylSelect={handleSelectVinyl}
         weatherMode={weather}

@@ -1305,10 +1305,10 @@ export const PERSONAL_OFFICE_WINDOW = {
   height: 1.5
 } as const;
 
-/** Executive creator desk along the west accent wall of the Personal Office (facing +X). */
+/** Executive creator desk flush against the west accent wall of the Personal Office (facing +X). */
 export const PERSONAL_DESK = {
   id: 'personal-desk-1',
-  position: [-9.45, 0, 11.2] as Vec3,
+  position: [-10.025, 0, 11.2] as Vec3,
   size: [0.95, 0.76, 2.2] as Vec3,
   interactionRadius: 2.6
 } as const;
@@ -1316,23 +1316,23 @@ export const PERSONAL_DESK = {
 /** Ergonomic high-back chair paired with the Personal Desk; defines smooth sit-down camera anchors. */
 export const PERSONAL_CHAIR = {
   id: 'personal-chair-1',
-  position: [-8.35, 0, 11.2] as Vec3,
+  position: [-8.925, 0, 11.2] as Vec3,
   size: [0.68, 1.15, 0.68] as Vec3,
   /** Camera position (world XYZ) when seated at the desk. */
-  seatCameraPos: [-8.28, 1.24, 11.2] as Vec3,
+  seatCameraPos: [-8.855, 1.24, 11.2] as Vec3,
   /** Camera yaw (rad) looking west (-X) straight at the ultrawide monitor. */
   seatYaw: Math.PI / 2,
   /** Camera pitch (rad) slightly angled toward the monitor center. */
   seatPitch: -0.04,
   /** Safe standing spot behind the chair when exiting seated mode. */
-  standPosition: [-7.35, 0, 11.2] as Vec3,
+  standPosition: [-7.925, 0, 11.2] as Vec3,
   interactionRadius: 2.6
 } as const;
 
 /** Ultrawide curved personal monitor on top of the Personal Desk. */
 export const PERSONAL_MONITOR = {
   id: 'personal-monitor-1',
-  position: [-9.62, 1.16, 11.2] as Vec3,
+  position: [-10.195, 1.16, 11.2] as Vec3,
   size: [0.24, 0.56, 1.26] as Vec3,
   interactionRadius: 2.8
 } as const;
@@ -1402,21 +1402,21 @@ export const PERSONAL_DND_SIGN = {
 /** Clickable Desk Fidgets & Toys on the Personal Desk surface (Y = 0.76). */
 export const PERSONAL_FIDGET_CRADLE = {
   id: 'personal-fidget-cradle',
-  position: [-9.35, 0.76, 10.36] as Vec3,
+  position: [-9.925, 0.76, 10.36] as Vec3,
   size: [0.24, 0.26, 0.28] as Vec3,
   interactionRadius: 2.6
 } as const;
 
 export const PERSONAL_FIDGET_LAVA = {
   id: 'personal-fidget-lava',
-  position: [-9.58, 0.76, 12.06] as Vec3,
+  position: [-10.155, 0.76, 12.06] as Vec3,
   size: [0.2, 0.44, 0.2] as Vec3,
   interactionRadius: 2.6
 } as const;
 
 export const PERSONAL_FIDGET_DUCK = {
   id: 'personal-fidget-duck',
-  position: [-9.22, 0.76, 11.78] as Vec3,
+  position: [-9.795, 0.76, 11.78] as Vec3,
   size: [0.18, 0.18, 0.18] as Vec3,
   interactionRadius: 2.6
 } as const;
