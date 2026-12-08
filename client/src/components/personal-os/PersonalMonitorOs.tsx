@@ -16,6 +16,12 @@ import {
   saveWallpaper,
   type WallpaperId
 } from './personalOsWallpapers.js';
+import {
+  CCTV_RESOLUTION,
+  DESKTOP_CCTV_CAMERAS,
+  getDesktopCctvCamera,
+  type DesktopCctvCameraId
+} from '../../world/tv/CctvChannel.js';
 import './personalOs.css';
 
 export type PersonalOsTabId = 'command' | 'focus' | 'games';
@@ -62,6 +68,9 @@ export interface PersonalMonitorOsProps {
   onToggleDnd: () => void;
   hoopScore: number;
   hoopStreak: number;
+  selectedCctvCam?: DesktopCctvCameraId;
+  onSelectCctvCam?: (camId: DesktopCctvCameraId) => void;
+  cctvCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
 }
 
 interface AppMeta {
@@ -159,14 +168,6 @@ function createInitialWindows(initialApp: PersonalOsAppId): Record<PersonalOsApp
   };
 }
 
-const CCTV_CAMERAS = [
-  { id: 'cam-main', label: 'CAM 01 — Main Open Office', room: 'Main Office' },
-  { id: 'cam-conf', label: 'CAM 02 — Conference Room', room: 'Conference' },
-  { id: 'cam-server', label: 'CAM 03 — Server Room', room: 'Server Room' },
-  { id: 'cam-break', label: 'CAM 04 — Breakroom & Cafe', room: 'Breakroom' },
-  { id: 'cam-patio', label: 'CAM 05 — Outdoor Patio', room: 'Patio' }
-] as const;
-
 export function formatPomodoro(seconds: number): string {
   const clamped = Math.max(0, Math.floor(seconds));
   const m = Math.floor(clamped / 60);
@@ -214,9 +215,22 @@ export function PersonalMonitorOs({
   dndOn,
   onToggleDnd,
   hoopScore,
-  hoopStreak
+  hoopStreak,
+  selectedCctvCam: controlledCctvCam,
+  onSelectCctvCam,
+  cctvCanvasRef
 }: PersonalMonitorOsProps): React.JSX.Element | null {
-  const [selectedCam, setSelectedCam] = useState<string>('cam-main');
+  const [uncontrolledCctvCam, setUncontrolledCctvCam] = useState<DesktopCctvCameraId>('cam-main');
+  const selectedCam: DesktopCctvCameraId = controlledCctvCam ?? uncontrolledCctvCam;
+  const handleSelectCam = useCallback(
+    (camId: DesktopCctvCameraId) => {
+      if (controlledCctvCam === undefined) {
+        setUncontrolledCctvCam(camId);
+      }
+      onSelectCctvCam?.(camId);
+    },
+    [controlledCctvCam, onSelectCctvCam]
+  );
   const [uncontrolledWallpaperId, setUncontrolledWallpaperId] = useState<WallpaperId>(() =>
     loadSavedWallpaper()
   );
@@ -379,7 +393,7 @@ export function PersonalMonitorOs({
 
   const mood = getMoodPreset(moodId);
   const activeVinyl = vinylIndex !== null ? VINYL_TRACKS[vinylIndex % VINYL_TRACKS.length]! : null;
-  const activeCamObj = CCTV_CAMERAS.find((c) => c.id === selectedCam) ?? CCTV_CAMERAS[0]!;
+  const activeCamObj = getDesktopCctvCamera(selectedCam);
   const resolvedWallpaper = resolveWallpaperId(wallpaperId, moodId);
 
   const taskCounts = {
@@ -536,49 +550,61 @@ export function PersonalMonitorOs({
             </div>
 
             <div
+              data-testid="personal-os-cctv-viewport"
               style={{
-                height: 205,
+                position: 'relative',
+                width: '100%',
+                aspectRatio: '16 / 9',
                 borderRadius: 10,
+                overflow: 'hidden',
                 background:
                   'repeating-linear-gradient(0deg, rgba(16,185,129,0.06) 0px, rgba(16,185,129,0.06) 2px, rgba(6,12,24,0.95) 2px, rgba(6,12,24,0.95) 4px)',
-                border: '1px solid rgba(52,211,153,0.35)',
-                padding: 14,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                fontFamily: 'monospace'
+                border: '1px solid rgba(52,211,153,0.4)',
+                boxShadow: 'inset 0 0 24px rgba(16,185,129,0.12)'
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#34d399' }}>
-                <span>{activeCamObj.label}</span>
-                <span>REC ●</span>
-              </div>
+              <canvas
+                ref={cctvCanvasRef}
+                width={CCTV_RESOLUTION.width}
+                height={CCTV_RESOLUTION.height}
+                data-testid="personal-os-cctv-canvas"
+                data-camera={activeCamObj.id}
+                aria-label={`Live CCTV feed for ${activeCamObj.label}`}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'block',
+                  objectFit: 'cover'
+                }}
+              />
+            </div>
 
-              <div style={{ textAlign: 'center', color: '#a7f3d0' }}>
-                <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 6 }}>
-                  {activeCamObj.room.toUpperCase()} SECTOR
-                </div>
-                <div style={{ fontSize: 12, color: '#6ee7b7' }}>
-                  Weather: {weatherMode.toUpperCase()} • Active Agents:{' '}
-                  {agents.filter((a) => a.status === 'running').length}
-                </div>
-                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 6 }}>
-                  Motion sensors nominal • Doorways secured
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#64748b' }}>
-                <span>SIGNAL: 100%</span>
-                <span>HOOP STREAK: {hoopStreak}</span>
-              </div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 11,
+                fontFamily: 'monospace',
+                color: '#94a3b8',
+                padding: '0 2px'
+              }}
+            >
+              <span style={{ color: '#6ee7b7' }}>{activeCamObj.label}</span>
+              <span>
+                {weatherMode.toUpperCase()} · {agents.filter((a) => a.status === 'running').length}{' '}
+                ACTIVE · STREAK {hoopStreak}
+              </span>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {CCTV_CAMERAS.map((cam) => (
+              {DESKTOP_CCTV_CAMERAS.map((cam) => (
                 <button
                   key={cam.id}
                   type="button"
-                  onClick={() => setSelectedCam(cam.id)}
+                  data-testid={`cctv-cam-btn-${cam.id}`}
+                  aria-pressed={selectedCam === cam.id}
+                  onClick={() => handleSelectCam(cam.id)}
                   style={{
                     padding: '8px 10px',
                     borderRadius: 8,

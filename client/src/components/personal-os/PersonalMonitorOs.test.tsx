@@ -114,4 +114,32 @@ describe('PersonalMonitorOs macOS glass desktop', () => {
     fireEvent.click(screen.getByText('Play Lo-Fi'));
     expect(props.onVinylSelect).toHaveBeenCalledWith(0);
   });
+
+  it('renders a live CCTV canvas viewport and switches between all 5 room cameras', () => {
+    const onSelectCctvCam = vi.fn();
+    const cctvCanvasRef = React.createRef<HTMLCanvasElement>();
+    const props = makeProps({ onSelectCctvCam, cctvCanvasRef });
+    render(<PersonalMonitorOs {...props} />);
+
+    const canvas = screen.getByTestId('personal-os-cctv-canvas') as HTMLCanvasElement;
+    expect(canvas.tagName).toBe('CANVAS');
+    expect(cctvCanvasRef.current).toBe(canvas);
+    expect(canvas.getAttribute('data-camera')).toBe('cam-main');
+
+    fireEvent.click(screen.getByTestId('cctv-cam-btn-cam-conf'));
+    expect(onSelectCctvCam).toHaveBeenCalledWith('cam-conf');
+    expect(canvas.getAttribute('data-camera')).toBe('cam-conf');
+
+    fireEvent.click(screen.getByTestId('cctv-cam-btn-cam-server'));
+    expect(onSelectCctvCam).toHaveBeenCalledWith('cam-server');
+    expect(canvas.getAttribute('data-camera')).toBe('cam-server');
+
+    fireEvent.click(screen.getByTestId('cctv-cam-btn-cam-break'));
+    expect(onSelectCctvCam).toHaveBeenCalledWith('cam-break');
+    expect(canvas.getAttribute('data-camera')).toBe('cam-break');
+
+    fireEvent.click(screen.getByTestId('cctv-cam-btn-cam-patio'));
+    expect(onSelectCctvCam).toHaveBeenCalledWith('cam-patio');
+    expect(canvas.getAttribute('data-camera')).toBe('cam-patio');
+  });
 });
