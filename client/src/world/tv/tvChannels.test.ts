@@ -21,9 +21,13 @@ import {
   CCTV_CAMERA_POSITION,
   CCTV_RESOLUTION,
   CCTV_THROTTLE_INTERVAL_MS,
+  DESKTOP_CCTV_CAMERAS,
+  DesktopCctvCapture,
   createCctvPipeline,
-  formatCctvTimestamp
+  formatCctvTimestamp,
+  getDesktopCctvCamera
 } from './CctvChannel.js';
+import { ROOMS } from '../worldConfig.js';
 import {
   NEWS_CANVAS_RESOLUTION,
   buildParodyNewsHeadlines,
@@ -442,5 +446,107 @@ describe('Phase 19.2 — Multi-Channel Rendering Engine (CCTV, Parody News, Lo-F
 
     root.unmount();
     manager.dispose();
+  });
+
+  it('positions all 5 Desktop CCTV room cameras inside their room bounds and captures live frames to a DOM canvas', async () => {
+    const roomIdByCam: Record<string, string> = {
+      'cam-main': 'main',
+      'cam-conf': 'conference',
+      'cam-server': 'server',
+      'cam-break': 'breakroom',
+      'cam-patio': 'patio'
+    };
+
+    const pipeline = createCctvPipeline();
+    for (const cam of DESKTOP_CCTV_CAMERAS) {
+      const room = ROOMS.find((r) => r.id === roomIdByCam[cam.id]);
+      expect(room).toBeDefined();
+      const [cx, , cz] = room!.center;
+      const [W, D] = room!.size;
+      // Camera X/Z must stay strictly inside its room footprint so walls never block the feed
+      expect(cam.position[0]).toBeGreaterThanOrEqual(cx - W / 2);
+      expect(cam.position[0]).toBeLessThanOrEqual(cx + W / 2);
+      expect(cam.position[2]).toBeGreaterThanOrEqual(cz - D / 2);
+      expect(cam.position[2]).toBeLessThanOrEqual(cz + D / 2);
+
+      pipeline.setCameraView(cam);
+      expect(pipeline.camera.position.toArray()).toEqual([...cam.position]);
+      expect(pipeline.camera.fov).toBe(cam.fov);
+      expect(getDesktopCctvCamera(cam.id).id).toBe(cam.id);
+    }
+    pipeline.dispose();
+
+    // Verify DesktopCctvCapture renders to the target DOM canvas when active and skips when inactive
+    const webglCanvas = document.createElement('canvas');
+    const mockGl = makeMockRenderer(webglCanvas);
+    const readPixelsSpy = vi.fn();
+    (mockGl as unknown as { readRenderTargetPixels: typeof readPixelsSpy }).readRenderTargetPixels =
+      readPixelsSpy;
+    const renderSpy = vi.spyOn(mockGl, 'render');
+
+    const targetCanvas = document.createElement('canvas');
+    const targetCanvasRef = { current: targetCanvas };
+    const root = createRoot(webglCanvas);
+    const scene = new THREE.Scene();
+
+    await root.configure({
+      gl: mockGl,
+      scene,
+      size: { width: 800, height: 600, top: 0, left: 0 },
+      frameloop: 'never'
+    });
+
+    const getCctvRenderCalls = () =>
+      renderSpy.mock.calls.filter(([, cam]) => cam.name === 'world-cctv-camera');
+
+    await act(async () => {
+      root.render(
+        React.createElement(DesktopCctvCapture, {
+          active: false,
+          cameraId: 'cam-conf',
+          targetCanvasRef
+        })
+      );
+    });
+    await act(async () => {
+      advance(performance.now() + 100);
+    });
+    expect(getCctvRenderCalls()).toHaveLength(0);
+
+    // Activate and switch rooms: should render immediately on the next frame
+    await act(async () => {
+      root.render(
+        React.createElement(DesktopCctvCapture, {
+          active: true,
+          cameraId: 'cam-server',
+          targetCanvasRef,
+          trackedCount: 5
+        })
+      );
+    });
+    await act(async () => {
+      advance(performance.now() + 100);
+    });
+    expect(getCctvRenderCalls()).toHaveLength(1);
+    expect(targetCanvas.width).toBe(CCTV_RESOLUTION.width);
+    expect(targetCanvas.height).toBe(CCTV_RESOLUTION.height);
+
+    // Switching to another room forces an immediate capture on the next frame
+    await act(async () => {
+      root.render(
+        React.createElement(DesktopCctvCapture, {
+          active: true,
+          cameraId: 'cam-patio',
+          targetCanvasRef,
+          trackedCount: 5
+        })
+      );
+    });
+    await act(async () => {
+      advance(performance.now() + 10);
+    });
+    expect(getCctvRenderCalls()).toHaveLength(2);
+
+    root.unmount();
   });
 });

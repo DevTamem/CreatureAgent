@@ -10,15 +10,118 @@ export const CCTV_RESOLUTION = { width: 512, height: 288 } as const;
 /** Throttles CCTV offscreen rendering to authentic ~15 FPS security camera framerate (eliminates GPU lag) */
 export const CCTV_THROTTLE_INTERVAL_MS = 66;
 
+export type DesktopCctvCameraId =
+  | 'cam-main'
+  | 'cam-conf'
+  | 'cam-server'
+  | 'cam-break'
+  | 'cam-patio';
+
+export interface DesktopCctvCameraSpec {
+  readonly id: DesktopCctvCameraId;
+  readonly code: string;
+  readonly label: string;
+  readonly room: string;
+  readonly hudBadge: string;
+  readonly position: readonly [number, number, number];
+  readonly lookAt: readonly [number, number, number];
+  readonly fov: number;
+  readonly sectorHint: string;
+}
+
+/**
+ * Multi-room security camera presets positioned inside each room's horizontal footprint
+ * (with room ceilings hidden during the offscreen pass for unobstructed overhead coverage).
+ */
+export const DESKTOP_CCTV_CAMERAS: readonly DesktopCctvCameraSpec[] = [
+  {
+    id: 'cam-main',
+    code: 'CAM 01',
+    label: 'CAM 01 — Main Open Office',
+    room: 'Main Office',
+    hudBadge: 'CAM-01 · MAIN OFFICE',
+    position: CCTV_CAMERA_POSITION,
+    lookAt: CCTV_CAMERA_LOOK_AT,
+    fov: 60,
+    sectorHint: 'DESKS 1-4 & TASK BOARD'
+  },
+  {
+    id: 'cam-conf',
+    code: 'CAM 02',
+    label: 'CAM 02 — Conference Room',
+    room: 'Conference',
+    hudBadge: 'CAM-02 · CONFERENCE',
+    position: [-8.6, 4.6, -5.8],
+    lookAt: [-13.5, 0.7, -1.6],
+    fov: 62,
+    sectorHint: 'TABLE, PROJECTOR & WHITEBOARD'
+  },
+  {
+    id: 'cam-server',
+    code: 'CAM 03',
+    label: 'CAM 03 — Server Room',
+    room: 'Server Room',
+    hudBadge: 'CAM-03 · SERVER ROOM',
+    position: [8.6, 4.8, 0.3],
+    lookAt: [13.5, 0.8, -3.5],
+    fov: 62,
+    sectorHint: '42U RACKS & NOC WALL'
+  },
+  {
+    id: 'cam-break',
+    code: 'CAM 04',
+    label: 'CAM 04 — Breakroom & Cafe',
+    room: 'Breakroom',
+    hudBadge: 'CAM-04 · BREAKROOM',
+    position: [5.0, 4.8, 7.6],
+    lookAt: [5.0, 0.7, 11.8],
+    fov: 64,
+    sectorHint: 'CAFE, ARCADE & LOUNGE'
+  },
+  {
+    id: 'cam-patio',
+    code: 'CAM 05',
+    label: 'CAM 05 — Outdoor Patio',
+    room: 'Patio',
+    hudBadge: 'CAM-05 · PATIO',
+    position: [4.8, 4.4, -7.6],
+    lookAt: [0, 0.6, -11.4],
+    fov: 62,
+    sectorHint: 'ROOFTOP DECK & GARDEN'
+  }
+] as const;
+
+export function getDesktopCctvCamera(id: string): DesktopCctvCameraSpec {
+  return DESKTOP_CCTV_CAMERAS.find((c) => c.id === id) ?? DESKTOP_CCTV_CAMERAS[0]!;
+}
+
+/** Precomputed linear -> sRGB 8-bit lookup table so WebGLRenderTarget reads render vividly on 2D canvas. */
+const LINEAR_TO_SRGB_LUT = (() => {
+  const lut = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const lin = i / 255;
+    const srgb = lin <= 0.0031308 ? lin * 12.92 : 1.055 * Math.pow(lin, 1 / 2.4) - 0.055;
+    lut[i] = Math.max(0, Math.min(255, Math.round(srgb * 255)));
+  }
+  return lut;
+})();
+
+export interface CctvCopyBuffers {
+  raw: Uint8Array<ArrayBuffer>;
+  clamped: Uint8ClampedArray<ArrayBuffer>;
+}
+
 /**
  * Copies the offscreen CCTV WebGLRenderTarget pixels to an HTML 2D canvas with vertical
- * flip and overlays the surveillance HUD canvas (scanlines, REC timestamp, framing).
+ * flip, linear-to-sRGB conversion, and overlays the surveillance HUD canvas (scanlines,
+ * REC timestamp, framing).
  */
 export function copyCctvToCanvas(
   gl: THREE.WebGLRenderer,
   renderTarget: THREE.WebGLRenderTarget,
   hudCanvas: HTMLCanvasElement,
-  targetCanvas: HTMLCanvasElement
+  targetCanvas: HTMLCanvasElement,
+  buffers?: CctvCopyBuffers
 ): void {
   const { width, height } = renderTarget;
   if (targetCanvas.width !== width || targetCanvas.height !== height) {
@@ -29,15 +132,26 @@ export function copyCctvToCanvas(
   if (!ctx) return;
 
   if (typeof gl.readRenderTargetPixels === 'function') {
-    const buffer = new Uint8Array(width * height * 4);
+    const byteLength = width * height * 4;
+    const buffer =
+      buffers && buffers.raw.length === byteLength ? buffers.raw : new Uint8Array(byteLength);
     gl.readRenderTargetPixels(renderTarget, 0, 0, width, height, buffer);
-    // Invert Y because WebGL framebuffer is bottom-to-top Y while 2D canvas is top-to-bottom Y
-    const clamped = new Uint8ClampedArray(width * height * 4);
+    // Invert Y because WebGL framebuffer is bottom-to-top Y while 2D canvas is top-to-bottom Y,
+    // and convert linear WebGLRenderTarget RGB values to sRGB for accurate 2D canvas brightness.
+    const clamped =
+      buffers && buffers.clamped.length === byteLength
+        ? buffers.clamped
+        : new Uint8ClampedArray(byteLength);
     const rowBytes = width * 4;
     for (let y = 0; y < height; y++) {
-      const src = y * rowBytes;
-      const dst = (height - 1 - y) * rowBytes;
-      clamped.set(buffer.subarray(src, src + rowBytes), dst);
+      const srcRow = y * rowBytes;
+      const dstRow = (height - 1 - y) * rowBytes;
+      for (let x = 0; x < rowBytes; x += 4) {
+        clamped[dstRow + x] = LINEAR_TO_SRGB_LUT[buffer[srcRow + x]!]!;
+        clamped[dstRow + x + 1] = LINEAR_TO_SRGB_LUT[buffer[srcRow + x + 1]!]!;
+        clamped[dstRow + x + 2] = LINEAR_TO_SRGB_LUT[buffer[srcRow + x + 2]!]!;
+        clamped[dstRow + x + 3] = 255;
+      }
     }
     try {
       const imgData = new ImageData(clamped, width, height);
@@ -133,7 +247,8 @@ export function getSafe2dContext(canvas: HTMLCanvasElement): CanvasRenderingCont
 export function drawCctvSurveillanceHud(
   ctx: CanvasRenderingContext2D,
   date: Date = new Date(),
-  activeObjectsCount = 4
+  activeObjectsCount = 4,
+  cameraSpec: DesktopCctvCameraSpec = DESKTOP_CCTV_CAMERAS[0]!
 ): string {
   const { width: w, height: h } = CCTV_RESOLUTION;
   const timestamp = formatCctvTimestamp(date);
@@ -198,18 +313,19 @@ export function drawCctvSurveillanceHud(
 
   // Top-right camera identifier badge
   ctx.fillStyle = 'rgba(2, 18, 9, 0.78)';
-  ctx.fillRect(w - 196, 24, 170, 26);
+  ctx.fillRect(w - 202, 24, 176, 26);
   ctx.fillStyle = '#34d399';
   ctx.font = 'bold 12px monospace';
-  ctx.fillText('CAM-01 · MAIN OFFICE', w - 188, 41);
+  ctx.fillText(cameraSpec.hudBadge, w - 194, 41);
 
   // Bottom telemetry bar
+  const [px, py, pz] = cameraSpec.position;
   ctx.fillStyle = 'rgba(2, 18, 9, 0.78)';
   ctx.fillRect(26, h - 46, w - 52, 22);
   ctx.fillStyle = '#a7f3d0';
   ctx.font = '11px monospace';
   ctx.fillText(
-    `POS [0.0, 5.5, -5.5] · PITCH -45° · DESKS 1-4 & TASK BOARD (${activeObjectsCount} TRACKED)`,
+    `POS [${px.toFixed(1)}, ${py.toFixed(1)}, ${pz.toFixed(1)}] · ${cameraSpec.sectorHint} (${activeObjectsCount} TRACKED)`,
     34,
     h - 31
   );
@@ -229,11 +345,13 @@ export interface CctvPipeline {
   hudCanvas: HTMLCanvasElement;
   hudTexture: THREE.CanvasTexture;
   lastTimestamp: string;
+  setCameraView: (spec: DesktopCctvCameraSpec) => void;
   updateHud: (date?: Date, trackedCount?: number) => string;
   renderScene: (
     gl: THREE.WebGLRenderer,
     scene: THREE.Scene,
-    excludeObject?: THREE.Object3D | null
+    excludeObject?: THREE.Object3D | null,
+    options?: { hideBreakroomTv?: boolean }
   ) => void;
   dispose: () => void;
   isDisposed?: () => boolean;
@@ -245,7 +363,7 @@ export interface CctvPipeline {
  */
 export function createCctvPipeline(manager?: TvChannelManager): CctvPipeline {
   const { width, height } = CCTV_RESOLUTION;
-  const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 45);
+  const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 60);
   camera.name = 'world-cctv-camera';
   camera.position.set(
     CCTV_CAMERA_POSITION[0],
@@ -270,11 +388,13 @@ export function createCctvPipeline(manager?: TvChannelManager): CctvPipeline {
     depthBuffer: true
   });
 
+  let activeCameraSpec: DesktopCctvCameraSpec = DESKTOP_CCTV_CAMERAS[0]!;
+
   const hudCanvas = document.createElement('canvas');
   hudCanvas.width = width;
   hudCanvas.height = height;
   const ctx = getSafe2dContext(hudCanvas);
-  const initialTimestamp = drawCctvSurveillanceHud(ctx, new Date(), 4);
+  const initialTimestamp = drawCctvSurveillanceHud(ctx, new Date(), 4, activeCameraSpec);
 
   const hudTexture = new THREE.CanvasTexture(hudCanvas);
   hudTexture.minFilter = THREE.LinearFilter;
@@ -295,21 +415,32 @@ export function createCctvPipeline(manager?: TvChannelManager): CctvPipeline {
     hudCanvas,
     hudTexture,
     lastTimestamp: initialTimestamp,
+    setCameraView(spec: DesktopCctvCameraSpec): void {
+      if (disposed) return;
+      activeCameraSpec = spec;
+      camera.fov = spec.fov;
+      camera.position.set(spec.position[0], spec.position[1], spec.position[2]);
+      camera.lookAt(spec.lookAt[0], spec.lookAt[1], spec.lookAt[2]);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld(true);
+    },
     updateHud(date = new Date(), trackedCount = 4): string {
       if (disposed) return pipeline.lastTimestamp;
-      pipeline.lastTimestamp = drawCctvSurveillanceHud(ctx, date, trackedCount);
+      pipeline.lastTimestamp = drawCctvSurveillanceHud(ctx, date, trackedCount, activeCameraSpec);
       hudTexture.needsUpdate = true;
       return pipeline.lastTimestamp;
     },
     renderScene(
       gl: THREE.WebGLRenderer,
       scene: THREE.Scene,
-      excludeObject?: THREE.Object3D | null
+      excludeObject?: THREE.Object3D | null,
+      options?: { hideBreakroomTv?: boolean }
     ): void {
       if (disposed) return;
       if (typeof gl.setRenderTarget !== 'function' || typeof gl.render !== 'function') {
         return;
       }
+      const hideBreakroomTv = options?.hideBreakroomTv ?? true;
       const hidden: THREE.Object3D[] = [];
       if (excludeObject && excludeObject.visible) {
         excludeObject.visible = false;
@@ -317,14 +448,14 @@ export function createCctvPipeline(manager?: TvChannelManager): CctvPipeline {
       }
 
       // Temporarily hide room ceilings and ceiling light fixtures during the offscreen CCTV pass
-      // so the elevated camera at [0, 5.5, -5.5] has an unobstructed live view of the office floor,
-      // desks 1-4, creatures, and furniture.
+      // so elevated room cameras have an unobstructed live view of floors, desks, creatures, and props.
       scene.traverse((child) => {
         if (
           child.name === 'world-room-ceiling' ||
           child.name.includes('ceiling') ||
           child.name === 'world-pendant-lights' ||
-          child.name.includes('tv-breakroom') ||
+          child.name.startsWith('world-pendant-') ||
+          (hideBreakroomTv && child.name.includes('tv-breakroom')) ||
           (child instanceof THREE.Mesh &&
             child.position.y >= 3.15 &&
             child.position.y <= 3.35)
@@ -524,4 +655,86 @@ export function CctvChannel({
         )}
     </>
   );
+}
+
+export interface DesktopCctvCaptureProps {
+  active: boolean;
+  cameraId: DesktopCctvCameraId;
+  targetCanvasRef: React.RefObject<HTMLCanvasElement | null>;
+  trackedCount?: number;
+}
+
+/**
+ * Offscreen multi-room CCTV renderer mounted inside the Three.js `<Canvas>`.
+ * When the Personal Office Desktop OS Command & CCTV Hub is open, captures the selected
+ * room camera at ~15 FPS into a `WebGLRenderTarget` and blits it (with surveillance HUD)
+ * onto the DOM `<canvas>` inside `PersonalMonitorOs`.
+ */
+export function DesktopCctvCapture({
+  active,
+  cameraId,
+  targetCanvasRef,
+  trackedCount = 4
+}: DesktopCctvCaptureProps): null {
+  const pipelineRef = useRef<CctvPipeline | null>(null);
+  const buffersRef = useRef<CctvCopyBuffers | null>(null);
+  const lastRenderTimeRef = useRef<number>(0);
+  const lastHudSecondRef = useRef<number>(-1);
+  const { scene } = useThree();
+
+  if (!pipelineRef.current || Boolean(pipelineRef.current.isDisposed?.())) {
+    pipelineRef.current = createCctvPipeline();
+  }
+  if (!buffersRef.current) {
+    const byteLength = CCTV_RESOLUTION.width * CCTV_RESOLUTION.height * 4;
+    buffersRef.current = {
+      raw: new Uint8Array(byteLength),
+      clamped: new Uint8ClampedArray(byteLength)
+    };
+  }
+
+  const pipeline = pipelineRef.current;
+
+  useEffect(() => {
+    const spec = getDesktopCctvCamera(cameraId);
+    pipeline.setCameraView(spec);
+    pipeline.updateHud(new Date(), trackedCount);
+    // Force immediate capture on next animation frame after switching rooms
+    lastRenderTimeRef.current = 0;
+    lastHudSecondRef.current = -1;
+  }, [pipeline, cameraId, trackedCount]);
+
+  useEffect(() => {
+    return () => {
+      pipeline.dispose();
+    };
+  }, [pipeline]);
+
+  useFrame(({ gl }) => {
+    if (!active) return;
+    const targetCanvas = targetCanvasRef.current;
+    if (!targetCanvas) return;
+
+    const nowTime = performance.now();
+    const now = new Date();
+    const sec = now.getSeconds();
+    if (sec !== lastHudSecondRef.current) {
+      lastHudSecondRef.current = sec;
+      pipeline.updateHud(now, trackedCount);
+    }
+
+    if (nowTime - lastRenderTimeRef.current >= CCTV_THROTTLE_INTERVAL_MS) {
+      lastRenderTimeRef.current = nowTime;
+      pipeline.renderScene(gl, scene, null, { hideBreakroomTv: false });
+      copyCctvToCanvas(
+        gl,
+        pipeline.renderTarget,
+        pipeline.hudCanvas,
+        targetCanvas,
+        buffersRef.current ?? undefined
+      );
+    }
+  });
+
+  return null;
 }

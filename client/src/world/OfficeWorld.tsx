@@ -65,6 +65,10 @@ import {
   type PersonalMoodId
 } from './PersonalOfficeProps.js';
 import {
+  DesktopCctvCapture,
+  type DesktopCctvCameraId
+} from './tv/CctvChannel.js';
+import {
   PersonalMonitorOs,
   formatPomodoro,
   type PersonalOsTabId,
@@ -250,6 +254,8 @@ export function OfficeWorld({
   const [personalSeated, setPersonalSeated] = useState(false);
   const [personalOsOpen, setPersonalOsOpen] = useState(false);
   const [personalOsTab, setPersonalOsTab] = useState<PersonalOsTabId>('command');
+  const [desktopCctvCam, setDesktopCctvCam] = useState<DesktopCctvCameraId>('cam-main');
+  const desktopCctvCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [personalMoodId, setPersonalMoodId] = useState<PersonalMoodId>('warm-study');
   const [personalWallpaperId, setPersonalWallpaperId] = useState<WallpaperId>(() =>
     loadSavedWallpaper()
@@ -882,6 +888,12 @@ export function OfficeWorld({
               onTargetChange={setTargetId}
             />
             <TargetHighlight target={target} />
+            <DesktopCctvCapture
+              active={personalOsOpen}
+              cameraId={desktopCctvCam}
+              targetCanvasRef={desktopCctvCanvasRef}
+              trackedCount={Math.max(4, agents.length)}
+            />
           </Suspense>
         </ToonGradientProvider>
         </Canvas>
@@ -1207,6 +1219,9 @@ export function OfficeWorld({
         onToggleDnd={() => setPersonalDndOn((v) => !v)}
         hoopScore={personalHoopScore}
         hoopStreak={personalHoopStreak}
+        selectedCctvCam={desktopCctvCam}
+        onSelectCctvCam={setDesktopCctvCam}
+        cctvCanvasRef={desktopCctvCanvasRef}
       />
     </div>
   );
