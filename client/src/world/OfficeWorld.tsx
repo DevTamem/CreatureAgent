@@ -78,6 +78,10 @@ import {
   loadSavedWallpaper,
   type WallpaperId
 } from '../components/personal-os/personalOsWallpapers.js';
+import {
+  loadSavedAvatarId,
+  type LockAvatarId
+} from '../components/personal-os/personalOsLock.js';
 import { ToonGradientProvider } from './toon/toonStyle.js';
 import { CatPet } from './cat/CatPet.js';
 import { CatHouse } from './cat/CatHouse.js';
@@ -253,6 +257,10 @@ export function OfficeWorld({
   // Personal Office state
   const [personalSeated, setPersonalSeated] = useState(false);
   const [personalOsOpen, setPersonalOsOpen] = useState(false);
+  const [personalOsLocked, setPersonalOsLocked] = useState(true);
+  const [personalLockAvatarId, setPersonalLockAvatarId] = useState<LockAvatarId>(() =>
+    loadSavedAvatarId()
+  );
   const [personalOsTab, setPersonalOsTab] = useState<PersonalOsTabId>('command');
   const [desktopCctvCam, setDesktopCctvCam] = useState<DesktopCctvCameraId>('cam-main');
   const desktopCctvCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -855,7 +863,9 @@ export function OfficeWorld({
                       ? 'Command'
                       : personalOsTab === 'focus'
                         ? 'Focus'
-                        : 'Games'
+                        : 'Games',
+                  osLocked: personalOsLocked,
+                  lockAvatarId: personalLockAvatarId
                 }}
               />
               <CatHouse />
@@ -889,7 +899,7 @@ export function OfficeWorld({
             />
             <TargetHighlight target={target} />
             <DesktopCctvCapture
-              active={personalOsOpen}
+              active={personalOsOpen && !personalOsLocked}
               cameraId={desktopCctvCam}
               targetCanvasRef={desktopCctvCanvasRef}
               trackedCount={Math.max(4, agents.length)}
@@ -1222,6 +1232,10 @@ export function OfficeWorld({
         selectedCctvCam={desktopCctvCam}
         onSelectCctvCam={setDesktopCctvCam}
         cctvCanvasRef={desktopCctvCanvasRef}
+        locked={personalOsLocked}
+        onLockChange={setPersonalOsLocked}
+        lockAvatarId={personalLockAvatarId}
+        onLockAvatarChange={setPersonalLockAvatarId}
       />
     </div>
   );

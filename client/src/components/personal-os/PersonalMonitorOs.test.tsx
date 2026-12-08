@@ -4,6 +4,10 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { PersonalMonitorOs, type PersonalMonitorOsProps } from './PersonalMonitorOs.js';
 import { WALLPAPER_STORAGE_KEY, resolveWallpaperId } from './personalOsWallpapers.js';
+import {
+  PERSONAL_OS_AVATAR_STORAGE_KEY,
+  PERSONAL_OS_PIN_STORAGE_KEY
+} from './personalOsLock.js';
 
 function makeProps(overrides: Partial<PersonalMonitorOsProps> = {}): PersonalMonitorOsProps {
   return {
@@ -47,6 +51,8 @@ function makeProps(overrides: Partial<PersonalMonitorOsProps> = {}): PersonalMon
 describe('PersonalMonitorOs macOS glass desktop', () => {
   beforeEach(() => {
     window.localStorage.removeItem(WALLPAPER_STORAGE_KEY);
+    window.localStorage.removeItem(PERSONAL_OS_PIN_STORAGE_KEY);
+    window.localStorage.removeItem(PERSONAL_OS_AVATAR_STORAGE_KEY);
   });
 
   it('resolves auto wallpapers from room mood presets', () => {
@@ -141,5 +147,90 @@ describe('PersonalMonitorOs macOS glass desktop', () => {
     fireEvent.click(screen.getByTestId('cctv-cam-btn-cam-patio'));
     expect(onSelectCctvCam).toHaveBeenCalledWith('cam-patio');
     expect(canvas.getAttribute('data-camera')).toBe('cam-patio');
+  });
+
+  it('supports first-time PIN setup on the Lock Screen, unlocking, re-locking, and updating PIN & avatar in settings', () => {
+    const onLockChange = vi.fn();
+    const onLockAvatarChange = vi.fn();
+
+    function LockedHarness(): React.JSX.Element {
+      const [locked, setLocked] = React.useState(true);
+      const [avatarId, setAvatarId] = React.useState<'capybara' | 'cat' | 'fox' | 'owl' | 'penguin' | 'panda'>('capybara');
+      return (
+        <PersonalMonitorOs
+          {...makeProps({
+            locked,
+            onLockChange: (next) => {
+              onLockChange(next);
+              setLocked(next);
+            },
+            lockAvatarId: avatarId,
+            onLockAvatarChange: (next) => {
+              onLockAvatarChange(next);
+              setAvatarId(next);
+            }
+          })}
+        />
+      );
+    }
+
+    render(<LockedHarness />);
+
+    // First time with no saved PIN: prompts to create a 4-digit PIN and shows circular avatar
+    expect(screen.getByTestId('personal-os-lock-screen')).toBeTruthy();
+    expect(screen.getByTestId('personal-os-lock-avatar')).toBeTruthy();
+    expect(screen.getByTestId('personal-os-lock-prompt').textContent).toBe('Create your 4-digit PIN');
+
+    // Enter 2580 -> prompts to confirm
+    for (const d of ['2', '5', '8', '0']) {
+      fireEvent.click(screen.getByTestId(`lock-key-${d}`));
+    }
+    expect(screen.getByTestId('personal-os-lock-prompt').textContent).toBe('Confirm your 4-digit PIN');
+
+    // Enter wrong confirmation 1111 -> error & resets to create step
+    for (const d of ['1', '1', '1', '1']) {
+      fireEvent.click(screen.getByTestId(`lock-key-${d}`));
+    }
+    expect(screen.getByTestId('personal-os-lock-prompt').textContent).toBe(
+      'PINs did not match — try again'
+    );
+
+    // Enter matching 2580 twice -> saves PIN & unlocks desktop
+    for (const d of ['2', '5', '8', '0', '2', '5', '8', '0']) {
+      fireEvent.click(screen.getByTestId(`lock-key-${d}`));
+    }
+    expect(onLockChange).toHaveBeenCalledWith(false);
+    expect(window.localStorage.getItem(PERSONAL_OS_PIN_STORAGE_KEY)).toBe('2580');
+    expect(screen.queryByTestId('personal-os-lock-screen')).toBeNull();
+    expect(screen.getByTestId('personal-os-menubar')).toBeTruthy();
+
+    // Open Wallpapers & Lock Screen settings, change avatar to fox and PIN to 4321
+    fireEvent.click(screen.getByTestId('dock-icon-wallpapers'));
+    fireEvent.click(screen.getByTestId('lock-avatar-option-fox'));
+    expect(onLockAvatarChange).toHaveBeenCalledWith('fox');
+    expect(window.localStorage.getItem(PERSONAL_OS_AVATAR_STORAGE_KEY)).toBe('fox');
+
+    fireEvent.change(screen.getByTestId('settings-new-pin-input'), { target: { value: '4321' } });
+    fireEvent.change(screen.getByTestId('settings-confirm-pin-input'), { target: { value: '4321' } });
+    fireEvent.click(screen.getByTestId('settings-save-pin-btn'));
+    expect(screen.getByTestId('settings-pin-feedback').textContent).toBe('PIN updated!');
+    expect(window.localStorage.getItem(PERSONAL_OS_PIN_STORAGE_KEY)).toBe('4321');
+
+    // Click Lock in the menu bar -> returns to Lock Screen requiring the new PIN
+    fireEvent.click(screen.getByTestId('personal-os-lock-btn'));
+    expect(screen.getByTestId('personal-os-lock-screen')).toBeTruthy();
+    expect(screen.getByTestId('personal-os-lock-prompt').textContent).toBe('Enter your 4-digit PIN');
+
+    // Old PIN 2580 fails
+    for (const d of ['2', '5', '8', '0']) {
+      fireEvent.click(screen.getByTestId(`lock-key-${d}`));
+    }
+    expect(screen.getByTestId('personal-os-lock-prompt').textContent).toBe('Incorrect PIN');
+
+    // New PIN 4321 unlocks
+    for (const d of ['4', '3', '2', '1']) {
+      fireEvent.click(screen.getByTestId(`lock-key-${d}`));
+    }
+    expect(screen.queryByTestId('personal-os-lock-screen')).toBeNull();
   });
 });

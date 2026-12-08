@@ -17,6 +17,17 @@ import {
   type WallpaperId
 } from './personalOsWallpapers.js';
 import {
+  LOCK_AVATAR_PRESETS,
+  PERSONAL_OS_PIN_LENGTH,
+  getLockAvatarSpec,
+  isValidPin,
+  loadSavedAvatarId,
+  loadSavedPin,
+  saveAvatarId,
+  savePin,
+  type LockAvatarId
+} from './personalOsLock.js';
+import {
   CCTV_RESOLUTION,
   DESKTOP_CCTV_CAMERAS,
   getDesktopCctvCamera,
@@ -71,6 +82,10 @@ export interface PersonalMonitorOsProps {
   selectedCctvCam?: DesktopCctvCameraId;
   onSelectCctvCam?: (camId: DesktopCctvCameraId) => void;
   cctvCanvasRef?: React.RefObject<HTMLCanvasElement | null>;
+  locked?: boolean;
+  onLockChange?: (locked: boolean) => void;
+  lockAvatarId?: LockAvatarId;
+  onLockAvatarChange?: (id: LockAvatarId) => void;
 }
 
 interface AppMeta {
@@ -218,7 +233,11 @@ export function PersonalMonitorOs({
   hoopStreak,
   selectedCctvCam: controlledCctvCam,
   onSelectCctvCam,
-  cctvCanvasRef
+  cctvCanvasRef,
+  locked: controlledLocked,
+  onLockChange,
+  lockAvatarId: controlledAvatarId,
+  onLockAvatarChange
 }: PersonalMonitorOsProps): React.JSX.Element | null {
   const [uncontrolledCctvCam, setUncontrolledCctvCam] = useState<DesktopCctvCameraId>('cam-main');
   const selectedCam: DesktopCctvCameraId = controlledCctvCam ?? uncontrolledCctvCam;
@@ -230,6 +249,137 @@ export function PersonalMonitorOs({
       onSelectCctvCam?.(camId);
     },
     [controlledCctvCam, onSelectCctvCam]
+  );
+
+  // Lock Screen & Profile state
+  const [uncontrolledLocked, setUncontrolledLocked] = useState<boolean>(false);
+  const isLocked = controlledLocked ?? uncontrolledLocked;
+  const setLockedState = useCallback(
+    (nextLocked: boolean) => {
+      if (controlledLocked === undefined) {
+        setUncontrolledLocked(nextLocked);
+      }
+      onLockChange?.(nextLocked);
+    },
+    [controlledLocked, onLockChange]
+  );
+
+  const [uncontrolledAvatarId, setUncontrolledAvatarId] = useState<LockAvatarId>(() =>
+    loadSavedAvatarId()
+  );
+  const lockAvatarId = controlledAvatarId ?? uncontrolledAvatarId;
+  const handleSelectAvatar = useCallback(
+    (id: LockAvatarId) => {
+      if (controlledAvatarId === undefined) {
+        setUncontrolledAvatarId(id);
+      }
+      saveAvatarId(id);
+      onLockAvatarChange?.(id);
+    },
+    [controlledAvatarId, onLockAvatarChange]
+  );
+
+  const [savedPin, setSavedPin] = useState<string | null>(() => loadSavedPin());
+  const [pinInput, setPinInput] = useState<string>('');
+  const [setupFirstPin, setSetupFirstPin] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinShakeKey, setPinShakeKey] = useState<number>(0);
+
+  // Settings "Change PIN" form state
+  const [settingsNewPin, setSettingsNewPin] = useState<string>('');
+  const [settingsConfirmPin, setSettingsConfirmPin] = useState<string>('');
+  const [settingsPinMessage, setSettingsPinMessage] = useState<{
+    kind: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  // Refresh savedPin and reset temporary lock input when opening or locking
+  useEffect(() => {
+    if (open && isLocked) {
+      setSavedPin(loadSavedPin());
+      setPinInput('');
+      setSetupFirstPin(null);
+      setPinError(null);
+    }
+  }, [open, isLocked]);
+
+  const handleLockDigit = useCallback(
+    (digit: string) => {
+      if (!/^\d$/.test(digit)) return;
+      if (pinInput.length >= PERSONAL_OS_PIN_LENGTH) return;
+      setPinError(null);
+      const next = pinInput + digit;
+      if (next.length < PERSONAL_OS_PIN_LENGTH) {
+        setPinInput(next);
+        return;
+      }
+
+      if (savedPin === null) {
+        // First-time setup: capture initial PIN, then confirm
+        if (setupFirstPin === null) {
+          setSetupFirstPin(next);
+          setPinInput('');
+          return;
+        }
+        if (next === setupFirstPin) {
+          savePin(next);
+          setSavedPin(next);
+          setSetupFirstPin(null);
+          setPinInput('');
+          setLockedState(false);
+          return;
+        }
+        setPinError('PINs did not match — try again');
+        setPinShakeKey((k) => k + 1);
+        setSetupFirstPin(null);
+        setPinInput('');
+        return;
+      }
+
+      // Standard unlock verification
+      if (next === savedPin) {
+        setPinInput('');
+        setLockedState(false);
+        return;
+      }
+      setPinError('Incorrect PIN');
+      setPinShakeKey((k) => k + 1);
+      setPinInput('');
+    },
+    [pinInput, savedPin, setupFirstPin, setLockedState]
+  );
+
+  const handleLockBackspace = useCallback(() => {
+    setPinError(null);
+    setPinInput((prev) => prev.slice(0, -1));
+  }, []);
+
+  const handleLockClear = useCallback(() => {
+    setPinError(null);
+    setPinInput('');
+    if (savedPin === null && setupFirstPin !== null) {
+      setSetupFirstPin(null);
+    }
+  }, [savedPin, setupFirstPin]);
+
+  const handleChangePinSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!isValidPin(settingsNewPin)) {
+        setSettingsPinMessage({ kind: 'err', text: 'PIN must be exactly 4 digits.' });
+        return;
+      }
+      if (settingsNewPin !== settingsConfirmPin) {
+        setSettingsPinMessage({ kind: 'err', text: 'PINs do not match.' });
+        return;
+      }
+      savePin(settingsNewPin);
+      setSavedPin(settingsNewPin);
+      setSettingsNewPin('');
+      setSettingsConfirmPin('');
+      setSettingsPinMessage({ kind: 'ok', text: 'PIN updated!' });
+    },
+    [settingsNewPin, settingsConfirmPin]
   );
   const [uncontrolledWallpaperId, setUncontrolledWallpaperId] = useState<WallpaperId>(() =>
     loadSavedWallpaper()
@@ -257,18 +407,27 @@ export function PersonalMonitorOs({
     return () => window.clearInterval(id);
   }, [open]);
 
-  // Escape closes Personal OS
+  // Escape closes Personal OS; digits & Backspace drive PIN entry while locked
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+        return;
+      }
+      if (!isLocked) return;
+      if (/^\d$/.test(e.key)) {
+        e.preventDefault();
+        handleLockDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleLockBackspace();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, isLocked, handleLockDigit, handleLockBackspace]);
 
   const handleSelectWallpaper = useCallback(
     (id: WallpaperId) => {
@@ -994,6 +1153,141 @@ export function PersonalMonitorOs({
         </div>
 
         <div className="pos-glass-card">
+          <h4 style={{ margin: '0 0 10px 0', fontSize: 14 }}>Lock Screen Profile & PIN</h4>
+          <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 10 }}>
+            Choose the circular avatar displayed on your Lock Screen and 3D monitor.
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 14 }}>
+            {LOCK_AVATAR_PRESETS.map((av) => {
+              const selected = lockAvatarId === av.id;
+              return (
+                <button
+                  key={av.id}
+                  type="button"
+                  data-testid={`lock-avatar-option-${av.id}`}
+                  aria-pressed={selected}
+                  onClick={() => handleSelectAvatar(av.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '7px 9px',
+                    borderRadius: 10,
+                    border: selected
+                      ? `2px solid ${av.ringColor}`
+                      : '1px solid rgba(255,255,255,0.12)',
+                    background: selected ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.62)',
+                    color: '#f8fafc',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 600
+                  }}
+                >
+                  <span
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: '50%',
+                      background: `linear-gradient(145deg, ${av.bgStart}, ${av.bgEnd})`,
+                      border: `1.5px solid ${av.ringColor}`,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 15,
+                      flexShrink: 0
+                    }}
+                  >
+                    {av.emoji}
+                  </span>
+                  <span>{av.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={handleChangePinSubmit}
+            style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}
+          >
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="New 4-digit PIN"
+              aria-label="New 4-digit PIN"
+              data-testid="settings-new-pin-input"
+              value={settingsNewPin}
+              onChange={(e) => {
+                setSettingsPinMessage(null);
+                setSettingsNewPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+              }}
+              style={{
+                flex: '1 1 130px',
+                padding: '7px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.18)',
+                background: 'rgba(15,23,42,0.78)',
+                color: '#f8fafc',
+                fontSize: 12,
+                fontFamily: 'monospace'
+              }}
+            />
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="Confirm PIN"
+              aria-label="Confirm PIN"
+              data-testid="settings-confirm-pin-input"
+              value={settingsConfirmPin}
+              onChange={(e) => {
+                setSettingsPinMessage(null);
+                setSettingsConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+              }}
+              style={{
+                flex: '1 1 130px',
+                padding: '7px 10px',
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.18)',
+                background: 'rgba(15,23,42,0.78)',
+                color: '#f8fafc',
+                fontSize: 12,
+                fontFamily: 'monospace'
+              }}
+            />
+            <button
+              type="submit"
+              data-testid="settings-save-pin-btn"
+              style={{
+                padding: '7px 13px',
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.2)',
+                background: 'rgba(16,185,129,0.3)',
+                color: '#ecfdf5',
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 700
+              }}
+            >
+              Update PIN
+            </button>
+          </form>
+          {settingsPinMessage && (
+            <div
+              data-testid="settings-pin-feedback"
+              style={{
+                marginTop: 7,
+                fontSize: 12,
+                fontWeight: 600,
+                color: settingsPinMessage.kind === 'ok' ? '#34d399' : '#fb7185'
+              }}
+            >
+              {settingsPinMessage.text}
+            </div>
+          )}
+        </div>
+
+        <div className="pos-glass-card">
           <h4 style={{ margin: '0 0 10px 0', fontSize: 14 }}>Room Lighting Mood</h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
             {PERSONAL_MOOD_PRESETS.map((preset) => (
@@ -1056,6 +1350,129 @@ export function PersonalMonitorOs({
         {/* Full-bleed Scenic Wallpaper */}
         <DesktopWallpaper wallpaperId={wallpaperId} moodId={moodId} />
 
+        {isLocked ? (
+          (() => {
+            const avatar = getLockAvatarSpec(lockAvatarId);
+            const promptText =
+              savedPin === null
+                ? setupFirstPin === null
+                  ? 'Create your 4-digit PIN'
+                  : 'Confirm your 4-digit PIN'
+                : 'Enter your 4-digit PIN';
+
+            return (
+              <div className="pos-lock-screen" data-testid="personal-os-lock-screen">
+                <div className="pos-lock-topbar">
+                  <span style={{ fontWeight: 700, letterSpacing: 0.3 }}>
+                    <span style={{ color: mood.screenAccent, marginRight: 6 }}>✦</span>
+                    CreatureOS
+                  </span>
+                  <button type="button" className="pos-close-os-btn" onClick={onClose}>
+                    Close [Esc]
+                  </button>
+                </div>
+
+                <div className="pos-lock-clock">
+                  <div className="pos-lock-time">{formatClockTime(now)}</div>
+                  <div className="pos-lock-date">{formatClockDate(now)}</div>
+                </div>
+
+                <div
+                  key={pinShakeKey}
+                  className={`pos-lock-card${pinError ? ' pos-lock-shake' : ''}`}
+                >
+                  <div className="pos-lock-avatar-ring" data-testid="personal-os-lock-avatar">
+                    <div
+                      className="pos-lock-avatar"
+                      style={{
+                        background: `linear-gradient(145deg, ${avatar.bgStart}, ${avatar.bgEnd})`,
+                        border: `2px solid ${avatar.ringColor}`
+                      }}
+                      aria-label={`${avatar.label} profile picture`}
+                    >
+                      {avatar.emoji}
+                    </div>
+                  </div>
+
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: '#ffffff' }}>
+                      Personal Office
+                    </div>
+                    <div
+                      data-testid="personal-os-lock-prompt"
+                      style={{
+                        fontSize: 12,
+                        color: pinError ? '#fda4af' : 'rgba(226,232,240,0.82)',
+                        marginTop: 3,
+                        fontWeight: pinError ? 700 : 500
+                      }}
+                    >
+                      {pinError ?? promptText}
+                    </div>
+                  </div>
+
+                  <div
+                    className="pos-lock-pin-dots"
+                    data-testid="personal-os-pin-dots"
+                    aria-label={`${pinInput.length} of ${PERSONAL_OS_PIN_LENGTH} digits entered`}
+                  >
+                    {Array.from({ length: PERSONAL_OS_PIN_LENGTH }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`pos-lock-pin-dot${
+                          idx < pinInput.length ? ' pos-lock-pin-dot-filled' : ''
+                        }${pinError ? ' pos-lock-pin-dot-error' : ''}`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="pos-lock-numpad" role="group" aria-label="PIN keypad">
+                    {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                      <button
+                        key={digit}
+                        type="button"
+                        className="pos-lock-key"
+                        data-testid={`lock-key-${digit}`}
+                        onClick={() => handleLockDigit(digit)}
+                      >
+                        {digit}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="pos-lock-key pos-lock-key-action"
+                      data-testid="lock-key-clear"
+                      onClick={handleLockClear}
+                    >
+                      Clear
+                    </button>
+                    <button
+                      type="button"
+                      className="pos-lock-key"
+                      data-testid="lock-key-0"
+                      onClick={() => handleLockDigit('0')}
+                    >
+                      0
+                    </button>
+                    <button
+                      type="button"
+                      className="pos-lock-key pos-lock-key-action"
+                      data-testid="lock-key-back"
+                      onClick={handleLockBackspace}
+                    >
+                      ⌫
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ fontSize: 11, color: 'rgba(226,232,240,0.65)' }}>
+                  Type on your keyboard or use the keypad
+                </div>
+              </div>
+            );
+          })()
+        ) : (
+        <>
         {/* Frosted macOS Top Menu Bar */}
         <header className="pos-menubar" data-testid="personal-os-menubar">
           <div className="pos-menubar-left">
@@ -1106,6 +1523,14 @@ export function PersonalMonitorOs({
             <span style={{ fontWeight: 600, color: '#f8fafc', fontSize: 12 }}>
               {formatClockDate(now)} · {formatClockTime(now)}
             </span>
+            <button
+              type="button"
+              className="pos-lock-os-btn"
+              data-testid="personal-os-lock-btn"
+              onClick={() => setLockedState(true)}
+            >
+              🔒 Lock
+            </button>
             <button type="button" className="pos-close-os-btn" onClick={onClose}>
               Close [Esc]
             </button>
@@ -1407,6 +1832,8 @@ export function PersonalMonitorOs({
             </button>
           </nav>
         </div>
+        </>
+        )}
       </div>
     </div>
   );
