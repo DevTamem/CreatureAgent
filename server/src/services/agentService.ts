@@ -288,6 +288,7 @@ export class AgentService {
       role: validated.role,
       speciesId: validated.speciesId,
       appearanceId: validated.appearanceId,
+      variant: validated.variant,
       deskId: validated.deskId ?? null,
       profileId: validated.profileId,
       workspace: validated.workspace,

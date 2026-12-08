@@ -23,6 +23,24 @@ export function createToonGradientTexture(): THREE.DataTexture {
   return texture;
 }
 
+/** Creates the 3-step cel-shading ramp (shadow / mid / light) used by creature bean variants. */
+export function createToonGradientTexture3Step(): THREE.DataTexture {
+  const texture = new THREE.DataTexture(new Uint8Array([105, 185, 255]), 3, 1, THREE.RedFormat);
+  texture.minFilter = THREE.NearestFilter;
+  texture.magFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+let sharedGradient3Step: THREE.DataTexture | null = null;
+
+/** Module-level shared 3-step gradient (never disposed; 3 texels). */
+export function getSharedToonGradient3Step(): THREE.DataTexture {
+  sharedGradient3Step ??= createToonGradientTexture3Step();
+  return sharedGradient3Step;
+}
+
 /** Memoized 2-tone gradient `DataTexture`, disposed on unmount. */
 export function useToonGradient(): THREE.DataTexture {
   const texture = useMemo(() => createToonGradientTexture(), []);
@@ -43,6 +61,15 @@ let fallbackGradient: THREE.DataTexture | null = null;
 export function ToonGradientProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
   const gradient = useToonGradient();
   return <ToonGradientContext.Provider value={gradient}>{children}</ToonGradientContext.Provider>;
+}
+
+/** Re-provides the 3-step ramp to everything inside (creature bodies + their accessories). */
+export function CreatureToonScope({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return (
+    <ToonGradientContext.Provider value={getSharedToonGradient3Step()}>
+      {children}
+    </ToonGradientContext.Provider>
+  );
 }
 
 /** Shared gradient; falls back to a module-level texture when no provider is mounted. */

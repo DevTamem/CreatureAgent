@@ -6,8 +6,14 @@ import {
   type CreateAgentDto,
   type Desk,
   type PublicAppConfig,
-  type CreatureWearables
+  type CreatureWearables,
+  type CreatureVariantId
 } from '@creature/shared';
+import {
+  CREATURE_VARIANT_LIST,
+  DEFAULT_CREATURE_VARIANT,
+  getCreatureVariantSpec
+} from '../../config/creatureVariants.js';
 import {
   AGENT_EFFORT_OPTIONS,
   ANTIGRAVITY_MODEL_PRESETS,
@@ -55,8 +61,9 @@ export function HiringView({
     ? config.allowedWorkspaceRoots
     : ['./workspaces'];
 
-  const [selectedSpeciesId, setSelectedSpeciesId] = useState<string>('species-fox');
-  const [selectedAppearanceId, setSelectedAppearanceId] = useState<string>('appearance-amber');
+  const [selectedSpeciesId, setSelectedSpeciesId] = useState<string>('default');
+  const [selectedAppearanceId, setSelectedAppearanceId] = useState<string>('default');
+  const [variant, setVariant] = useState<CreatureVariantId>(DEFAULT_CREATURE_VARIANT);
   const [name, setName] = useState<string>('');
   const [role, setRole] = useState<string>('Full-Stack Builder');
   const [personalityNote, setPersonalityNote] = useState<string>(
@@ -87,6 +94,7 @@ export function HiringView({
 
   const resolvedAppearance = resolveCreatureAppearance(selectedSpeciesId, selectedAppearanceId);
   const speciesMeta = resolvedAppearance.species;
+  const variantSpec = getCreatureVariantSpec(variant);
   const currentAppearance = resolvedAppearance.appearance;
 
   const handleSelectSpecies = (speciesId: string) => {
@@ -120,6 +128,7 @@ export function HiringView({
         role: role.trim() || speciesMeta.defaultRole,
         speciesId: speciesMeta.id,
         appearanceId: currentAppearance.id,
+        variant,
         deskId: deskId ? deskId : null,
         profileId,
         workspace: resolvedWorkspace,
@@ -285,7 +294,48 @@ export function HiringView({
       <div className="hiring-studio-grid">
         {/* Left: Species & Appearance Picker */}
         <div className="game-card hiring-species-panel">
-          <h3>1. Choose Creature Species</h3>
+          <h3>1. Choose Your Bean Gremlin</h3>
+          <div
+            className="variant-picker-grid"
+            role="radiogroup"
+            aria-label="Creature variant"
+            data-testid="variant-picker-grid"
+          >
+            {CREATURE_VARIANT_LIST.map((v) => {
+              const isActive = v.id === variant;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  className={`variant-card-btn ${isActive ? 'variant-card-selected' : ''}`}
+                  onClick={() => setVariant(v.id)}
+                  data-testid={`select-variant-${v.id}`}
+                >
+                  {isActive && (
+                    <span className="variant-card-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                  <span
+                    className="variant-card-swatch"
+                    style={{ backgroundColor: v.palette.primary }}
+                    aria-hidden="true"
+                  >
+                    {v.emoji}
+                  </span>
+                  <strong>{v.label}</strong>
+                  <small>{v.tagline}</small>
+                </button>
+              );
+            })}
+          </div>
+
+          <h4 className="subsection-heading">Species Role &amp; Coat</h4>
+          <p className="field-hint" style={{ marginTop: 0 }}>
+            Office Sprite keeps the variant&apos;s signature colors; other species recolor the bean.
+          </p>
           <div className="species-picker-grid" data-testid="species-picker-grid">
             {CREATURE_SPECIES_CATALOG.map((sp) => {
               const isSelected = sp.id === selectedSpeciesId;
@@ -340,12 +390,13 @@ export function HiringView({
                 borderColor: currentAppearance?.colorHex ?? speciesMeta.primaryColor
               }}
             >
-              <span>{speciesMeta.emoji}</span>
+              <span>{variantSpec.emoji}</span>
             </div>
             <div>
               <h4>{name.trim() || `New ${speciesMeta.name}`}</h4>
               <p>
-                {role} • {currentAppearance?.label} • Profile: <code>{profileId}</code>
+                {variantSpec.label} • {role} • {currentAppearance?.label} • Profile:{' '}
+                <code>{profileId}</code>
               </p>
             </div>
           </div>
@@ -365,6 +416,7 @@ export function HiringView({
                 <WardrobePanel
                   speciesId={selectedSpeciesId}
                   appearanceId={selectedAppearanceId}
+                  variant={variant}
                   initialWearables={wearables}
                   onChange={(w) => setWearables(w)}
                 />

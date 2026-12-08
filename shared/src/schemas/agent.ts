@@ -33,6 +33,22 @@ export const WaitingReasonSchema = z.enum([
 
 export type WaitingReason = z.infer<typeof WaitingReasonSchema>;
 
+export const CREATURE_VARIANT_IDS = ['pudding', 'stretch', 'chonk', 'bloop', 'sprout'] as const;
+
+export const CreatureVariantSchema = z.enum(CREATURE_VARIANT_IDS, {
+  errorMap: () => ({ message: `Variant must be one of: ${CREATURE_VARIANT_IDS.join(', ')}` })
+});
+
+export type CreatureVariantId = z.infer<typeof CreatureVariantSchema>;
+
+export const DEFAULT_CREATURE_VARIANT: CreatureVariantId = 'pudding';
+
+/** Safely coerces any persisted/unknown value to a valid variant id (defaults to 'pudding'). */
+export function resolveCreatureVariantId(value: unknown): CreatureVariantId {
+  const parsed = CreatureVariantSchema.safeParse(value);
+  return parsed.success ? parsed.data : DEFAULT_CREATURE_VARIANT;
+}
+
 export interface AppearanceOption {
   id: string;
   label: string;
@@ -222,6 +238,7 @@ export const AgentConfigSchema = z.object({
   role: z.string().trim().min(1, 'Agent role cannot be empty').default('Engineer'),
   speciesId: IdSchema.default('default'),
   appearanceId: IdSchema.default('default'),
+  variant: CreatureVariantSchema.optional().catch(undefined),
   deskId: DeskIdSchema.nullable().optional(),
   profileId: ApprovedProfileIdSchema.default('mock'),
   workspace: z.string().trim().min(1, 'Workspace path cannot be empty').default('./workspaces/default'),
@@ -259,6 +276,7 @@ export const AgentSchema = z.object({
   role: z.string().trim().min(1, 'Agent role cannot be empty').default('Engineer'),
   speciesId: IdSchema.default('default'),
   appearanceId: IdSchema.default('default'),
+  variant: CreatureVariantSchema.optional().catch(undefined),
   deskId: DeskIdSchema.nullable().optional(),
   profileId: ApprovedProfileIdSchema.default('mock'),
   workspace: z.string().trim().min(1, 'Workspace path cannot be empty').default('./workspaces/default'),
@@ -303,6 +321,7 @@ export const CreateAgentSchema = z.object({
   role: z.string().trim().min(1, 'Agent role cannot be empty').default('Engineer'),
   speciesId: IdSchema.default('default'),
   appearanceId: IdSchema.default('default'),
+  variant: CreatureVariantSchema.default('pudding'),
   deskId: DeskIdSchema.nullable().optional(),
   profileId: ApprovedProfileIdSchema.default('mock'),
   workspace: z.string().trim().min(1, 'Workspace path cannot be empty').default('./workspaces/default'),
@@ -319,6 +338,7 @@ export const UpdateAgentSchema = z
     role: z.string().trim().min(1, 'Agent role cannot be empty').optional(),
     speciesId: IdSchema.optional(),
     appearanceId: IdSchema.optional(),
+    variant: CreatureVariantSchema.optional(),
     deskId: DeskIdSchema.nullable().optional(),
     profileId: ApprovedProfileIdSchema.optional(),
     workspace: z.string().trim().min(1, 'Workspace path cannot be empty').optional(),

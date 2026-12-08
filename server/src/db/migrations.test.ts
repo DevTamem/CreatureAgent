@@ -11,9 +11,9 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
 
     const result = runMigrations(db);
 
-    expect(result.appliedCount).toBe(5);
-    expect(result.currentVersion).toBe(5);
-    expect(result.appliedVersions).toEqual([1, 2, 3, 4, 5]);
+    expect(result.appliedCount).toBe(6);
+    expect(result.currentVersion).toBe(6);
+    expect(result.appliedVersions).toEqual([1, 2, 3, 4, 5, 6]);
 
     // Verify schema_migrations table contains version 1, 2, 3, 4, and 5
     const applied = db.prepare('SELECT version, name, applied_at FROM schema_migrations ORDER BY version ASC').all() as Array<{
@@ -21,7 +21,7 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
       name: string;
       applied_at: string;
     }>;
-    expect(applied).toHaveLength(5);
+    expect(applied).toHaveLength(6);
     expect(applied[0].version).toBe(1);
     expect(applied[0].name).toBe('initial_schema');
     expect(applied[1].version).toBe(2);
@@ -32,6 +32,15 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
     expect(applied[3].name).toBe('github_integration');
     expect(applied[4].version).toBe(5);
     expect(applied[4].name).toBe('personalization');
+    expect(applied[5].version).toBe(6);
+    expect(applied[5].name).toBe('creature_variant');
+
+    // Existing agents default safely to the 'pudding' variant
+    const agentCols = db.prepare('PRAGMA table_info(agents)').all() as Array<{
+      name: string;
+      dflt_value: string | null;
+    }>;
+    expect(agentCols.find((c) => c.name === 'variant')?.dflt_value).toBe("'pudding'");
 
     // Verify all required tables exist
     const tables = db
@@ -66,11 +75,11 @@ describe('SQLite Schema and Migrations (P02.1)', () => {
   it('running migrations is idempotent and skips already applied migrations', () => {
     const db = new Database(':memory:');
     const firstRun = runMigrations(db);
-    expect(firstRun.appliedCount).toBe(5);
+    expect(firstRun.appliedCount).toBe(6);
 
     const secondRun = runMigrations(db);
     expect(secondRun.appliedCount).toBe(0);
-    expect(secondRun.currentVersion).toBe(5);
+    expect(secondRun.currentVersion).toBe(6);
     expect(secondRun.appliedVersions).toEqual([]);
 
     db.close();
