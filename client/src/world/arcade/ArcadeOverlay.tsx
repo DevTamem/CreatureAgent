@@ -463,13 +463,15 @@ export function ArcadeOverlay({ game, onClose }: ArcadeOverlayProps): React.JSX.
       /* ignore pointer lock errors in headless test environments */
     }
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.code === 'Escape') {
+      if (e.key === 'Escape' || e.code === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [game, onClose]);
 
   if (!game) return null;
