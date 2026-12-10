@@ -233,4 +233,20 @@ describe('PersonalMonitorOs macOS glass desktop', () => {
     }
     expect(screen.queryByTestId('personal-os-lock-screen')).toBeNull();
   });
+
+  it('closes on Escape and prevents bubbling to a pre-registered window keydown handler (Dashboard toggle)', () => {
+    const dashboardEscapeSpy = vi.fn();
+    window.addEventListener('keydown', dashboardEscapeSpy);
+    try {
+      const onClose = vi.fn();
+      render(<PersonalMonitorOs {...makeProps({ onClose })} />);
+
+      fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' });
+
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(dashboardEscapeSpy).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', dashboardEscapeSpy);
+    }
+  });
 });

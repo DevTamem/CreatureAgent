@@ -957,7 +957,7 @@ export function App({
           Boolean(decoratingDesk) ||
           Boolean(
             document.querySelector(
-              'dialog[open], .slide-over-backdrop, .whiteboard-overlay-backdrop'
+              'dialog[open], .slide-over-backdrop, .whiteboard-overlay-backdrop, .pos-backdrop, [data-testid="arcade-overlay"]'
             )
           )
         ) {

@@ -425,8 +425,10 @@ export function PersonalMonitorOs({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' || e.code === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         onClose();
         return;
       }
@@ -439,8 +441,8 @@ export function PersonalMonitorOs({
         handleLockBackspace();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose, isLocked, handleLockDigit, handleLockBackspace]);
 
   const handleSelectWallpaper = useCallback(
