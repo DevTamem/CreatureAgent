@@ -78,7 +78,7 @@ describe('cat doorway routing', () => {
   it('routes between rooms through doorway pass-through nodes', () => {
     const pairs: Array<[string, string]> = [
       ['main_center', 'conf_south'],
-      ['main_center', 'server_south'],
+      ['main_center', 'workshop_east'],
       ['main_center', 'break_south'],
       ['main_center', 'patio_north'],
       ['conf_north', 'break_west']
@@ -100,7 +100,7 @@ describe('nearest node & destination picker', () => {
     for (const w of CAT_WAYPOINTS) {
       expect(findNearestWaypoint(w.position[0] + 0.05, w.position[2] - 0.05).id).toBe(w.id);
     }
-    expect(findNearestWaypoint(12.9, -2.4).id).toBe('server_center');
+    expect(findNearestWaypoint(12.9, -2.4).id).toBe('workshop_center');
   });
 
   it('only picks destination nodes and prefers a different room', () => {

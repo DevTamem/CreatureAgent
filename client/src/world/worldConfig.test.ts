@@ -85,11 +85,11 @@ describe('worldConfig movement logic', () => {
 });
 
 describe('Phase 18.1 multi-room spatial architecture & doorway alignment', () => {
-  it('defines all 6 connected rooms (main, conference, server, breakroom, patio, personal)', () => {
+  it('defines all 6 connected rooms (main, conference, workshop, breakroom, patio, personal)', () => {
     expect(ROOMS.map((r) => r.id)).toEqual([
       'main',
       'conference',
-      'server',
+      'workshop',
       'breakroom',
       'patio',
       'personal'
@@ -275,12 +275,12 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
     expect(confPos.x).toBeLessThan(-8.5);
     expect(isOutOfBounds(confPos)).toBe(false);
 
-    // 2. Walk East through door-server ([7, 0, -3]) into Server Room
+    // 2. Walk East through door-workshop ([7, 0, -3]) into Creature Workshop
     ctx.player.setTranslation({ x: 5, y: 0.92, z: -3 }, true);
     drive(ctx, { x: 1, z: 0 }, 3);
-    const srvPos = ctx.player.translation();
-    expect(srvPos.x).toBeGreaterThan(8.5);
-    expect(isOutOfBounds(srvPos)).toBe(false);
+    const workshopPos = ctx.player.translation();
+    expect(workshopPos.x).toBeGreaterThan(8.5);
+    expect(isOutOfBounds(workshopPos)).toBe(false);
 
     // 3. Walk South through door-breakroom ([5, 0, 6]) into Breakroom
     ctx.player.setTranslation({ x: 5, y: 0.92, z: 4 }, true);
@@ -309,8 +309,8 @@ describe('Rapier collision (headless, mirrors Room/Player collider layout)', () 
       expect(c.position[0] + c.halfExtents[0]).toBeLessThanOrEqual(-7.0 + 1e-4);
     }
 
-    // Server doorway jambs must stay strictly between Main east wall (7.0) and Server west wall (8.0)
-    for (const c of jambs.filter((j) => j.id.startsWith('door-server'))) {
+    // Workshop doorway jambs must stay strictly between Main east wall (7.0) and Workshop west wall (8.0)
+    for (const c of jambs.filter((j) => j.id.startsWith('door-workshop'))) {
       expect(c.position[0] - c.halfExtents[0]).toBeGreaterThanOrEqual(7.0 - 1e-4);
       expect(c.position[0] + c.halfExtents[0]).toBeLessThanOrEqual(8.0 + 1e-4);
     }

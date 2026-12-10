@@ -1,17 +1,20 @@
 import React from 'react';
-import type { Agent, Desk, PublicAppConfig, Task } from '@creature/shared';
+import type { Agent, Desk, PublicAppConfig, SystemMetrics, Task } from '@creature/shared';
 import {
   deriveVisualAgentStatus,
   getSpeciesMeta,
   getVisualStatusMeta
 } from '../../domain/creatures.js';
 import type { StartAgentRequestDto } from '../../api/apiClient.js';
+import { formatBytesHuman, formatUptimeHuman } from '../../utils/formatMetrics.js';
 
 export interface OverviewViewProps {
   agents: readonly Agent[];
   desks: readonly Desk[];
   tasks: readonly Task[];
   config: PublicAppConfig | null;
+  systemMetrics?: SystemMetrics | null;
+  onRefreshMetrics?: () => void;
   onStartAgent: (id: string, options?: StartAgentRequestDto) => Promise<void>;
   onStopAgent: (id: string) => Promise<void>;
   onOpenTerminal: (agent: Agent) => void;
@@ -23,6 +26,8 @@ export function OverviewView({
   desks,
   tasks,
   config,
+  systemMetrics = null,
+  onRefreshMetrics,
   onStartAgent,
   onStopAgent,
   onOpenTerminal,
@@ -107,6 +112,67 @@ export function OverviewView({
           </strong>
           <small className="kpi-sub">Persisted in SQLite</small>
         </div>
+      </div>
+
+      {/* Live System Health & Telemetry Card */}
+      <div className="game-card overview-telemetry-card" data-testid="overview-system-telemetry">
+        <div className="panel-title-bar">
+          <h3>🩺 System Telemetry</h3>
+          <div className="overview-telemetry-actions">
+            <span
+              className={`game-pill ${
+                systemMetrics?.status === 'warning'
+                  ? 'game-pill-danger'
+                  : systemMetrics?.status === 'busy'
+                    ? 'game-pill-accent'
+                    : 'game-pill-success'
+              }`}
+              data-testid="overview-telemetry-status"
+            >
+              {systemMetrics ? systemMetrics.status.toUpperCase() : 'SYNCING'}
+            </span>
+            {onRefreshMetrics && (
+              <button
+                type="button"
+                className="game-btn game-btn-xs game-btn-ghost"
+                onClick={onRefreshMetrics}
+                data-testid="overview-telemetry-refresh-btn"
+              >
+                🔄 Refresh
+              </button>
+            )}
+          </div>
+        </div>
+        {systemMetrics ? (
+          <div className="telemetry-stat-grid">
+            <div className="telemetry-stat">
+              <span className="telemetry-stat-label">CPU Load</span>
+              <strong data-testid="overview-telemetry-cpu">
+                {systemMetrics.cpuPercent.toFixed(1)}%
+              </strong>
+            </div>
+            <div className="telemetry-stat">
+              <span className="telemetry-stat-label">Memory RSS</span>
+              <strong data-testid="overview-telemetry-memory">
+                {systemMetrics.memoryRssMb.toFixed(1)} MB
+              </strong>
+            </div>
+            <div className="telemetry-stat">
+              <span className="telemetry-stat-label">SQLite DB</span>
+              <strong data-testid="overview-telemetry-db">
+                {formatBytesHuman(systemMetrics.dbSizeBytes)}
+              </strong>
+            </div>
+            <div className="telemetry-stat">
+              <span className="telemetry-stat-label">Uptime</span>
+              <strong data-testid="overview-telemetry-uptime">
+                {formatUptimeHuman(systemMetrics.uptimeSeconds)}
+              </strong>
+            </div>
+          </div>
+        ) : (
+          <p className="muted-text">Waiting for live backend telemetry...</p>
+        )}
       </div>
 
       {/* Office Workstations & Creature Floor Grid */}

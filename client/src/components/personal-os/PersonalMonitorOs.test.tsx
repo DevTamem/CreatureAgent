@@ -136,9 +136,9 @@ describe('PersonalMonitorOs macOS glass desktop', () => {
     expect(onSelectCctvCam).toHaveBeenCalledWith('cam-conf');
     expect(canvas.getAttribute('data-camera')).toBe('cam-conf');
 
-    fireEvent.click(screen.getByTestId('cctv-cam-btn-cam-server'));
-    expect(onSelectCctvCam).toHaveBeenCalledWith('cam-server');
-    expect(canvas.getAttribute('data-camera')).toBe('cam-server');
+    fireEvent.click(screen.getByTestId('cctv-cam-btn-cam-workshop'));
+    expect(onSelectCctvCam).toHaveBeenCalledWith('cam-workshop');
+    expect(canvas.getAttribute('data-camera')).toBe('cam-workshop');
 
     fireEvent.click(screen.getByTestId('cctv-cam-btn-cam-break'));
     expect(onSelectCctvCam).toHaveBeenCalledWith('cam-break');

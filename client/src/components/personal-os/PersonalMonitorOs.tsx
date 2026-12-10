@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Agent, Task } from '@creature/shared';
+import type { Agent, SystemMetrics, Task } from '@creature/shared';
+import { formatBytesHuman, formatUptimeHuman } from '../../utils/formatMetrics.js';
 import {
   dateFromTimeOfDay,
   formatTimeOfDayClock,
@@ -58,6 +59,7 @@ export interface PersonalMonitorOsProps {
   onTabChange: (tab: PersonalOsTabId) => void;
   agents: readonly Agent[];
   tasks: readonly Task[];
+  systemMetrics?: SystemMetrics | null;
   onOpenAgentTerminal?: (agentId: string) => void;
   onOpenTaskBoard?: () => void;
   // Focus & Ambience state
@@ -211,6 +213,7 @@ export function PersonalMonitorOs({
   onTabChange,
   agents,
   tasks,
+  systemMetrics = null,
   onOpenAgentTerminal,
   onOpenTaskBoard,
   pomodoro,
@@ -794,6 +797,85 @@ export function PersonalMonitorOs({
                   {cam.room}
                 </button>
               ))}
+            </div>
+
+            {/* Live System Telemetry Strip */}
+            <div
+              data-testid="personal-os-system-telemetry"
+              style={{
+                marginTop: 6,
+                padding: '9px 11px',
+                borderRadius: 10,
+                background: 'rgba(15,23,42,0.72)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#cbd5e1', letterSpacing: 0.4 }}>
+                  SYSTEM TELEMETRY
+                </span>
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 800,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background:
+                      systemMetrics?.status === 'warning'
+                        ? 'rgba(239,68,68,0.28)'
+                        : systemMetrics?.status === 'busy'
+                          ? 'rgba(245,158,11,0.28)'
+                          : 'rgba(16,185,129,0.24)',
+                    color:
+                      systemMetrics?.status === 'warning'
+                        ? '#fca5a5'
+                        : systemMetrics?.status === 'busy'
+                          ? '#fcd34d'
+                          : '#6ee7b7'
+                  }}
+                >
+                  {systemMetrics ? systemMetrics.status.toUpperCase() : 'SYNCING'}
+                </span>
+              </div>
+              {systemMetrics ? (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                    gap: 6,
+                    fontSize: 11,
+                    fontFamily: 'monospace'
+                  }}
+                >
+                  <div>
+                    <div style={{ color: '#94a3b8', fontSize: 10 }}>CPU</div>
+                    <strong style={{ color: '#f8fafc' }}>{systemMetrics.cpuPercent.toFixed(1)}%</strong>
+                  </div>
+                  <div>
+                    <div style={{ color: '#94a3b8', fontSize: 10 }}>RAM</div>
+                    <strong style={{ color: '#f8fafc' }}>
+                      {systemMetrics.memoryRssMb.toFixed(0)} MB
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ color: '#94a3b8', fontSize: 10 }}>DB</div>
+                    <strong style={{ color: '#f8fafc' }}>
+                      {formatBytesHuman(systemMetrics.dbSizeBytes)}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ color: '#94a3b8', fontSize: 10 }}>UPTIME</div>
+                    <strong style={{ color: '#f8fafc' }}>
+                      {formatUptimeHuman(systemMetrics.uptimeSeconds)}
+                    </strong>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ fontSize: 11, color: '#94a3b8' }}>Awaiting live host metrics...</div>
+              )}
             </div>
           </div>
         </div>

@@ -16,7 +16,6 @@ import {
   DESK_DIMENSIONS,
   DOORWAYS,
   INTERACTION_RANGE,
-  NOC_MONITOR_WALL,
   OFFICE_SPEAKER_SWITCH,
   PERSONAL_BASKETBALL,
   PERSONAL_BASKETBALL_HOOP,
@@ -33,12 +32,11 @@ import {
   PROJECTOR_SCREEN,
   RGB_LIGHT_SWITCH,
   ROOM,
-  SERVER_COOLING_UNIT,
-  SERVER_DOOR_KEYPAD,
-  SERVER_DOOR_KEYPAD_INSIDE,
-  SERVER_RACKS,
-  SERVER_TERMINAL,
   TASK_BOARD,
+  WORKSHOP_CRAFT_BENCH,
+  WORKSHOP_HIRING_BOARD,
+  WORKSHOP_TROPHY_CASE,
+  WORKSHOP_WARDROBE_STAGE,
   WORKSTATIONS,
   isPointInAnyRoom
 } from './worldConfig.js';
@@ -49,7 +47,10 @@ export type InteractableType =
   | 'creature'
   | 'task_board'
   | 'desk'
-  | 'server-terminal'
+  | 'workshop-wardrobe'
+  | 'workshop-trophy-case'
+  | 'workshop-craft-bench'
+  | 'workshop-hiring-board'
   | 'projector-screen'
   | 'breakroom-coffee'
   | 'breakroom-vending'
@@ -59,9 +60,6 @@ export type InteractableType =
   | 'conference-speakerphone'
   | 'rgb-switch'
   | 'speaker-switch'
-  | 'noc-monitor-wall'
-  | 'server-cooling'
-  | 'server-door-keypad'
   | 'room-door'
   | 'personal-chair'
   | 'personal-monitor'
@@ -185,32 +183,16 @@ export function buildOccluders(workstations: readonly Workstation[] = WORKSTATIO
       }
     });
   }
-  for (const rack of SERVER_RACKS) {
+  for (const prop of [WORKSHOP_WARDROBE_STAGE, WORKSHOP_TROPHY_CASE, WORKSHOP_CRAFT_BENCH]) {
     occluders.push({
-      id: rack.id,
+      id: prop.id,
       box: {
-        center: [rack.position[0], rack.size[1] / 2, rack.position[2]],
-        half: [rack.size[0] / 2, rack.size[1] / 2, rack.size[2] / 2],
+        center: [prop.position[0], prop.size[1] / 2, prop.position[2]],
+        half: [prop.size[0] / 2, prop.size[1] / 2, prop.size[2] / 2],
         rotY: 0
       }
     });
   }
-  occluders.push({
-    id: SERVER_COOLING_UNIT.id,
-    box: {
-      center: [
-        SERVER_COOLING_UNIT.position[0],
-        SERVER_COOLING_UNIT.size[1] / 2,
-        SERVER_COOLING_UNIT.position[2]
-      ],
-      half: [
-        SERVER_COOLING_UNIT.size[0] / 2,
-        SERVER_COOLING_UNIT.size[1] / 2,
-        SERVER_COOLING_UNIT.size[2] / 2
-      ],
-      rotY: 0
-    }
-  });
   occluders.push({
     id: CONFERENCE_TABLE.id,
     box: {
@@ -331,78 +313,85 @@ export function buildInteractables(
     ignoreOccluderId: null
   });
   list.push({
-    id: SERVER_TERMINAL.id,
-    type: 'server-terminal',
+    id: WORKSHOP_WARDROBE_STAGE.id,
+    type: 'workshop-wardrobe',
     deskId: null,
     agentId: null,
     box: {
       center: [
-        SERVER_TERMINAL.position[0],
-        SERVER_TERMINAL.size[1] / 2,
-        SERVER_TERMINAL.position[2]
+        WORKSHOP_WARDROBE_STAGE.position[0],
+        WORKSHOP_WARDROBE_STAGE.size[1] / 2,
+        WORKSHOP_WARDROBE_STAGE.position[2]
       ],
       half: [
-        SERVER_TERMINAL.size[0] / 2,
-        SERVER_TERMINAL.size[1] / 2,
-        SERVER_TERMINAL.size[2] / 2
+        WORKSHOP_WARDROBE_STAGE.size[0] / 2,
+        WORKSHOP_WARDROBE_STAGE.size[1] / 2,
+        WORKSHOP_WARDROBE_STAGE.size[2] / 2
       ],
       rotY: 0
     },
-    ignoreOccluderId: null
+    ignoreOccluderId: WORKSHOP_WARDROBE_STAGE.id,
+    interactionRadius: WORKSHOP_WARDROBE_STAGE.interactionRadius
   });
   list.push({
-    id: NOC_MONITOR_WALL.id,
-    type: 'noc-monitor-wall',
+    id: WORKSHOP_TROPHY_CASE.id,
+    type: 'workshop-trophy-case',
     deskId: null,
     agentId: null,
     box: {
-      center: NOC_MONITOR_WALL.position,
+      center: [
+        WORKSHOP_TROPHY_CASE.position[0],
+        WORKSHOP_TROPHY_CASE.size[1] / 2,
+        WORKSHOP_TROPHY_CASE.position[2]
+      ],
       half: [
-        NOC_MONITOR_WALL.size[0] / 2,
-        NOC_MONITOR_WALL.size[1] / 2,
-        NOC_MONITOR_WALL.size[2] / 2
+        WORKSHOP_TROPHY_CASE.size[0] / 2,
+        WORKSHOP_TROPHY_CASE.size[1] / 2,
+        WORKSHOP_TROPHY_CASE.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: WORKSHOP_TROPHY_CASE.id,
+    interactionRadius: WORKSHOP_TROPHY_CASE.interactionRadius
+  });
+  list.push({
+    id: WORKSHOP_CRAFT_BENCH.id,
+    type: 'workshop-craft-bench',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: [
+        WORKSHOP_CRAFT_BENCH.position[0],
+        WORKSHOP_CRAFT_BENCH.size[1] / 2,
+        WORKSHOP_CRAFT_BENCH.position[2]
+      ],
+      half: [
+        WORKSHOP_CRAFT_BENCH.size[0] / 2,
+        WORKSHOP_CRAFT_BENCH.size[1] / 2,
+        WORKSHOP_CRAFT_BENCH.size[2] / 2
+      ],
+      rotY: 0
+    },
+    ignoreOccluderId: WORKSHOP_CRAFT_BENCH.id,
+    interactionRadius: WORKSHOP_CRAFT_BENCH.interactionRadius
+  });
+  list.push({
+    id: WORKSHOP_HIRING_BOARD.id,
+    type: 'workshop-hiring-board',
+    deskId: null,
+    agentId: null,
+    box: {
+      center: WORKSHOP_HIRING_BOARD.position,
+      half: [
+        WORKSHOP_HIRING_BOARD.size[0] / 2,
+        WORKSHOP_HIRING_BOARD.size[1] / 2,
+        WORKSHOP_HIRING_BOARD.size[2] / 2
       ],
       rotY: 0
     },
     ignoreOccluderId: null,
-    interactionRadius: NOC_MONITOR_WALL.interactionRadius
+    interactionRadius: WORKSHOP_HIRING_BOARD.interactionRadius
   });
-  list.push({
-    id: SERVER_COOLING_UNIT.id,
-    type: 'server-cooling',
-    deskId: null,
-    agentId: null,
-    box: {
-      center: [
-        SERVER_COOLING_UNIT.position[0],
-        SERVER_COOLING_UNIT.size[1] / 2,
-        SERVER_COOLING_UNIT.position[2]
-      ],
-      half: [
-        SERVER_COOLING_UNIT.size[0] / 2,
-        SERVER_COOLING_UNIT.size[1] / 2,
-        SERVER_COOLING_UNIT.size[2] / 2
-      ],
-      rotY: 0
-    },
-    ignoreOccluderId: SERVER_COOLING_UNIT.id,
-    interactionRadius: SERVER_COOLING_UNIT.interactionRadius
-  });
-  for (const keypad of [SERVER_DOOR_KEYPAD, SERVER_DOOR_KEYPAD_INSIDE]) {
-    list.push({
-      id: keypad.id,
-      type: 'server-door-keypad',
-      deskId: null,
-      agentId: null,
-      box: {
-        center: keypad.position,
-        half: [keypad.size[0] / 2, keypad.size[1] / 2, keypad.size[2] / 2],
-        rotY: 0
-      },
-      ignoreOccluderId: null,
-      interactionRadius: keypad.interactionRadius
-    });
-  }
   list.push({
     id: PROJECTOR_SCREEN.id,
     type: 'projector-screen',
@@ -565,7 +554,6 @@ export function buildInteractables(
     interactionRadius: OFFICE_SPEAKER_SWITCH.interactionRadius
   });
   for (const doorway of DOORWAYS) {
-    if (doorway.id === 'door-server') continue;
     const [dx, , dz] = doorway.position;
     const isEastWest = doorway.rotationDeg === 90 || doorway.rotationDeg === 270;
     const offsetX = isEastWest ? (dx < 0 ? -0.5 : 0.5) : 0;
@@ -870,7 +858,10 @@ export type InteractionPanelKind =
   | 'task_board'
   | 'desk_info'
   | 'desk_decorator'
-  | 'server_terminal'
+  | 'workshop_wardrobe'
+  | 'workshop_trophy_case'
+  | 'workshop_craft_bench'
+  | 'workshop_hiring_board'
   | 'projector_cycle'
   | 'coffee_brew'
   | 'vending_dispense'
@@ -880,9 +871,6 @@ export type InteractionPanelKind =
   | 'speakerphone_toggle'
   | 'rgb_toggle'
   | 'speaker_toggle'
-  | 'noc_monitor_wall'
-  | 'server_cooling_toggle'
-  | 'server_door_keypad'
   | 'room_door_toggle'
   | 'personal_sit_toggle'
   | 'personal_monitor_os'
@@ -907,8 +895,6 @@ export interface InteractionContext {
   tvPoweredOn?: boolean;
   rgbLightsOn?: boolean;
   officeSpeakersEnabled?: boolean;
-  serverDoorUnlocked?: boolean;
-  serverCoolingMode?: 'normal' | 'high' | 'eco';
   projectorPoweredOn?: boolean;
   /** Optional map of room door ID -> current open state for contextual open/close prompts. */
   roomDoorOpenStates?: Readonly<Record<string, boolean>>;
@@ -946,9 +932,21 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
     prompt: () => 'Inspect Desk',
     panel: () => 'desk_info'
   },
-  'server-terminal': {
-    prompt: () => 'Inspect Server Rack Console',
-    panel: () => 'server_terminal'
+  'workshop-wardrobe': {
+    prompt: () => 'Open Creature Wardrobe Stage',
+    panel: () => 'workshop_wardrobe'
+  },
+  'workshop-trophy-case': {
+    prompt: () => 'Inspect Trophy & Milestone Gallery',
+    panel: () => 'workshop_trophy_case'
+  },
+  'workshop-craft-bench': {
+    prompt: () => 'Customize Office Desk Decor',
+    panel: () => 'workshop_craft_bench'
+  },
+  'workshop-hiring-board': {
+    prompt: () => 'Open Creature Hiring Board',
+    panel: () => 'workshop_hiring_board'
   },
   'projector-screen': {
     prompt: () => 'Cycle Presentation Slide',
@@ -988,35 +986,20 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
       officeSpeakersEnabled === false ? 'Unmute Office Speakers' : 'Mute Office Speakers',
     panel: () => 'speaker_toggle'
   },
-  'noc-monitor-wall': {
-    prompt: () => 'Open NOC Telemetry Wall',
-    panel: () => 'noc_monitor_wall'
-  },
-  'server-cooling': {
-    prompt: ({ serverCoolingMode }) => {
-      if (serverCoolingMode === 'high') return 'Cooling: High Airflow (Switch to Eco)';
-      if (serverCoolingMode === 'eco') return 'Cooling: Eco Mode (Switch to Normal)';
-      return 'Cooling: Normal Mode (Switch to High Airflow)';
-    },
-    panel: () => 'server_cooling_toggle'
-  },
-  'server-door-keypad': {
-    prompt: ({ serverDoorUnlocked }) =>
-      serverDoorUnlocked ? 'Security Keypad (Unlocked — Lock / Manage)' : 'Enter Server Room PIN',
-    panel: () => 'server_door_keypad'
-  },
   'room-door': {
     prompt: ({ interactableId, roomDoorOpenStates }) => {
       const label =
         interactableId === 'door-conference'
           ? 'Conference Room Door'
-          : interactableId === 'door-breakroom'
-            ? 'Breakroom Door'
-            : interactableId === 'door-patio'
-              ? 'Patio Glass Door'
-              : interactableId === 'door-personal'
-                ? 'Personal Office Door'
-                : 'Room Door';
+          : interactableId === 'door-workshop'
+            ? 'Creature Workshop Door'
+            : interactableId === 'door-breakroom'
+              ? 'Breakroom Door'
+              : interactableId === 'door-patio'
+                ? 'Patio Glass Door'
+                : interactableId === 'door-personal'
+                  ? 'Personal Office Door'
+                  : 'Room Door';
       const isOpen = interactableId ? Boolean(roomDoorOpenStates?.[interactableId]) : false;
       return isOpen ? `Close ${label}` : `Open ${label}`;
     },

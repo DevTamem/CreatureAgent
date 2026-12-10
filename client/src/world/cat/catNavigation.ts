@@ -32,8 +32,8 @@ const NODE_SPECS: readonly NodeSpec[] = [
   // Doorway pass-through nodes: one inside each side of every doorway
   N('door_conference_main', 'main', -6.3, -2, false),
   N('door_conference_conf', 'conference', -8.7, -2, false),
-  N('door_server_main', 'main', 6.0, -3, false),
-  N('door_server_server', 'server', 8.4, -3, false),
+  N('door_workshop_main', 'main', 6.0, -3, false),
+  N('door_workshop_workshop', 'workshop', 8.4, -3, false),
   N('door_breakroom_main', 'main', 5, 5.3, false),
   N('door_breakroom_break', 'breakroom', 5, 7.6, false),
   N('door_patio_main', 'main', 0, -5.3, false),
@@ -48,10 +48,10 @@ const NODE_SPECS: readonly NodeSpec[] = [
   N('conf_se', 'conference', -10, 1.0, false),
   N('conf_south', 'conference', -12.5, 1.3),
 
-  // Server room (racks along z=-6.4 and z=-2.6, cooling unit at (12.0, 0.45))
-  N('server_west', 'server', 9.2, -1.2),
-  N('server_center', 'server', 13, -1.2),
-  N('server_south', 'server', 15.2, -1.2),
+  // Creature Workshop & Trophy Gallery (open center floor between stage, workbench & trophy wall)
+  N('workshop_west', 'workshop', 9.2, -1.2),
+  N('workshop_center', 'workshop', 13, -2.5),
+  N('workshop_east', 'workshop', 15.2, -2.5),
 
   // Breakroom (coffee bar (1.6, 8.2), cooler (8.4, 8.2), beanbags at z=12.6)
   N('break_center', 'breakroom', 5, 9.5),
@@ -81,11 +81,11 @@ const EDGES: ReadonlyArray<readonly [string, string]> = [
   ['conf_ne', 'conf_north'],
   ['conf_east', 'conf_se'],
   ['conf_se', 'conf_south'],
-  ['main_east', 'door_server_main'],
-  ['door_server_main', 'door_server_server'],
-  ['door_server_server', 'server_west'],
-  ['server_west', 'server_center'],
-  ['server_center', 'server_south'],
+  ['main_east', 'door_workshop_main'],
+  ['door_workshop_main', 'door_workshop_workshop'],
+  ['door_workshop_workshop', 'workshop_west'],
+  ['workshop_west', 'workshop_center'],
+  ['workshop_center', 'workshop_east'],
   ['main_east', 'door_breakroom_main'],
   ['main_south', 'door_breakroom_main'],
   ['main_south', 'door_personal_main'],

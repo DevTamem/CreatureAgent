@@ -35,8 +35,8 @@ export type NavNodeId =
   | 'office-center-south'
   | 'doorway-breakroom-in'
   | 'doorway-breakroom-out'
-  | 'doorway-server-in'
-  | 'doorway-server-out'
+  | 'doorway-workshop-in'
+  | 'doorway-workshop-out'
   | 'doorway-conference-in'
   | 'doorway-conference-out'
   | 'breakroom-coffee-station'
@@ -68,7 +68,7 @@ export interface NavNode {
 
 /**
  * Pure-data graph of named waypoints spanning Main Office, Breakroom, Conference Room,
- * Server Room doorways, and the Outdoor Patio & Rooftop Garden (P18.4 + P20.4).
+ * Creature Workshop doorways, and the Outdoor Patio & Rooftop Garden (P18.4 + P20.4).
  * Every connected edge is verified free of wall and furniture clipping.
  */
 export const NAV_NODES: readonly NavNode[] = [
@@ -109,7 +109,7 @@ export const NAV_NODES: readonly NavNode[] = [
       'desk-3-seat',
       'office-center-south',
       'doorway-conference-in',
-      'doorway-server-in'
+      'doorway-workshop-in'
     ],
     restingRotationRad: 0
   },
@@ -124,7 +124,7 @@ export const NAV_NODES: readonly NavNode[] = [
     id: 'doorway-breakroom-in',
     roomId: 'main',
     position: [5.0, 0, 4.8],
-    neighbors: ['office-center-south', 'doorway-breakroom-out', 'doorway-server-in'],
+    neighbors: ['office-center-south', 'doorway-breakroom-out', 'doorway-workshop-in'],
     restingRotationRad: 0
   },
   {
@@ -141,17 +141,17 @@ export const NAV_NODES: readonly NavNode[] = [
     restingRotationRad: 0
   },
   {
-    id: 'doorway-server-in',
+    id: 'doorway-workshop-in',
     roomId: 'main',
     position: [5.6, 0, -2.4],
-    neighbors: ['office-center-north', 'doorway-breakroom-in', 'doorway-server-out'],
+    neighbors: ['office-center-north', 'doorway-breakroom-in', 'doorway-workshop-out'],
     restingRotationRad: Math.PI / 2
   },
   {
-    id: 'doorway-server-out',
-    roomId: 'server',
+    id: 'doorway-workshop-out',
+    roomId: 'workshop',
     position: [8.4, 0, -3.0],
-    neighbors: ['doorway-server-in'],
+    neighbors: ['doorway-workshop-in'],
     restingRotationRad: Math.PI / 2
   },
   {

@@ -84,8 +84,8 @@ describe('RoomDoors proximity, manual toggle, and interaction registry', () => {
       expect(openPrompt).toMatch(/^Close /);
     }
 
-    // Server room door remains managed by its existing PIN keypads, not a room-door interactable
-    expect(interactables.find((item) => item.id === 'door-server')).toBeUndefined();
+    // Creature Workshop uses the same interactive auto/manual door system as the other rooms
+    expect(interactables.find((item) => item.id === 'door-workshop')).toBeDefined();
 
     // Player standing in Main Office facing the Patio glass door can target it
     expect(isInteractable([0, 1.65, -4.8], 'door-patio', interactables, occluders)).toBe(true);

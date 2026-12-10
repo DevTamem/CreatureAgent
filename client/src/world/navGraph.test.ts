@@ -109,7 +109,7 @@ describe('Phase 18.4 — Waypoint NavGraph & A* Pathfinder', () => {
       'office-center-south',
       'doorway-breakroom-in',
       'doorway-breakroom-out',
-      'doorway-server-in',
+      'doorway-workshop-in',
       'doorway-conference-in',
       'breakroom-coffee-station',
       'breakroom-beanbag-1',
@@ -165,7 +165,7 @@ describe('Phase 18.4 — Waypoint NavGraph & A* Pathfinder', () => {
   });
 
   it('routes around a momentarily occluded intermediate node or falls back safely if destination is completely occluded', () => {
-    // 1. Intermediate node `office-center-south` is momentarily occluded -> reroutes via east corridor (`doorway-server-in`)
+    // 1. Intermediate node `office-center-south` is momentarily occluded -> reroutes via east corridor (`doorway-workshop-in`)
     const alternateNodeIds = findNodePath('desk-1-seat', 'breakroom-beanbag-1', {
       blockedNodeIds: ['office-center-south']
     });

@@ -8,12 +8,18 @@ import { soundEngine } from '../audio/soundEngine.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
-export type RoomDoorId = 'door-conference' | 'door-breakroom' | 'door-patio' | 'door-personal';
+export type RoomDoorId =
+  | 'door-conference'
+  | 'door-workshop'
+  | 'door-breakroom'
+  | 'door-patio'
+  | 'door-personal';
 export type RoomDoorManualMode = 'auto' | 'open' | 'closed';
-export type RoomDoorTheme = 'conference' | 'breakroom' | 'patio' | 'personal';
+export type RoomDoorTheme = 'conference' | 'workshop' | 'breakroom' | 'patio' | 'personal';
 
 export const INTERACTIVE_ROOM_DOOR_IDS: readonly RoomDoorId[] = [
   'door-conference',
+  'door-workshop',
   'door-breakroom',
   'door-patio',
   'door-personal'
@@ -21,6 +27,7 @@ export const INTERACTIVE_ROOM_DOOR_IDS: readonly RoomDoorId[] = [
 
 export const ROOM_DOOR_LABELS: Readonly<Record<RoomDoorId, string>> = {
   'door-conference': 'Conference Room Door',
+  'door-workshop': 'Creature Workshop Door',
   'door-breakroom': 'Breakroom Door',
   'door-patio': 'Patio Glass Door',
   'door-personal': 'Personal Office Door'
@@ -28,6 +35,7 @@ export const ROOM_DOOR_LABELS: Readonly<Record<RoomDoorId, string>> = {
 
 export const ROOM_DOOR_THEMES: Readonly<Record<RoomDoorId, RoomDoorTheme>> = {
   'door-conference': 'conference',
+  'door-workshop': 'workshop',
   'door-breakroom': 'breakroom',
   'door-patio': 'patio',
   'door-personal': 'personal'
@@ -267,6 +275,66 @@ function PatioSlidingLeaf({ width, height, side }: DoorLeafGeometryProps): React
   );
 }
 
+/** Warm honey-oak studio workshop door leaf with gridded craft glass window. */
+function WorkshopDoorLeaf({ width, height, side }: DoorLeafGeometryProps): React.JSX.Element {
+  const t = 0.058;
+  const oakColor = '#c58b52';
+  const trimColor = '#8f5b2d';
+  const brassColor = '#f4b942';
+  const stileW = 0.095;
+  const midRailY = 1.12;
+  const topRailH = 0.13;
+  const winW = Math.max(0.2, width - stileW * 2);
+  const winH = Math.max(0.3, height - topRailH - midRailY - 0.05);
+  const winCenterY = midRailY + 0.05 + winH / 2;
+  const handleX = side === 'left' ? width / 2 - 0.11 : -width / 2 + 0.11;
+
+  return (
+    <group>
+      {/* Lower solid oak craft panel */}
+      <mesh position={[0, midRailY / 2, 0]} castShadow receiveShadow>
+        <SoftBoxGeometry args={[width, midRailY, t]} />
+        <ToonMaterial color={oakColor} />
+      </mesh>
+      <mesh position={[0, midRailY / 2, 0]}>
+        <boxGeometry args={[width - 0.2, midRailY - 0.22, t + 0.01]} />
+        <ToonMaterial color={trimColor} outline={false} />
+      </mesh>
+      {/* Upper stiles & top rail */}
+      <mesh position={[-width / 2 + stileW / 2, midRailY + (height - midRailY) / 2, 0]} castShadow>
+        <SoftBoxGeometry args={[stileW, height - midRailY, t]} />
+        <ToonMaterial color={oakColor} />
+      </mesh>
+      <mesh position={[width / 2 - stileW / 2, midRailY + (height - midRailY) / 2, 0]} castShadow>
+        <SoftBoxGeometry args={[stileW, height - midRailY, t]} />
+        <ToonMaterial color={oakColor} />
+      </mesh>
+      <mesh position={[0, height - topRailH / 2, 0]} castShadow>
+        <SoftBoxGeometry args={[winW, topRailH, t]} />
+        <ToonMaterial color={oakColor} />
+      </mesh>
+      {/* Warm sunlit craft glass pane + horizontal mullion */}
+      <mesh position={[0, winCenterY, 0]}>
+        <boxGeometry args={[winW, winH, 0.016]} />
+        <meshBasicMaterial color="#fef3c7" transparent opacity={0.35} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, winCenterY, 0]}>
+        <boxGeometry args={[winW, 0.032, t * 0.72]} />
+        <ToonMaterial color={trimColor} outline={false} />
+      </mesh>
+      {/* Brass workshop pull handles on both sides */}
+      <mesh position={[handleX, 1.08, t / 2 + 0.025]}>
+        <boxGeometry args={[0.028, 0.26, 0.028]} />
+        <ToonMaterial color={brassColor} outline={false} />
+      </mesh>
+      <mesh position={[handleX, 1.08, -t / 2 - 0.025]}>
+        <boxGeometry args={[0.028, 0.26, 0.028]} />
+        <ToonMaterial color={brassColor} outline={false} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Executive dark-walnut & smoked-glass door leaf (Personal Office). */
 function PersonalDoorLeaf({ width, height, side }: DoorLeafGeometryProps): React.JSX.Element {
   const t = 0.06;
@@ -457,6 +525,8 @@ function SingleRoomDoor({
             <group position={[leafWidth / 2, 0, 0]}>
               {theme === 'conference' ? (
                 <ConferenceDoorLeaf width={leafWidth} height={leafHeight} side="left" />
+              ) : theme === 'workshop' ? (
+                <WorkshopDoorLeaf width={leafWidth} height={leafHeight} side="left" />
               ) : theme === 'personal' ? (
                 <PersonalDoorLeaf width={leafWidth} height={leafHeight} side="left" />
               ) : (
@@ -469,6 +539,8 @@ function SingleRoomDoor({
             <group position={[-leafWidth / 2, 0, 0]}>
               {theme === 'conference' ? (
                 <ConferenceDoorLeaf width={leafWidth} height={leafHeight} side="right" />
+              ) : theme === 'workshop' ? (
+                <WorkshopDoorLeaf width={leafWidth} height={leafHeight} side="right" />
               ) : theme === 'personal' ? (
                 <PersonalDoorLeaf width={leafWidth} height={leafHeight} side="right" />
               ) : (
@@ -490,8 +562,8 @@ export interface RoomDoorsProps {
 }
 
 /**
- * Renders room-themed interactive doors for Conference Room, Breakroom & Cafe,
- * and Outdoor Patio (preserving the existing PIN-locked Server Room security door).
+ * Renders room-themed interactive doors for Conference Room, Creature Workshop,
+ * Breakroom & Cafe, Personal Office, and Outdoor Patio.
  */
 export function RoomDoors({
   doorManualModes,
