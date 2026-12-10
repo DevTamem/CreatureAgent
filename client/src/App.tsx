@@ -44,6 +44,7 @@ import { SlideOverPanel } from './components/primitives/SlideOverPanel.js';
 import { TerminalPanel } from './components/terminal/TerminalPanel.js';
 import { NotificationCenter } from './components/primitives/NotificationCenter.js';
 import { DeskDecoratorPanel } from './components/personalization/DeskDecoratorPanel.js';
+import { WardrobePanel } from './components/personalization/WardrobePanel.js';
 import {
   upsertDeduplicatedNotification,
   type AddNotificationInput,
@@ -51,7 +52,6 @@ import {
 } from './components/primitives/notificationStore.js';
 
 import { OfficeWorld } from './world/OfficeWorld.js';
-import { ServerDiagnosticTerminalView } from './world/ServerRoomProps.js';
 import { useDayNightCycle } from './world/useDayNightCycle.js';
 
 export type DashboardTabId = 'overview' | 'world' | 'tasks' | 'agents' | 'hiring' | 'settings';
@@ -123,9 +123,20 @@ export function App({
   const [terminalAgentId, setTerminalAgentId] = useState<string | null>(null);
   const [worldPanel, setWorldPanel] = useState<InteractionRequest | null>(null);
   const [decoratingDeskId, setDecoratingDeskId] = useState<string | null>(null);
+  const [workshopWardrobeAgentId, setWorkshopWardrobeAgentId] = useState<string | null>(null);
   const decoratingDesk = useMemo(
     () => (decoratingDeskId ? desks.find((d) => d.id === decoratingDeskId) ?? null : null),
     [decoratingDeskId, desks]
+  );
+  const activeAgentsList = useMemo(() => agents.filter((a) => !a.archivedAt), [agents]);
+  const workshopWardrobeAgent = useMemo(
+    () =>
+      (workshopWardrobeAgentId
+        ? activeAgentsList.find((a) => a.id === workshopWardrobeAgentId)
+        : null) ??
+      activeAgentsList[0] ??
+      null,
+    [activeAgentsList, workshopWardrobeAgentId]
   );
   const [initialEditAgentId, setInitialEditAgentId] = useState<string | null>(null);
   const [pendingDeskAssignAgentId, setPendingDeskAssignAgentId] = useState<string | null>(null);
@@ -738,6 +749,7 @@ export function App({
     worldPanel.kind !== 'arcade_game' &&
     worldPanel.kind !== 'rgb_toggle' &&
     worldPanel.kind !== 'speaker_toggle' &&
+    worldPanel.kind !== 'workshop_trophy_case' &&
     worldPanel.kind !== 'room_door_toggle' &&
     !worldPanel.kind.startsWith('personal_') &&
     (worldPanel.kind !== 'agent_details' || worldPanelAgent !== null);
@@ -765,21 +777,31 @@ export function App({
         request.kind === 'arcade_game' ||
         request.kind === 'rgb_toggle' ||
         request.kind === 'speaker_toggle' ||
-        request.kind === 'noc_monitor_wall' ||
-        request.kind === 'server_cooling_toggle' ||
-        request.kind === 'server_door_keypad' ||
+        request.kind === 'workshop_trophy_case' ||
         request.kind === 'room_door_toggle' ||
         request.kind.startsWith('personal_')
       ) {
         // In-world toggles/modals (projector, breakroom, whiteboard, arcade, switches,
-        // server room controls, room doors, and personal office props/OS) happen directly in-world.
+        // workshop trophy gallery, room doors, and personal office props/OS) happen directly in-world.
         return;
       }
       setPendingDeskAssignAgentId(null);
       setDeskAssignError(null);
-      if (request.kind === 'server_terminal') {
-        void refreshSystemMetrics();
+      if (request.kind === 'workshop_hiring_board') {
+        navigateToTab('hiring');
+        return;
+      }
+      if (request.kind === 'workshop_wardrobe') {
+        const firstActive = agents.find((a) => !a.archivedAt) ?? null;
+        setWorkshopWardrobeAgentId(firstActive?.id ?? null);
         setWorldPanel(request);
+        return;
+      }
+      if (request.kind === 'workshop_craft_bench') {
+        const firstDesk = desks[0] ?? null;
+        if (firstDesk) {
+          setDecoratingDeskId(firstDesk.id);
+        }
         return;
       }
       if (request.kind === 'desk_decorator') {
@@ -816,7 +838,7 @@ export function App({
       }
       setWorldPanel(request);
     },
-    [agents, desks, refreshSystemMetrics]
+    [agents, desks, navigateToTab]
   );
 
   const agentHasActiveWork = useCallback(
@@ -1184,6 +1206,8 @@ export function App({
                       desks={desks}
                       tasks={tasks}
                       config={config}
+                      systemMetrics={systemMetrics}
+                      onRefreshMetrics={() => void refreshSystemMetrics()}
                       onStartAgent={handleStartAgent}
                       onStopAgent={handleStopAgent}
                       onOpenTerminal={(agent) => setTerminalAgentId(agent.id)}
@@ -1537,22 +1561,59 @@ export function App({
         </div>
       </SlideOverPanel>
 
-      {/* Server Room Retro CRT Diagnostic Terminal (P18.3) */}
+      {/* Creature Workshop 3D Wardrobe Station Slide-Over Panel */}
       <SlideOverPanel
-        isOpen={worldPanel?.kind === 'server_terminal'}
+        isOpen={worldPanel?.kind === 'workshop_wardrobe'}
         onClose={closeWorldPanel}
-        title="Server Rack Diagnostic Console"
-        subtitle="Real-time Disk I/O, SQLite WAL Size, Table Counts & CPU/RAM Health"
-        badgeText="42U TELEMETRY CRT"
-        width="xl"
-        testId="world-server-terminal-panel"
+        title="Creature Wardrobe Station"
+        subtitle="Try on hats, eyewear, neckwear, and handheld accessories live in the Workshop"
+        badgeText="WORKSHOP WARDROBE"
+        width="lg"
+        testId="world-workshop-wardrobe-panel"
       >
-        <ServerDiagnosticTerminalView
-          metrics={systemMetrics}
-          agents={agents}
-          tasks={tasks}
-          onRefresh={() => void refreshSystemMetrics()}
-        />
+        {activeAgentsList.length > 0 && workshopWardrobeAgent ? (
+          <div className="workshop-picker-stack">
+            <div className="workshop-picker-bar" role="tablist" aria-label="Choose creature to dress">
+              {activeAgentsList.map((ag) => (
+                <button
+                  key={ag.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={ag.id === workshopWardrobeAgent.id}
+                  className={`game-btn game-btn-xs ${
+                    ag.id === workshopWardrobeAgent.id ? 'game-btn-primary' : 'game-btn-secondary'
+                  }`}
+                  onClick={() => setWorkshopWardrobeAgentId(ag.id)}
+                  data-testid={`workshop-wardrobe-agent-${ag.id}`}
+                >
+                  {ag.name}
+                </button>
+              ))}
+            </div>
+            <WardrobePanel
+              key={workshopWardrobeAgent.id}
+              agent={workshopWardrobeAgent}
+              onSave={async (wearables) => {
+                await handleUpdateAgentWearables(workshopWardrobeAgent.id, wearables);
+              }}
+              onClose={closeWorldPanel}
+            />
+          </div>
+        ) : (
+          <div className="empty-state-box">
+            <p>No active creatures yet! Recruit a creature first to customize their outfit.</p>
+            <button
+              type="button"
+              className="game-btn game-btn-primary"
+              onClick={() => {
+                closeWorldPanel();
+                navigateToTab('hiring');
+              }}
+            >
+              ✨ Go to Hiring Board
+            </button>
+          </div>
+        )}
       </SlideOverPanel>
 
       {/* Workstation Desk Decorator Slide-Over Panel (P21.4) */}
@@ -1566,11 +1627,33 @@ export function App({
         testId="desk-decorator-slide-over"
       >
         {decoratingDesk && (
-          <DeskDecoratorPanel
-            desk={decoratingDesk}
-            onApply={handleApplyDeskAccessories}
-            onClose={() => setDecoratingDeskId(null)}
-          />
+          <div className="workshop-picker-stack">
+            {desks.length > 1 && (
+              <div className="workshop-picker-bar" role="tablist" aria-label="Choose workstation desk">
+                {desks.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={d.id === decoratingDesk.id}
+                    className={`game-btn game-btn-xs ${
+                      d.id === decoratingDesk.id ? 'game-btn-primary' : 'game-btn-secondary'
+                    }`}
+                    onClick={() => setDecoratingDeskId(d.id)}
+                    data-testid={`workshop-decor-desk-${d.id}`}
+                  >
+                    {d.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <DeskDecoratorPanel
+              key={decoratingDesk.id}
+              desk={decoratingDesk}
+              onApply={handleApplyDeskAccessories}
+              onClose={() => setDecoratingDeskId(null)}
+            />
+          </div>
         )}
       </SlideOverPanel>
     </div>

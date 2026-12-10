@@ -1961,6 +1961,117 @@ button.world-click-prompt:hover { background: #ffe8b8; }
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Creature Workshop & Trophy Gallery + Overview Telemetry ---- */
+.workshop-trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.workshop-trophy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.workshop-trophy-card.is-locked {
+  opacity: 0.78;
+}
+
+.workshop-trophy-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workshop-trophy-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 2px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.workshop-trophy-title {
+  margin: 0 0 4px 0;
+  font-size: 0.92rem;
+}
+
+.workshop-trophy-desc {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.workshop-trophy-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-surface-alt);
+  border: 1.5px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.workshop-trophy-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.workshop-picker-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.workshop-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed var(--border-soft);
+}
+
+.overview-telemetry-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.overview-telemetry-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.telemetry-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.telemetry-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-stat-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .world-controls-popover {
     transition: none;

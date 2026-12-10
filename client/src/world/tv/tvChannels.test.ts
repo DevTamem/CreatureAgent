@@ -452,7 +452,7 @@ describe('Phase 19.2 — Multi-Channel Rendering Engine (CCTV, Parody News, Lo-F
     const roomIdByCam: Record<string, string> = {
       'cam-main': 'main',
       'cam-conf': 'conference',
-      'cam-server': 'server',
+      'cam-workshop': 'workshop',
       'cam-break': 'breakroom',
       'cam-patio': 'patio'
     };
@@ -518,7 +518,7 @@ describe('Phase 19.2 — Multi-Channel Rendering Engine (CCTV, Parody News, Lo-F
       root.render(
         React.createElement(DesktopCctvCapture, {
           active: true,
-          cameraId: 'cam-server',
+          cameraId: 'cam-workshop',
           targetCanvasRef,
           trackedCount: 5
         })

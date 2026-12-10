@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Physics } from '@react-three/rapier';
 import { mountScene } from './cat/catTestUtils.js';
 import { BreakroomProps } from './BreakroomProps.js';
-import { ServerRoomProps } from './ServerRoomProps.js';
+import { WorkshopRoomProps } from './WorkshopRoomProps.js';
 import { ConferenceRoomProps } from './ConferenceRoomProps.js';
 import { PatioProps } from './PatioProps.js';
 import { ToonGradientProvider } from './toon/toonStyle.js';
@@ -16,7 +16,7 @@ describe('cartoon style consistency', () => {
       <ToonGradientProvider>
         <Physics>
           <BreakroomProps caffeinated={false} />
-          <ServerRoomProps agents={[]} tasks={[]} metrics={null} />
+          <WorkshopRoomProps agents={[]} tasks={[]} desks={[]} />
           <ConferenceRoomProps slideIndex={0} agents={[]} tasks={[]} metrics={null} />
           <PatioProps />
         </Physics>

@@ -59,8 +59,8 @@ import {
   type WeatherMode
 } from './environmentConfig.js';
 import { WeatherLayer } from './WeatherLayer.js';
-import type { Agent, SystemMetrics, Task } from '@creature/shared';
-import { ServerRoomProps } from './ServerRoomProps.js';
+import type { Agent, Desk, SystemMetrics, Task } from '@creature/shared';
+import { WorkshopRoomProps } from './WorkshopRoomProps.js';
 import { ConferenceRoomProps } from './ConferenceRoomProps.js';
 import { BreakroomProps } from './BreakroomProps.js';
 import { PatioProps } from './PatioProps.js';
@@ -1133,6 +1133,7 @@ const DEFAULT_ATMOSPHERE = sampleAtmosphere(0.5);
 
 const DEFAULT_DOOR_MANUAL_MODES: Readonly<Record<RoomDoorId, RoomDoorManualMode>> = {
   'door-conference': 'auto',
+  'door-workshop': 'auto',
   'door-breakroom': 'auto',
   'door-patio': 'auto',
   'door-personal': 'auto'
@@ -1167,6 +1168,7 @@ export interface RoomProps {
   sweepClockSeconds?: boolean;
   agents?: readonly Agent[];
   tasks?: readonly Task[];
+  desks?: readonly Desk[];
   systemMetrics?: SystemMetrics | null;
   socketManager?: SocketConnectionManager;
   projectorSlideIndex?: number;
@@ -1183,9 +1185,6 @@ export interface RoomProps {
   rgbLightsOn?: boolean;
   officeSpeakersEnabled?: boolean;
   targetedInteractableId?: string | null;
-  serverCoolingMode?: 'normal' | 'high' | 'eco';
-  serverDoorUnlocked?: boolean;
-  serverKeypadErrorFlash?: boolean;
   doorManualModes?: Readonly<Record<RoomDoorId, RoomDoorManualMode>>;
   onResetDoorManualMode?: (doorId: RoomDoorId) => void;
   onDoorEffectiveOpenChange?: (doorId: RoomDoorId, open: boolean) => void;
@@ -1202,6 +1201,7 @@ export function Room({
   sweepClockSeconds = false,
   agents = [],
   tasks = [],
+  desks = [],
   systemMetrics = null,
   socketManager,
   projectorSlideIndex = 0,
@@ -1218,9 +1218,6 @@ export function Room({
   rgbLightsOn = true,
   officeSpeakersEnabled = true,
   targetedInteractableId = null,
-  serverCoolingMode = 'normal',
-  serverDoorUnlocked = false,
-  serverKeypadErrorFlash = false,
   doorManualModes = DEFAULT_DOOR_MANUAL_MODES,
   onResetDoorManualMode = NOOP_DOOR_RESET,
   onDoorEffectiveOpenChange = NOOP_DOOR_OPEN_CHANGE,
@@ -1304,15 +1301,8 @@ export function Room({
       />
       <BlobShadow position={[BOOKSHELF.position[0], 0, BOOKSHELF.position[2]]} scale={[0.6, 1.2]} />
 
-      {/* Server Room 42U racks + CRT console, Conference Room table + projector screen (P18.3), & Breakroom props (P18.4) */}
-      <ServerRoomProps
-        agents={agents}
-        tasks={tasks}
-        metrics={systemMetrics}
-        coolingMode={serverCoolingMode}
-        doorUnlocked={serverDoorUnlocked}
-        keypadErrorFlash={serverKeypadErrorFlash}
-      />
+      {/* Creature Workshop & Trophy Gallery, Conference Room table + projector, & Breakroom props */}
+      <WorkshopRoomProps agents={agents} tasks={tasks} desks={desks} />
       <ConferenceRoomProps
         slideIndex={projectorSlideIndex}
         agents={agents}

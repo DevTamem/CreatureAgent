@@ -20,17 +20,11 @@ import {
   PLAYER,
   BREAKROOM_ARCADE_MACHINES,
   PERSONAL_BASKETBALL,
-  SERVER_DEFAULT_PIN,
   resolveWorkstations,
   type ArcadeGameId,
   type Vec3
 } from './worldConfig.js';
-import {
-  NocDashboardModal,
-  SERVER_PIN_STORAGE_KEY,
-  ServerKeypadModal,
-  type ServerCoolingMode
-} from './ServerRoomModals.js';
+import { WorkshopTrophyModal } from './WorkshopModals.js';
 import { WorldAudio } from './WorldAudio.js';
 import { buildStatusMap, detectStatusChimes } from './feedback.js';
 import type { StatusMap } from './feedback.js';
@@ -243,20 +237,18 @@ export function OfficeWorld({
   const [arcadeGame, setArcadeGame] = useState<ArcadeGameId | null>(null);
   const [rgbLightsOn, setRgbLightsOn] = useState(true);
   const [officeSpeakersEnabled, setOfficeSpeakersEnabled] = useState(true);
-  const [serverDoorUnlocked, setServerDoorUnlocked] = useState(false);
-  const [serverKeypadOpen, setServerKeypadOpen] = useState(false);
-  const [nocDashboardOpen, setNocDashboardOpen] = useState(false);
-  const [serverCoolingMode, setServerCoolingMode] = useState<ServerCoolingMode>('normal');
-  const [serverKeypadErrorFlash, setServerKeypadErrorFlash] = useState(false);
+  const [workshopTrophyOpen, setWorkshopTrophyOpen] = useState(false);
   const [projectorPoweredOn, setProjectorPoweredOn] = useState(true);
   const [doorManualModes, setDoorManualModes] = useState<Record<RoomDoorId, RoomDoorManualMode>>({
     'door-conference': 'auto',
+    'door-workshop': 'auto',
     'door-breakroom': 'auto',
     'door-patio': 'auto',
     'door-personal': 'auto'
   });
   const [roomDoorOpenStates, setRoomDoorOpenStates] = useState<Record<RoomDoorId, boolean>>({
     'door-conference': false,
+    'door-workshop': false,
     'door-breakroom': false,
     'door-patio': false,
     'door-personal': false
@@ -358,20 +350,11 @@ export function OfficeWorld({
   const handleDoorEffectiveOpenChange = useCallback((doorId: RoomDoorId, open: boolean) => {
     setRoomDoorOpenStates((prev) => (prev[doorId] === open ? prev : { ...prev, [doorId]: open }));
   }, []);
-  const [serverPin, setServerPin] = useState<string>(() => {
-    try {
-      const saved = localStorage.getItem(SERVER_PIN_STORAGE_KEY);
-      return saved && /^\d{4,6}$/.test(saved) ? saved : SERVER_DEFAULT_PIN;
-    } catch {
-      return SERVER_DEFAULT_PIN;
-    }
-  });
   const effectiveOverlayOpen =
     overlayOpen ||
     whiteboardOpen ||
     arcadeGame !== null ||
-    serverKeypadOpen ||
-    nocDashboardOpen ||
+    workshopTrophyOpen ||
     personalOsOpen;
   const tvStaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -551,15 +534,9 @@ export function OfficeWorld({
     } else if (resolved.kind === 'speaker_toggle') {
       soundEngine.play('activate');
       setOfficeSpeakersEnabled((v) => !v);
-    } else if (resolved.kind === 'noc_monitor_wall') {
+    } else if (resolved.kind === 'workshop_trophy_case') {
       soundEngine.play('activate');
-      setNocDashboardOpen(true);
-    } else if (resolved.kind === 'server_cooling_toggle') {
-      soundEngine.play('activate');
-      setServerCoolingMode((m) => (m === 'normal' ? 'high' : m === 'high' ? 'eco' : 'normal'));
-    } else if (resolved.kind === 'server_door_keypad') {
-      soundEngine.play('activate');
-      setServerKeypadOpen(true);
+      setWorkshopTrophyOpen(true);
     } else if (resolved.kind === 'room_door_toggle') {
       soundEngine.play('activate');
       if (isInteractiveRoomDoorId(resolved.interactableId)) {
@@ -826,6 +803,7 @@ export function OfficeWorld({
                 sweepClockSeconds={timeMode === 'fixed'}
                 agents={agents}
                 tasks={tasks}
+                desks={desks}
                 systemMetrics={systemMetrics}
                 socketManager={socketManager}
                 projectorSlideIndex={projectorSlideIndex}
@@ -842,9 +820,6 @@ export function OfficeWorld({
                 rgbLightsOn={rgbLightsOn}
                 officeSpeakersEnabled={officeSpeakersEnabled}
                 targetedInteractableId={targetId}
-                serverCoolingMode={serverCoolingMode}
-                serverDoorUnlocked={serverDoorUnlocked}
-                serverKeypadErrorFlash={serverKeypadErrorFlash}
                 doorManualModes={doorManualModes}
                 onResetDoorManualMode={handleResetDoorManualMode}
                 onDoorEffectiveOpenChange={handleDoorEffectiveOpenChange}
@@ -933,8 +908,6 @@ export function OfficeWorld({
               tvPoweredOn,
               rgbLightsOn,
               officeSpeakersEnabled,
-              serverDoorUnlocked,
-              serverCoolingMode,
               projectorPoweredOn,
               roomDoorOpenStates,
               personalSeated,
@@ -1136,42 +1109,12 @@ export function OfficeWorld({
       </div>
       <WhiteboardOverlay isOpen={whiteboardOpen} onClose={() => setWhiteboardOpen(false)} />
       <ArcadeOverlay game={arcadeGame} onClose={() => setArcadeGame(null)} />
-      <ServerKeypadModal
-        isOpen={serverKeypadOpen}
-        unlocked={serverDoorUnlocked}
-        currentPin={serverPin}
-        onClose={() => setServerKeypadOpen(false)}
-        onUnlock={() => {
-          setServerDoorUnlocked(true);
-          setServerKeypadOpen(false);
-        }}
-        onLock={() => {
-          setServerDoorUnlocked(false);
-          setServerKeypadOpen(false);
-        }}
-        onChangePin={(nextPin) => {
-          setServerPin(nextPin);
-          try {
-            localStorage.setItem(SERVER_PIN_STORAGE_KEY, nextPin);
-          } catch {
-            /* ignore storage errors */
-          }
-        }}
-        onErrorFlash={() => {
-          setServerKeypadErrorFlash(true);
-          setTimeout(() => setServerKeypadErrorFlash(false), 600);
-        }}
-      />
-      <NocDashboardModal
-        isOpen={nocDashboardOpen}
-        metrics={systemMetrics}
+      <WorkshopTrophyModal
+        isOpen={workshopTrophyOpen}
         agents={agents}
         tasks={tasks}
-        coolingMode={serverCoolingMode}
-        doorUnlocked={serverDoorUnlocked}
-        onChangeCoolingMode={setServerCoolingMode}
-        onToggleDoorLock={() => setServerDoorUnlocked((v) => !v)}
-        onClose={() => setNocDashboardOpen(false)}
+        desks={desks}
+        onClose={() => setWorkshopTrophyOpen(false)}
       />
       <PersonalMonitorOs
         open={personalOsOpen}
@@ -1180,6 +1123,7 @@ export function OfficeWorld({
         onTabChange={setPersonalOsTab}
         agents={agents}
         tasks={tasks}
+        systemMetrics={systemMetrics}
         onOpenAgentTerminal={(agentId) => {
           onInteractRef.current?.({
             kind: 'terminal',

@@ -24,7 +24,7 @@ export const DOG_STATES: readonly DogState[] = [
 
 export interface Waypoint {
   id: string;
-  /** e.g. 'main', 'conference', 'server', 'breakroom', 'patio'. */
+  /** e.g. 'main', 'conference', 'workshop', 'breakroom', 'patio'. */
   room: string;
   /** y = floor height (usually 0). */
   position: [number, number, number];

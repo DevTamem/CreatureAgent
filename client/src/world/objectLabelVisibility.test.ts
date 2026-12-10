@@ -8,8 +8,8 @@ import {
   BREAKROOM_COFFEE,
   BREAKROOM_TV,
   CONFERENCE_WHITEBOARD,
-  SERVER_TERMINAL,
   TASK_BOARD,
+  WORKSHOP_WARDROBE_STAGE,
   WORKSTATIONS
 } from './worldConfig.js';
 
@@ -18,7 +18,7 @@ describe('objectLabelVisibility', () => {
     expect(findRoomForPoint(WORKSTATIONS[0].position)?.id).toBe('main');
     expect(findRoomForPoint(TASK_BOARD.position)?.id).toBe('main');
     expect(findRoomForPoint(CONFERENCE_WHITEBOARD.position)?.id).toBe('conference');
-    expect(findRoomForPoint(SERVER_TERMINAL.position)?.id).toBe('server');
+    expect(findRoomForPoint(WORKSHOP_WARDROBE_STAGE.position)?.id).toBe('workshop');
     expect(findRoomForPoint(BREAKROOM_COFFEE.position)?.id).toBe('breakroom');
     expect(findRoomForPoint(BREAKROOM_TV.position)?.id).toBe('breakroom');
   });
@@ -51,9 +51,12 @@ describe('objectLabelVisibility', () => {
       isObjectLabelVisibleFrom([0, 1.65, -2.7 + OBJECT_LABEL_MAX_DISTANCE + 0.5], deskLabelPos)
     ).toBe(false);
 
-    // Server terminal from far away in another room
+    // Workshop wardrobe stage from far away in another room
     expect(
-      isObjectLabelVisibleFrom([0, 1.65, 4.5], [SERVER_TERMINAL.position[0], 1.6, SERVER_TERMINAL.position[2]])
+      isObjectLabelVisibleFrom(
+        [0, 1.65, 4.5],
+        [WORKSHOP_WARDROBE_STAGE.position[0], 1.6, WORKSHOP_WARDROBE_STAGE.position[2]]
+      )
     ).toBe(false);
   });
 

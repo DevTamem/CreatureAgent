@@ -22,7 +22,7 @@ import {
   type ProjectorSlideTitle,
   type Vec3
 } from './worldConfig.js';
-import { formatBytesHuman } from './ServerRoomProps.js';
+import { formatBytesHuman } from '../utils/formatMetrics.js';
 import {
   getSharedConferenceWhiteboardCanvas,
   type WhiteboardCanvas

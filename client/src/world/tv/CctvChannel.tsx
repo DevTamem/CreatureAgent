@@ -13,7 +13,7 @@ export const CCTV_THROTTLE_INTERVAL_MS = 66;
 export type DesktopCctvCameraId =
   | 'cam-main'
   | 'cam-conf'
-  | 'cam-server'
+  | 'cam-workshop'
   | 'cam-break'
   | 'cam-patio';
 
@@ -57,15 +57,15 @@ export const DESKTOP_CCTV_CAMERAS: readonly DesktopCctvCameraSpec[] = [
     sectorHint: 'TABLE, PROJECTOR & WHITEBOARD'
   },
   {
-    id: 'cam-server',
+    id: 'cam-workshop',
     code: 'CAM 03',
-    label: 'CAM 03 — Server Room',
-    room: 'Server Room',
-    hudBadge: 'CAM-03 · SERVER ROOM',
+    label: 'CAM 03 — Creature Workshop',
+    room: 'Workshop',
+    hudBadge: 'CAM-03 · WORKSHOP',
     position: [8.6, 4.8, 0.3],
-    lookAt: [13.5, 0.8, -3.5],
+    lookAt: [13.8, 0.8, -3.5],
     fov: 62,
-    sectorHint: '42U RACKS & NOC WALL'
+    sectorHint: 'WARDROBE, WORKBENCH & TROPHIES'
   },
   {
     id: 'cam-break',
