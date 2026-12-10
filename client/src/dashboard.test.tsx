@@ -865,6 +865,21 @@ describe('Phase 09 — Cartoon-Game 2D Dashboard Unit & UI Suite', () => {
       expect(globalThis.localStorage.getItem('creature_office_ui_prefs_v1')).toContain(
         'cozy-night'
       );
+
+      // World time defaults to real-time, allows picking a custom time, and resets back to real-time
+      const timeModeSelect = screen.getByTestId('settings-time-mode-select') as HTMLSelectElement;
+      expect(timeModeSelect.value).toBe('realtime');
+      expect(screen.queryByTestId('settings-time-reset-realtime')).toBeNull();
+
+      fireEvent.change(screen.getByTestId('settings-time-input'), {
+        target: { value: '06:30' }
+      });
+      expect(timeModeSelect.value).toBe('fixed');
+      expect((screen.getByTestId('settings-time-input') as HTMLInputElement).value).toBe('06:30');
+
+      fireEvent.click(screen.getByTestId('settings-time-reset-realtime'));
+      expect(timeModeSelect.value).toBe('realtime');
+      expect(screen.queryByTestId('settings-time-reset-realtime')).toBeNull();
     });
   });
 });

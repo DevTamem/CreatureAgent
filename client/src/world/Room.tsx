@@ -51,9 +51,11 @@ import { getTerminalStreamStore } from '../realtime/terminalStreamStore.js';
 import { DeskAccessoriesModel } from './personalization/DeskAccessories.js';
 import {
   CEILING_PENDANTS,
+  dateFromTimeOfDay,
   sampleAtmosphere,
   type AtmosphereSample,
   type CeilingPendantDef,
+  type TimeMode,
   type WeatherMode
 } from './environmentConfig.js';
 import { WeatherLayer } from './WeatherLayer.js';
@@ -467,16 +469,24 @@ const CODE_LINE_BASE_Y = [0.1, 0.03, -0.04, -0.11] as const;
 
 function LockScreenMonitorSurface({
   theme,
-  deskId
+  deskId,
+  timeMode = 'realtime',
+  timeOfDay
 }: {
   theme?: LockScreenBackgroundTheme;
   deskId?: string;
+  timeMode?: TimeMode;
+  timeOfDay?: number;
 }): React.JSX.Element {
   const resolvedTheme = theme ?? resolveLockScreenTheme(deskId);
   const manager = useMemo(() => createLockScreenTexture(resolvedTheme), [resolvedTheme]);
 
   useFrame(() => {
-    manager.tick();
+    const forcedDate =
+      timeMode !== 'realtime' && timeOfDay !== undefined
+        ? dateFromTimeOfDay(timeOfDay)
+        : undefined;
+    manager.tick(forcedDate);
   });
 
   useEffect(() => {
@@ -556,7 +566,9 @@ function MonitorScreenSurface({
   deskId,
   agentId,
   agentName,
-  socketManager
+  socketManager,
+  timeMode = 'realtime',
+  timeOfDay
 }: {
   screen: ScreenVisualSpec;
   zOffset: number;
@@ -565,6 +577,8 @@ function MonitorScreenSurface({
   agentId?: string | null;
   agentName?: string | null;
   socketManager?: SocketConnectionManager;
+  timeMode?: TimeMode;
+  timeOfDay?: number;
 }): React.JSX.Element {
   const shimmerGroupRef = useRef<THREE.Group>(null);
   const promptCursorRef = useRef<THREE.Mesh>(null);
@@ -598,7 +612,12 @@ function MonitorScreenSurface({
   return (
     <group position={[0, 0, zOffset]} rotation={[0, flipY ? Math.PI : 0, 0]}>
       {isLockScreen ? (
-        <LockScreenMonitorSurface theme={screen.lockScreenTheme} deskId={deskId} />
+        <LockScreenMonitorSurface
+          theme={screen.lockScreenTheme}
+          deskId={deskId}
+          timeMode={timeMode}
+          timeOfDay={timeOfDay}
+        />
       ) : isLiveTerminal && agentId && socketManager ? (
         <LiveTerminalMonitorSurface
           agentId={agentId}
@@ -686,11 +705,15 @@ function MonitorScreenSurface({
 export function WorkstationModel({
   ws,
   bound,
-  socketManager
+  socketManager,
+  timeMode = 'realtime',
+  timeOfDay
 }: {
   ws: Workstation;
   bound?: BoundWorkstation;
   socketManager?: SocketConnectionManager;
+  timeMode?: TimeMode;
+  timeOfDay?: number;
 }): React.JSX.Element {
   const { width: w, depth: d, height: h } = DESK_DIMENSIONS;
   const rot = (ws.rotationDeg * Math.PI) / 180;
@@ -741,6 +764,8 @@ export function WorkstationModel({
           agentId={bound?.agent?.id ?? null}
           agentName={agentName}
           socketManager={socketManager}
+          timeMode={timeMode}
+          timeOfDay={timeOfDay}
         />
         {/* Power LED indicator on lower-right bezel from creature's perspective (-X, -Z) */}
         <mesh position={[-0.28, -0.19, -0.028]}>
@@ -1137,6 +1162,7 @@ export interface RoomProps {
   boundWorkstations?: readonly BoundWorkstation[];
   atmosphere?: AtmosphereSample;
   weather?: WeatherMode;
+  timeMode?: TimeMode;
   timeOfDay?: number;
   sweepClockSeconds?: boolean;
   agents?: readonly Agent[];
@@ -1171,6 +1197,7 @@ export function Room({
   boundWorkstations,
   atmosphere = DEFAULT_ATMOSPHERE,
   weather = 'clear',
+  timeMode = 'realtime',
   timeOfDay = 0.45,
   sweepClockSeconds = false,
   agents = [],
@@ -1314,7 +1341,13 @@ export function Room({
       {effectiveBounds.map((bound) => (
         <React.Fragment key={bound.ws.deskId}>
           <BlobShadow position={bound.ws.position} scale={[1.1, 0.8]} />
-          <WorkstationModel ws={bound.ws} bound={bound} socketManager={socketManager} />
+          <WorkstationModel
+            ws={bound.ws}
+            bound={bound}
+            socketManager={socketManager}
+            timeMode={timeMode}
+            timeOfDay={timeOfDay}
+          />
         </React.Fragment>
       ))}
       {PLANTERS.map((p) => (

@@ -1932,6 +1932,35 @@ button.world-click-prompt:hover { background: #ffe8b8; }
   font-weight: 700;
 }
 
+.world-controls-time-input {
+  padding: 2px 6px;
+  border-radius: 7px;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.world-controls-reset-time-btn {
+  align-self: flex-end;
+}
+
+.world-time-settings-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.world-time-input {
+  width: auto;
+  min-width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .world-controls-popover {
     transition: none;

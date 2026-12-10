@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { clampVolume, type AudioPreferences } from '../audio/soundEngine.js';
-import { formatTimeOfDayClock, type TimeMode, type WeatherMode } from './environmentConfig.js';
+import {
+  formatTimeOfDayClock,
+  parseClockTimeToTimeOfDay,
+  resolveDayPhaseLabel,
+  type TimeMode,
+  type WeatherMode
+} from './environmentConfig.js';
 import type { PlayerBuffSnapshot } from './navGraph.js';
 
 export interface WorldControlsHudProps {
@@ -119,6 +125,17 @@ export function WorldControlsHud({
   const volumePercent = Math.round(audio.soundVolume * 100);
   const sensitivityPercent = Math.round(((sensitivity - 0.0008) / (0.006 - 0.0008)) * 100);
   const clockLabel = formatTimeOfDayClock(timeOfDay);
+  const dayPhase = resolveDayPhaseLabel(timeOfDay);
+  const skyStatusIcon =
+    weather === 'rainy'
+      ? '🌧️'
+      : dayPhase === 'night'
+        ? '🌙'
+        : dayPhase === 'dawn'
+          ? '🌅'
+          : dayPhase === 'sunset'
+            ? '🌇'
+            : '☀️';
 
   return (
     <div className="world-hud-dock" ref={dockRef} data-testid="world-hud-dock">
@@ -170,7 +187,7 @@ export function WorldControlsHud({
           data-testid="world-controls-trigger"
         >
           <span className="world-hud-trigger-status" aria-hidden="true">
-            {weather === 'rainy' ? '🌧️' : '☀️'} {clockLabel}
+            {skyStatusIcon} {clockLabel}
           </span>
           {debug && (
             <span className="world-hud-trigger-tag" title="Physics colliders visible">
@@ -268,16 +285,28 @@ export function WorldControlsHud({
               aria-label="Day/night cycle mode"
               data-testid="world-time-mode-select"
             >
-              <option value="fixed">Fixed</option>
+              <option value="realtime">Real-time (Live)</option>
+              <option value="fixed">Custom / Fixed</option>
               <option value="accelerated">Accelerated (10m)</option>
-              <option value="realtime">Real-time</option>
             </select>
           </label>
 
-          <label className="world-controls-slider-row">
+          <div className="world-controls-slider-row">
             <span className="world-controls-field-header">
               <span>Time of Day</span>
-              <span className="world-controls-readout">{clockLabel}</span>
+              <input
+                type="time"
+                className="world-controls-time-input"
+                value={clockLabel}
+                onChange={(e) => {
+                  const parsed = parseClockTimeToTimeOfDay(e.target.value);
+                  if (parsed !== null) {
+                    onTimeOfDayChange(parsed);
+                  }
+                }}
+                aria-label="Set exact time of day"
+                data-testid="world-time-input"
+              />
             </span>
             <input
               type="range"
@@ -289,7 +318,18 @@ export function WorldControlsHud({
               aria-label="Time of day"
               data-testid="world-time-slider"
             />
-          </label>
+          </div>
+
+          {timeMode !== 'realtime' && (
+            <button
+              type="button"
+              className="game-btn game-btn-xs game-btn-secondary world-controls-reset-time-btn"
+              onClick={() => onTimeModeChange('realtime')}
+              data-testid="world-time-reset-realtime"
+            >
+              ⏱ Reset to Real-time
+            </button>
+          )}
         </section>
 
         {/* Controls & Debug Section */}

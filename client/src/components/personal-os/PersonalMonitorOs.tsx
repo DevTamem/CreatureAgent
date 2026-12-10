@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent, Task } from '@creature/shared';
-import type { TimeMode, WeatherMode } from '../../world/environmentConfig.js';
+import {
+  dateFromTimeOfDay,
+  formatTimeOfDayClock,
+  parseClockTimeToTimeOfDay,
+  type TimeMode,
+  type WeatherMode
+} from '../../world/environmentConfig.js';
 import {
   PERSONAL_MOOD_PRESETS,
   VINYL_TRACKS,
@@ -406,6 +412,11 @@ export function PersonalMonitorOs({
     const id = window.setInterval(() => setNow(new Date()), 15_000);
     return () => window.clearInterval(id);
   }, [open]);
+
+  const displayedNow = useMemo(
+    () => (timeMode === 'realtime' ? now : dateFromTimeOfDay(fixedTime, now)),
+    [timeMode, fixedTime, now]
+  );
 
   // Escape closes Personal OS; digits & Backspace drive PIN entry while locked
   useEffect(() => {
@@ -1041,9 +1052,9 @@ export function PersonalMonitorOs({
                 </button>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, fontSize: 12 }}>
                 <span style={{ color: '#94a3b8' }}>Time of Day:</span>
-                {(['realtime', 'accelerated', 'fixed'] as const).map((tm) => (
+                {(['realtime', 'fixed', 'accelerated'] as const).map((tm) => (
                   <button
                     key={tm}
                     type="button"
@@ -1059,9 +1070,29 @@ export function PersonalMonitorOs({
                       fontWeight: 600
                     }}
                   >
-                    {tm}
+                    {tm === 'realtime' ? 'Real-time' : tm === 'fixed' ? 'Custom' : 'Accelerated'}
                   </button>
                 ))}
+                <input
+                  type="time"
+                  aria-label="Set room time of day"
+                  value={formatTimeOfDayClock(fixedTime)}
+                  onChange={(e) => {
+                    const parsed = parseClockTimeToTimeOfDay(e.target.value);
+                    if (parsed !== null) {
+                      onFixedTimeChange(parsed);
+                    }
+                  }}
+                  style={{
+                    padding: '3px 7px',
+                    borderRadius: 6,
+                    border: '1px solid rgba(255,255,255,0.18)',
+                    background: 'rgba(15,23,42,0.75)',
+                    color: '#f8fafc',
+                    fontSize: 11,
+                    fontWeight: 600
+                  }}
+                />
                 {timeMode === 'fixed' && (
                   <input
                     type="range"
@@ -1070,7 +1101,7 @@ export function PersonalMonitorOs({
                     step={0.01}
                     value={fixedTime}
                     onChange={(e) => onFixedTimeChange(Number(e.target.value))}
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minWidth: 90 }}
                   />
                 )}
               </div>
@@ -1373,8 +1404,8 @@ export function PersonalMonitorOs({
                 </div>
 
                 <div className="pos-lock-clock">
-                  <div className="pos-lock-time">{formatClockTime(now)}</div>
-                  <div className="pos-lock-date">{formatClockDate(now)}</div>
+                  <div className="pos-lock-time">{formatClockTime(displayedNow)}</div>
+                  <div className="pos-lock-date">{formatClockDate(displayedNow)}</div>
                 </div>
 
                 <div
@@ -1521,7 +1552,7 @@ export function PersonalMonitorOs({
               🏀 {hoopScore}
             </span>
             <span style={{ fontWeight: 600, color: '#f8fafc', fontSize: 12 }}>
-              {formatClockDate(now)} · {formatClockTime(now)}
+              {formatClockDate(displayedNow)} · {formatClockTime(displayedNow)}
             </span>
             <button
               type="button"
@@ -1584,10 +1615,10 @@ export function PersonalMonitorOs({
             <div className="pos-widget-card">
               <div className="pos-widget-title">Personal Office</div>
               <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.05 }}>
-                {formatClockTime(now)}
+                {formatClockTime(displayedNow)}
               </div>
               <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.82)', marginTop: 4 }}>
-                {formatClockDate(now)} · {weatherMode === 'rainy' ? '🌧️ Rainy' : '☀️ Clear'}
+                {formatClockDate(displayedNow)} · {weatherMode === 'rainy' ? '🌧️ Rainy' : '☀️ Clear'}
               </div>
               <div
                 style={{

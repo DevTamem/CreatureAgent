@@ -6,6 +6,11 @@ import {
 } from '@creature/shared';
 import { clampVolume, DEFAULT_SOUND_VOLUME, soundEngine } from '../../audio/soundEngine.js';
 import {
+  formatTimeOfDayClock,
+  parseClockTimeToTimeOfDay,
+  type TimeMode
+} from '../../world/environmentConfig.js';
+import {
   handleFormBlurCapture,
   handleFormInput,
   syncFormRequiredFieldsOnSubmit
@@ -52,13 +57,21 @@ export interface SettingsViewProps {
   uiPreferences: LocalUiPreferences;
   onUpdateConfig: (updates: UpdateAppConfig) => Promise<PublicAppConfig>;
   onUpdateUiPreferences: (prefs: LocalUiPreferences) => void;
+  timeMode?: TimeMode;
+  timeOfDay?: number;
+  onTimeModeChange?: (mode: TimeMode) => void;
+  onTimeOfDayChange?: (timeOfDay: number) => void;
 }
 
 export function SettingsView({
   config,
   uiPreferences,
   onUpdateConfig,
-  onUpdateUiPreferences
+  onUpdateUiPreferences,
+  timeMode = 'realtime',
+  timeOfDay = 0.5,
+  onTimeModeChange,
+  onTimeOfDayChange
 }: SettingsViewProps): React.ReactElement {
   const [officeName, setOfficeName] = useState(config?.officeName ?? 'AI Creature Office');
   const [workspaceRoots, setWorkspaceRoots] = useState<string[]>(
@@ -374,6 +387,54 @@ export function SettingsView({
                 </button>
               </div>
             </div>
+
+            {onTimeModeChange && onTimeOfDayChange && (
+              <div className="preference-row" data-testid="settings-world-time-row">
+                <div>
+                  <strong>World Clock &amp; Time of Day</strong>
+                  <p className="muted-text">
+                    Syncs to your real local time by default. Pick a custom time or cycle mode to
+                    preview lighting at any hour.
+                  </p>
+                </div>
+                <div className="world-time-settings-controls">
+                  <select
+                    className="game-select"
+                    value={timeMode}
+                    onChange={(e) => onTimeModeChange(e.target.value as TimeMode)}
+                    aria-label="World time mode"
+                    data-testid="settings-time-mode-select"
+                  >
+                    <option value="realtime">Real-time (Live)</option>
+                    <option value="fixed">Custom / Fixed</option>
+                    <option value="accelerated">Accelerated (10m)</option>
+                  </select>
+                  <input
+                    type="time"
+                    className="game-input world-time-input"
+                    value={formatTimeOfDayClock(timeOfDay)}
+                    onChange={(e) => {
+                      const parsed = parseClockTimeToTimeOfDay(e.target.value);
+                      if (parsed !== null) {
+                        onTimeOfDayChange(parsed);
+                      }
+                    }}
+                    aria-label="Custom world time"
+                    data-testid="settings-time-input"
+                  />
+                  {timeMode !== 'realtime' && (
+                    <button
+                      type="button"
+                      className="game-btn game-btn-xs game-btn-secondary"
+                      onClick={() => onTimeModeChange('realtime')}
+                      data-testid="settings-time-reset-realtime"
+                    >
+                      ⏱ Reset to Real-time
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="preference-row">
               <div>
