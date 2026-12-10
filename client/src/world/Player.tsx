@@ -127,6 +127,9 @@ export function Player({
   const look = useRef<{ yaw: number; pitch: number }>({ yaw: PLAYER.spawnYaw, pitch: 0 });
   const vel = useRef({ x: 0, z: 0 });
   const locked = useRef(false);
+  /** Unlocked mouse-look fallback engaged when an overlay closes (e.g. via Escape where browsers refuse Pointer Lock). */
+  const softLook = useRef(false);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const overlayRef = useRef(overlayOpen);
   const seatedRef = useRef(seated);
   const onStandUpRef = useRef(onStandUp);
@@ -200,44 +203,96 @@ export function Player({
     if (overlayOpen) {
       keys.current = { ...NO_KEYS };
       vel.current = { x: 0, z: 0 };
+      softLook.current = false;
+      lastPointer.current = null;
       if (document.pointerLockElement) document.exitPointerLock();
+      onLockChange(false);
     } else if (wasOverlayOpen.current) {
-      // Overlay just closed (e.g. Escape): attempt to resume first-person control. Browsers may
-      // refuse without a fresh user gesture; the HUD then shows "Click to look around".
+      // Overlay just closed (e.g. Escape): browsers reject requestPointerLock() on Escape because
+      // Escape does not grant user activation. Engage soft mouse-look immediately so the player
+      // can look around right away without clicking, and still attempt native Pointer Lock (which
+      // succeeds on click-dismiss and auto-upgrades on the next movement/action key or click).
+      softLook.current = true;
+      lastPointer.current = null;
+      onLockChange(true);
       try {
         const result = gl.domElement.requestPointerLock() as unknown;
         if (result instanceof Promise) result.catch(() => undefined);
       } catch {
-        /* refused; player clicks to resume */
+        /* refused (e.g. Escape); softLook keeps mouse look active until next gesture */
       }
     }
     wasOverlayOpen.current = overlayOpen;
-  }, [overlayOpen, gl]);
+  }, [overlayOpen, gl, onLockChange]);
 
   useEffect(() => {
     const canvas = gl.domElement;
     const clearKeys = (): void => {
       keys.current = { ...NO_KEYS };
+      lastPointer.current = null;
     };
 
-    const onClick = (): void => {
+    const tryRequestLock = (): void => {
       if (overlayRef.current || document.pointerLockElement === canvas) return;
       try {
         const result = canvas.requestPointerLock() as unknown;
         if (result instanceof Promise) result.catch(() => undefined);
       } catch {
-        /* lock refused; player can click again */
+        /* lock refused; softLook or a later gesture will handle it */
       }
+    };
+
+    const onClick = (): void => {
+      tryRequestLock();
     };
     const onLockState = (): void => {
       const isLocked = document.pointerLockElement === canvas;
       locked.current = isLocked;
-      if (!isLocked) clearKeys();
-      onLockChange(isLocked);
+      if (isLocked) {
+        softLook.current = false;
+        lastPointer.current = null;
+        onLockChange(true);
+      } else if (!softLook.current) {
+        clearKeys();
+        onLockChange(false);
+      }
+    };
+    const onLockError = (): void => {
+      const isLocked = document.pointerLockElement === canvas;
+      locked.current = isLocked;
+      if (!isLocked && !softLook.current) {
+        clearKeys();
+        onLockChange(false);
+      }
     };
     const onMouseMove = (e: MouseEvent): void => {
-      if (!locked.current) return;
-      look.current = applyMouseLook(look.current, e.movementX, e.movementY, sensRef.current);
+      if (overlayRef.current) return;
+      if (locked.current) {
+        look.current = applyMouseLook(look.current, e.movementX, e.movementY, sensRef.current);
+        return;
+      }
+      if (!softLook.current) return;
+      if (
+        e.target instanceof HTMLElement &&
+        Boolean(
+          e.target.closest(
+            '.world-hud-dock, .hud-dashboard-toggle-btn, .world-controls-popover, .dashboard-overlay-open'
+          )
+        )
+      ) {
+        lastPointer.current = null;
+        return;
+      }
+      const prev = lastPointer.current;
+      const dx = prev !== null ? e.clientX - prev.x : e.movementX || 0;
+      const dy = prev !== null ? e.clientY - prev.y : e.movementY || 0;
+      lastPointer.current = { x: e.clientX, y: e.clientY };
+      if (dx !== 0 || dy !== 0) {
+        look.current = applyMouseLook(look.current, dx, dy, sensRef.current);
+      }
+    };
+    const onMouseLeave = (): void => {
+      lastPointer.current = null;
     };
     const onKey = (down: boolean) => (e: KeyboardEvent) => {
       if (overlayRef.current) return;
@@ -253,6 +308,10 @@ export function Player({
       ) {
         return;
       }
+      // Silently upgrade softLook -> native Pointer Lock on the first valid user-activation key
+      if (down && softLook.current && !locked.current && e.code !== 'Escape' && e.code !== 'Tab') {
+        tryRequestLock();
+      }
       if (down && e.code === 'KeyE' && !e.repeat) {
         pointTimerRef.current = HAND_POINT_DURATION;
       }
@@ -261,7 +320,7 @@ export function Player({
         onStandUpRef.current?.();
         return;
       }
-      if (!locked.current || seatedRef.current) return;
+      if ((!locked.current && !softLook.current) || seatedRef.current) return;
       const k = keyToMove(e.code);
       if (!k) return;
       e.preventDefault();
@@ -276,8 +335,9 @@ export function Player({
 
     canvas.addEventListener('click', onClick);
     document.addEventListener('pointerlockchange', onLockState);
-    document.addEventListener('pointerlockerror', onLockState);
+    document.addEventListener('pointerlockerror', onLockError);
     document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseleave', onMouseLeave);
     document.addEventListener('keydown', onKeyDown);
     document.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearKeys);
@@ -286,13 +346,16 @@ export function Player({
     return () => {
       canvas.removeEventListener('click', onClick);
       document.removeEventListener('pointerlockchange', onLockState);
-      document.removeEventListener('pointerlockerror', onLockState);
+      document.removeEventListener('pointerlockerror', onLockError);
       document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseleave', onMouseLeave);
       document.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearKeys);
       document.removeEventListener('visibilitychange', clearKeys);
       if (document.pointerLockElement === canvas) document.exitPointerLock();
+      softLook.current = false;
+      lastPointer.current = null;
       keys.current = { ...NO_KEYS };
     };
   }, [gl, onLockChange]);
@@ -387,7 +450,7 @@ export function Player({
     if (!isSeated && seatBlendRef.current < 0.002) seatBlendRef.current = 0;
     if (isSeated && seatBlendRef.current > 0.998) seatBlendRef.current = 1;
 
-    const active = locked.current && !overlayRef.current && !isSeated;
+    const active = (locked.current || softLook.current) && !overlayRef.current && !isSeated;
     const wish = active ? wishDirection(keys.current, look.current.yaw) : { x: 0, z: 0 };
     vel.current = dampVelocity(
       vel.current,

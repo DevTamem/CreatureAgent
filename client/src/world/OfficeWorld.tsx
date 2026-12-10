@@ -1118,7 +1118,10 @@ export function OfficeWorld({
       />
       <PersonalMonitorOs
         open={personalOsOpen}
-        onClose={() => setPersonalOsOpen(false)}
+        onClose={() => {
+          setPersonalOsOpen(false);
+          resumeLook();
+        }}
         activeTab={personalOsTab}
         onTabChange={setPersonalOsTab}
         agents={agents}
