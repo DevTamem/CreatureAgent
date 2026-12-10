@@ -8,13 +8,16 @@ import {
   ACCELERATED_CYCLE_MS,
   CEILING_PENDANTS,
   computeTimeOfDay,
+  dateFromTimeOfDay,
   formatTimeOfDayClock,
   lerpHexColor,
   normalizeTimeOfDay,
+  parseClockTimeToTimeOfDay,
   parseHexColor,
   sampleAtmosphere
 } from './environmentConfig.js';
-import { stepRainAudioBlend, stepTimeOfDay } from './useDayNightCycle.js';
+import { stepRainAudioBlend, stepTimeOfDay, useDayNightCycle } from './useDayNightCycle.js';
+import { render, fireEvent, cleanup } from '@testing-library/react';
 import {
   RAIN_STREAK_COUNT,
   WINDOW_RAIN_FRAGMENT_SHADER,
@@ -135,6 +138,74 @@ describe('Phase 18.2 — Day/Night Cycle & Dynamic Weather Shaders', () => {
     // Realtime mode maps local midnight + 6 hours to 0.25
     const localMorning = new Date(2026, 10, 18, 6, 0, 0, 0).getTime();
     expect(computeTimeOfDay('realtime', localMorning)).toBeCloseTo(0.25, 5);
+
+    // Parsing HH:MM strings and converting normalized timeOfDay to Date
+    expect(parseClockTimeToTimeOfDay('00:00')).toBeCloseTo(0, 6);
+    expect(parseClockTimeToTimeOfDay('06:00')).toBeCloseTo(0.25, 6);
+    expect(parseClockTimeToTimeOfDay('12:00')).toBeCloseTo(0.5, 6);
+    expect(parseClockTimeToTimeOfDay('18:30')).toBeCloseTo((18 * 60 + 30) / (24 * 60), 6);
+    expect(parseClockTimeToTimeOfDay('25:00')).toBeNull();
+    expect(parseClockTimeToTimeOfDay('12:60')).toBeNull();
+    expect(parseClockTimeToTimeOfDay('not-a-time')).toBeNull();
+
+    const baseDate = new Date(2026, 11, 10, 0, 0, 0, 0);
+    const derived = dateFromTimeOfDay(0.75, baseDate);
+    expect(derived.getFullYear()).toBe(2026);
+    expect(derived.getMonth()).toBe(11);
+    expect(derived.getDate()).toBe(10);
+    expect(derived.getHours()).toBe(18);
+    expect(derived.getMinutes()).toBe(0);
+
+    // Every HH:MM minute of the day round-trips accurately without floating-point off-by-one
+    for (let m = 0; m < 24 * 60; m++) {
+      const hh = Math.floor(m / 60).toString().padStart(2, '0');
+      const mm = (m % 60).toString().padStart(2, '0');
+      const label = `${hh}:${mm}`;
+      const parsed = parseClockTimeToTimeOfDay(label);
+      expect(parsed).not.toBeNull();
+      expect(formatTimeOfDayClock(parsed!)).toBe(label);
+    }
+  });
+
+  it('useDayNightCycle defaults to realtime local clock and allows switching to custom time and back', () => {
+    let fakeNowMs = new Date(2026, 11, 10, 9, 0, 0, 0).getTime();
+
+    function CycleHarness(): React.JSX.Element {
+      const cycle = useDayNightCycle({ now: () => fakeNowMs });
+      return React.createElement(
+        'div',
+        null,
+        React.createElement('span', { 'data-testid': 'mode' }, cycle.mode),
+        React.createElement('span', { 'data-testid': 'clock' }, formatTimeOfDayClock(cycle.timeOfDay)),
+        React.createElement(
+          'button',
+          { type: 'button', 'data-testid': 'set-sunset', onClick: () => cycle.setTimeOfDay(0.75) },
+          'Sunset'
+        ),
+        React.createElement(
+          'button',
+          { type: 'button', 'data-testid': 'set-realtime', onClick: () => cycle.setMode('realtime') },
+          'Realtime'
+        )
+      );
+    }
+
+    const { getByTestId } = render(React.createElement(CycleHarness));
+    expect(getByTestId('mode').textContent).toBe('realtime');
+    expect(getByTestId('clock').textContent).toBe('09:00');
+
+    // User changes the time -> switches to fixed mode at 18:00
+    fireEvent.click(getByTestId('set-sunset'));
+    expect(getByTestId('mode').textContent).toBe('fixed');
+    expect(getByTestId('clock').textContent).toBe('18:00');
+
+    // Advance real clock and switch back to realtime -> snaps to live time
+    fakeNowMs = new Date(2026, 11, 10, 21, 30, 0, 0).getTime();
+    fireEvent.click(getByTestId('set-realtime'));
+    expect(getByTestId('mode').textContent).toBe('realtime');
+    expect(getByTestId('clock').textContent).toBe('21:30');
+
+    cleanup();
   });
 
   it('generates 250 rain streaks, updates falling positions, and fades rain_loop.mp3 audio blend', () => {

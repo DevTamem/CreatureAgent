@@ -1,7 +1,7 @@
 /**
  * Phase 18.2: Frame-interpolated day/night time progression hook & R3F ticker.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import {
   ACCELERATED_CYCLE_MS,
@@ -18,6 +18,8 @@ export interface DayNightCycleOptions {
   initialTimeOfDay?: number;
   initialWeather?: WeatherMode;
   now?: () => number;
+  /** Disable internal real-time interval ticking (e.g. when a controlled state overrides this hook). */
+  enabled?: boolean;
 }
 
 export interface DayNightCycleState {
@@ -75,13 +77,19 @@ export function stepRainAudioBlend(
   return Number((currentBlend + Math.sign(target - currentBlend) * maxDelta).toFixed(4));
 }
 
+const DEFAULT_NOW = (): number => Date.now();
+
 export function useDayNightCycle(options: DayNightCycleOptions = {}): DayNightCycleState {
   const {
-    initialMode = 'fixed',
+    initialMode = 'realtime',
     initialTimeOfDay = 0.5,
     initialWeather = 'clear',
-    now = () => Date.now()
+    now = DEFAULT_NOW,
+    enabled = true
   } = options;
+
+  const nowRef = useRef(now);
+  nowRef.current = now;
 
   const [mode, setModeState] = useState<TimeMode>(initialMode);
   const [timeOfDay, setTimeOfDayState] = useState<number>(() =>
@@ -94,15 +102,40 @@ export function useDayNightCycle(options: DayNightCycleOptions = {}): DayNightCy
   const modeRef = useRef<TimeMode>(mode);
   modeRef.current = mode;
 
-  const setMode = useCallback(
-    (nextMode: TimeMode) => {
-      setModeState(nextMode);
-      if (nextMode === 'realtime') {
-        setTimeOfDayState(computeTimeOfDay('realtime', now()));
+  // Keep real-time mode synced to the local system clock once per second (and on tab focus),
+  // independent of R3F frame ticking so the website stays on live time even if WebGL is paused.
+  useEffect(() => {
+    if (!enabled || mode !== 'realtime') return;
+
+    const syncNow = () => {
+      setTimeOfDayState(computeTimeOfDay('realtime', nowRef.current()));
+    };
+
+    syncNow();
+    const intervalId = globalThis.setInterval(syncNow, 1000);
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        syncNow();
       }
-    },
-    [now]
-  );
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    return () => {
+      globalThis.clearInterval(intervalId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
+  }, [enabled, mode]);
+
+  const setMode = useCallback((nextMode: TimeMode) => {
+    setModeState(nextMode);
+    if (nextMode === 'realtime') {
+      setTimeOfDayState(computeTimeOfDay('realtime', nowRef.current()));
+    }
+  }, []);
 
   const setTimeOfDay = useCallback((nextTime: number) => {
     setModeState('fixed');
@@ -117,15 +150,12 @@ export function useDayNightCycle(options: DayNightCycleOptions = {}): DayNightCy
     setWeatherState((prev) => (prev === 'rainy' ? 'clear' : 'rainy'));
   }, []);
 
-  const stepFrame = useCallback(
-    (dtSeconds: number, nowMs?: number) => {
-      const activeMode = modeRef.current;
-      if (activeMode === 'fixed') return;
-      const timestamp = nowMs ?? now();
-      setTimeOfDayState((prev) => stepTimeOfDay(prev, activeMode, dtSeconds, timestamp));
-    },
-    [now]
-  );
+  const stepFrame = useCallback((dtSeconds: number, nowMs?: number) => {
+    const activeMode = modeRef.current;
+    if (activeMode === 'fixed') return;
+    const timestamp = nowMs ?? nowRef.current();
+    setTimeOfDayState((prev) => stepTimeOfDay(prev, activeMode, dtSeconds, timestamp));
+  }, []);
 
   const atmosphere = useMemo(() => sampleAtmosphere(timeOfDay), [timeOfDay]);
 
@@ -143,7 +173,8 @@ export function useDayNightCycle(options: DayNightCycleOptions = {}): DayNightCy
 }
 
 /**
- * R3F Canvas child component that drives frame-interpolated time progression when mode !== 'fixed'.
+ * R3F Canvas child component that drives smooth 20 Hz frame-interpolated time progression
+ * in `accelerated` mode (`realtime` is synced at 1 Hz by `useDayNightCycle` itself).
  */
 export function DayNightCycleTicker({
   mode,
@@ -154,7 +185,7 @@ export function DayNightCycleTicker({
 }): null {
   const accumRef = useRef(0);
   useFrame((_, dt) => {
-    if (mode === 'fixed') return;
+    if (mode !== 'accelerated') return;
     accumRef.current += dt;
     // Throttle React state updates to ~20 Hz for smooth interpolation without excessive re-renders
     if (accumRef.current >= 0.05) {

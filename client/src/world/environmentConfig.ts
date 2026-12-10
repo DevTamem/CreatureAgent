@@ -324,8 +324,42 @@ export function sampleAtmosphere(timeOfDay: number): AtmosphereSample {
  */
 export function formatTimeOfDayClock(timeOfDay: number): string {
   const t = normalizeTimeOfDay(timeOfDay);
-  const totalMinutes = Math.floor(t * 24 * 60) % (24 * 60);
+  const totalMinutes = Math.floor(t * 24 * 60 + 1e-9) % (24 * 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Parses a 24-hour "HH:MM" clock string (e.g. from <input type="time">) into a
+ * normalized timeOfDay in [0, 1). Returns null for invalid strings.
+ */
+export function parseClockTimeToTimeOfDay(clockStr: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(clockStr.trim());
+  if (!match) return null;
+  const hours = Number.parseInt(match[1]!, 10);
+  const minutes = Number.parseInt(match[2]!, 10);
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+  return normalizeTimeOfDay((hours * 60 + minutes) / (24 * 60));
+}
+
+/**
+ * Builds a Date on the same calendar day as `baseDate` with hours/minutes/seconds
+ * derived from normalized `timeOfDay` in [0, 1).
+ */
+export function dateFromTimeOfDay(timeOfDay: number, baseDate: Date = new Date()): Date {
+  const t = normalizeTimeOfDay(timeOfDay);
+  const totalSeconds = Math.floor(t * 24 * 60 * 60 + 1e-6) % (24 * 60 * 60);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return new Date(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate(),
+    hours,
+    minutes,
+    seconds,
+    0
+  );
 }

@@ -52,6 +52,7 @@ import {
 
 import { OfficeWorld } from './world/OfficeWorld.js';
 import { ServerDiagnosticTerminalView } from './world/ServerRoomProps.js';
+import { useDayNightCycle } from './world/useDayNightCycle.js';
 
 export type DashboardTabId = 'overview' | 'world' | 'tasks' | 'agents' | 'hiring' | 'settings';
 
@@ -133,6 +134,10 @@ export function App({
   const [uiPreferences, setUiPreferences] = useState<LocalUiPreferences>(() =>
     loadLocalUiPreferences()
   );
+  const dayNightCycle = useDayNightCycle({
+    initialMode: 'realtime',
+    initialWeather: 'clear'
+  });
 
   const pushNotification = useCallback((input: AddNotificationInput) => {
     setNotifications((prev) => upsertDeduplicatedNotification(prev, input));
@@ -992,6 +997,7 @@ export function App({
             soundVolume: uiPreferences.soundVolume
           }}
           onAudioChange={(a) => handleUpdateUiPreferences({ ...uiPreferences, ...a })}
+          dayNightCycle={dayNightCycle}
         />
       </div>
 
@@ -1249,6 +1255,10 @@ export function App({
                       uiPreferences={uiPreferences}
                       onUpdateConfig={handleUpdateConfig}
                       onUpdateUiPreferences={handleUpdateUiPreferences}
+                      timeMode={dayNightCycle.mode}
+                      timeOfDay={dayNightCycle.timeOfDay}
+                      onTimeModeChange={dayNightCycle.setMode}
+                      onTimeOfDayChange={dayNightCycle.setTimeOfDay}
                     />
                   )}
                 </>

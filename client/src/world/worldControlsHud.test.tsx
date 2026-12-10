@@ -89,6 +89,20 @@ describe('WorldControlsHud', () => {
 
     fireEvent.change(screen.getByTestId('world-time-slider'), { target: { value: '0.75' } });
     expect(props.onTimeOfDayChange).toHaveBeenCalledWith(0.75);
+
+    fireEvent.change(screen.getByTestId('world-time-input'), { target: { value: '06:00' } });
+    expect(props.onTimeOfDayChange).toHaveBeenCalledWith(0.25);
+
+    fireEvent.click(screen.getByTestId('world-time-reset-realtime'));
+    expect(props.onTimeModeChange).toHaveBeenCalledWith('realtime');
+  });
+
+  it('hides the reset-to-realtime button while already in realtime mode', () => {
+    const props = createProps({ timeMode: 'realtime' });
+    render(<WorldControlsHud {...props} />);
+
+    fireEvent.click(screen.getByTestId('world-controls-trigger'));
+    expect(screen.queryByTestId('world-time-reset-realtime')).toBeNull();
   });
 
   it('keeps active buff badges visible even while the popover is collapsed', () => {

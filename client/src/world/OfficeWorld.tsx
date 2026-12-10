@@ -36,7 +36,11 @@ import { buildStatusMap, detectStatusChimes } from './feedback.js';
 import type { StatusMap } from './feedback.js';
 import { DEFAULT_SOUND_VOLUME, soundEngine } from '../audio/soundEngine.js';
 import type { AudioPreferences } from '../audio/soundEngine.js';
-import { DayNightCycleTicker, useDayNightCycle } from './useDayNightCycle.js';
+import {
+  DayNightCycleTicker,
+  useDayNightCycle,
+  type DayNightCycleState
+} from './useDayNightCycle.js';
 import { WorldControlsHud } from './WorldControlsHud.js';
 import {
   isInteractiveRoomDoorId,
@@ -186,6 +190,8 @@ export interface OfficeWorldProps {
   audio?: AudioPreferences;
   /** Called when the HUD mute/volume controls change the preferences. */
   onAudioChange?: (audio: AudioPreferences) => void;
+  /** Optional externally-managed day/night cycle state shared with the dashboard. */
+  dayNightCycle?: DayNightCycleState;
 }
 
 const DEFAULT_AUDIO: AudioPreferences = { soundEnabled: true, soundVolume: DEFAULT_SOUND_VOLUME };
@@ -219,7 +225,8 @@ export function OfficeWorld({
   onProjectorSlideChange,
   onInteract,
   audio = DEFAULT_AUDIO,
-  onAudioChange
+  onAudioChange,
+  dayNightCycle: controlledDayNightCycle
 }: OfficeWorldProps): React.JSX.Element {
   const [webgl] = useState(() => isWebGLAvailable());
   const [error, setError] = useState<string | null>(null);
@@ -444,6 +451,11 @@ export function OfficeWorld({
     onProjectorSlideChange?.(next);
   }, [onProjectorSlideChange, projectorSlideIndex]);
   const handleLock = useCallback((v: boolean) => setLocked(v), []);
+  const internalDayNightCycle = useDayNightCycle({
+    initialMode: 'realtime',
+    initialWeather: 'clear',
+    enabled: !controlledDayNightCycle
+  });
   const {
     mode: timeMode,
     timeOfDay,
@@ -453,11 +465,7 @@ export function OfficeWorld({
     setTimeOfDay,
     toggleWeather,
     stepFrame
-  } = useDayNightCycle({
-    initialMode: 'fixed',
-    initialTimeOfDay: 0.5,
-    initialWeather: 'clear'
-  });
+  } = controlledDayNightCycle ?? internalDayNightCycle;
 
   const workstations = useMemo(() => resolveWorkstations(desks), [desks]);
   const boundWorkstations = useMemo(
@@ -813,6 +821,7 @@ export function OfficeWorld({
                 boundWorkstations={boundWorkstations}
                 atmosphere={atmosphere}
                 weather={weather}
+                timeMode={timeMode}
                 timeOfDay={timeOfDay}
                 sweepClockSeconds={timeMode === 'fixed'}
                 agents={agents}
