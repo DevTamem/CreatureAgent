@@ -137,7 +137,7 @@ describe('Phase 18.3 — Creature Workshop & Conference Room Projector', () => {
     });
   });
 
-  it('targeting the projector screen returns prompt "Cycle Presentation Slide"', () => {
+  it('targeting the cinema projector screen returns prompt "Open YouTube Cinema Remote"', () => {
     const eye: Vec3 = [-16.2, 1.65, -2.0];
     const dir: Vec3 = [-1, 0.05, 0];
 
@@ -145,7 +145,7 @@ describe('Phase 18.3 — Creature Workshop & Conference Room Projector', () => {
     expect(hit).not.toBeNull();
     expect(hit?.interactable.id).toBe(PROJECTOR_SCREEN.id);
     expect(hit?.interactable.type).toBe('projector-screen');
-    expect(interactionPrompt(hit!.interactable)).toBe('Cycle Presentation Slide');
+    expect(interactionPrompt(hit!.interactable)).toBe('Open YouTube Cinema Remote');
     expect(resolveInteraction(hit!.interactable)).toMatchObject({
       kind: 'projector_cycle',
       interactableId: PROJECTOR_SCREEN.id
@@ -278,30 +278,35 @@ describe('Phase 18.3 — Creature Workshop & Conference Room Projector', () => {
     root.unmount();
   });
 
-  it('renders ProjectorSlideContent with accurate live metrics', () => {
-    const metrics: SystemMetrics = {
-      cpuPercent: 34.5,
-      memoryRssMb: 212.8,
-      dbSizeBytes: 131072,
-      activeSubagents: 2,
-      uptimeSeconds: 900,
-      status: 'busy',
-      tableCounts: {
-        agents: 2,
-        tasks: 4,
-        attempts: 3,
-        desks: 6,
-        repositories: 1
-      }
-    };
+  it('renders ProjectorSlideContent in YouTube Cinema browse and player modes', async () => {
+    const { render } = await import('@testing-library/react');
+    const browseView = render(
+      <ProjectorSlideContent
+        slideIndex={0}
+        agents={[makeAgent('a1', 'running')]}
+        tasks={[makeTask('t1', 'completed')]}
+      />
+    );
+    expect(browseView.getByTestId('cinema-youtube-browse')).toBeTruthy();
+    browseView.unmount();
 
-    const slideEl = ProjectorSlideContent({
-      slideIndex: 2,
-      agents: [makeAgent('a1', 'running')],
-      tasks: [makeTask('t1', 'completed')],
-      metrics
-    });
-    expect(slideEl).toBeTruthy();
+    const playerView = render(
+      <ProjectorSlideContent
+        slideIndex={0}
+        agents={[makeAgent('a1', 'running')]}
+        tasks={[makeTask('t1', 'completed')]}
+        currentVideo={{
+          videoId: 'jfKfPfyJRdk',
+          title: 'Lofi Stream',
+          channel: 'Lofi Girl',
+          duration: 'LIVE',
+          views: 'Live',
+          thumbnail: 'https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg'
+        }}
+      />
+    );
+    expect(playerView.getByTestId('cinema-youtube-player')).toBeTruthy();
+    playerView.unmount();
   });
 
   it('mounts BreakroomProps (coffee maker, water cooler, beanbags) and animates idle creatures walking toward the Breakroom (P18.4)', async () => {
@@ -501,17 +506,17 @@ describe('Phase 20.1 — Interactive Conference Whiteboard & Canvas Mirroring', 
   const occluders = buildOccluders();
   const interactables = buildInteractables(new Map());
 
-  it('registers CONFERENCE_WHITEBOARD in worldConfig INTERACTABLES at [-13, 1.6, 2.35] with 2.8m × 1.4m × 0.08m dimensions', () => {
+  it('registers CONFERENCE_WHITEBOARD in worldConfig INTERACTABLES on Main Office South wall at [0.5, 1.6, 5.95]', () => {
     expect(CONFERENCE_WHITEBOARD.id).toBe('whiteboard-conference-1');
-    expect(CONFERENCE_WHITEBOARD.position).toEqual([-13, 1.6, 2.35]);
+    expect(CONFERENCE_WHITEBOARD.position).toEqual([0.5, 1.6, 5.95]);
     expect(CONFERENCE_WHITEBOARD.rotation).toEqual([0, Math.PI, 0]);
     expect(CONFERENCE_WHITEBOARD.size).toEqual([2.8, 1.4, 0.08]);
-    expect(CONFERENCE_WHITEBOARD.interactionRadius).toBe(2.5);
+    expect(CONFERENCE_WHITEBOARD.interactionRadius).toBe(2.8);
     expect(INTERACTABLES.CONFERENCE_WHITEBOARD).toEqual(CONFERENCE_WHITEBOARD);
   });
 
-  it('targets whiteboard-conference-1 within 2.5m radius in Conference Room with prompt "Draw on Whiteboard"', () => {
-    const eye: Vec3 = [-13, 1.65, 0.5];
+  it('targets whiteboard-conference-1 within 2.8m radius in Main Office with prompt "Draw on Whiteboard"', () => {
+    const eye: Vec3 = [0.5, 1.65, 4.0];
     const dir: Vec3 = [0, -0.02, 1];
 
     expect(isInteractable(eye, 'whiteboard-conference-1', interactables, occluders)).toBe(true);
@@ -519,7 +524,7 @@ describe('Phase 20.1 — Interactive Conference Whiteboard & Canvas Mirroring', 
     expect(hit).not.toBeNull();
     expect(hit?.interactable.id).toBe('whiteboard-conference-1');
     expect(hit?.interactable.type).toBe('conference-whiteboard');
-    expect(hit!.distance).toBeLessThanOrEqual(2.5);
+    expect(hit!.distance).toBeLessThanOrEqual(2.8);
     expect(interactionPrompt(hit!.interactable)).toBe('Draw on Whiteboard');
     expect(resolveInteraction(hit!.interactable)).toMatchObject({
       kind: 'conference_whiteboard',
@@ -557,9 +562,9 @@ describe('Phase 20.1 — Interactive Conference Whiteboard & Canvas Mirroring', 
 
     const wbNode = scene.getObjectByName(CONFERENCE_WHITEBOARD.id);
     expect(wbNode).toBeDefined();
-    expect(wbNode?.position.x).toBeCloseTo(-13, 4);
+    expect(wbNode?.position.x).toBeCloseTo(0.5, 4);
     expect(wbNode?.position.y).toBeCloseTo(1.6, 4);
-    expect(wbNode?.position.z).toBeCloseTo(2.35, 4);
+    expect(wbNode?.position.z).toBeCloseTo(5.95, 4);
     expect(wbNode?.userData).toMatchObject({
       testId: 'world-whiteboard-conference-1',
       interactableId: 'whiteboard-conference-1',

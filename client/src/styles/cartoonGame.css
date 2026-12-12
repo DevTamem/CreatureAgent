@@ -1273,6 +1273,561 @@ button.world-click-prompt:hover { background: #ffe8b8; }
   justify-content: space-between;
 }
 
+/* ---- Classic Cinema 3D YouTube Screen ---- */
+.world-cinema-screen {
+  width: 500px;
+  height: 281px;
+  min-height: 281px;
+  padding: 0;
+  background: #0d0b14;
+  color: #f8fafc;
+  border: 2px solid #3b1d2e;
+  border-radius: 6px;
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.world-cinema-screen.is-playing-video {
+  border: 0;
+  border-radius: 0;
+  background: #000000;
+}
+
+.cinema-screen-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: linear-gradient(90deg, #1b1124 0%, #2b1322 100%);
+  border-bottom: 1px solid rgba(250, 204, 21, 0.28);
+  flex-shrink: 0;
+}
+
+.cinema-screen-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cinema-yt-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 14px;
+  border-radius: 4px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.cinema-screen-brand-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: #fef3c7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cinema-screen-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.cinema-screen-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cinema-screen-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.cinema-screen-btn-primary {
+  background: #dc2626;
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+.cinema-screen-btn-primary:hover {
+  background: #b91c1c;
+}
+
+.cinema-player-stage {
+  flex: 1;
+  width: 100%;
+  background: #000000;
+  display: flex;
+}
+
+.cinema-youtube-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.cinema-browse-stage {
+  flex: 1;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  background: radial-gradient(circle at top, #1f142b 0%, #0d0b14 100%);
+}
+
+.cinema-screen-search {
+  display: flex;
+  gap: 6px;
+}
+
+.cinema-screen-search-input {
+  flex: 1;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 5px;
+  padding: 4px 8px;
+  color: #f8fafc;
+  font-size: 10.5px;
+}
+
+.cinema-screen-cats {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.cinema-screen-cat {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cinema-screen-cat:hover {
+  background: rgba(220, 38, 38, 0.5);
+  border-color: #f87171;
+}
+
+.cinema-screen-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  overflow: hidden;
+}
+
+.cinema-screen-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 3px;
+  text-align: left;
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.cinema-screen-card:hover {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.12);
+}
+
+.cinema-screen-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #020617;
+}
+
+.cinema-screen-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-screen-dur {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #f8fafc;
+  font-size: 8px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.cinema-screen-card-title {
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cinema-screen-card-sub {
+  font-size: 8px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Cinema YouTube Remote Modal ([E]) ---- */
+.cinema-remote-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 7, 18, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.cinema-remote-panel {
+  width: min(920px, 94vw);
+  max-height: 86vh;
+  background: linear-gradient(160deg, #1b1326 0%, #120d1b 100%);
+  color: #f8fafc;
+  border: 3px solid #eab308;
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.cinema-remote-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: linear-gradient(90deg, #2b1322 0%, #1e1630 100%);
+  border-bottom: 1px solid rgba(234, 179, 8, 0.3);
+}
+
+.cinema-remote-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fde047;
+}
+
+.cinema-remote-title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.cinema-remote-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cinema-chip-btn {
+  background: rgba(255, 255, 255, 0.09);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cinema-chip-btn.is-active {
+  background: rgba(234, 179, 8, 0.22);
+  border-color: #facc15;
+  color: #fef08a;
+}
+
+.cinema-close-btn {
+  background: #dc2626;
+  color: #ffffff;
+  border: 1px solid #f87171;
+  border-radius: 10px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.cinema-close-btn:hover {
+  background: #b91c1c;
+}
+
+.cinema-now-playing {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px;
+  background: rgba(159, 18, 57, 0.24);
+  border-bottom: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+.cinema-now-playing-thumb {
+  width: 96px;
+  height: 54px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.cinema-now-playing-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.cinema-now-playing-badge {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fda4af;
+}
+
+.cinema-now-playing-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cinema-now-playing-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.cinema-stop-btn {
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cinema-search-form {
+  display: flex;
+  gap: 10px;
+  padding: 14px 20px 10px;
+}
+
+.cinema-search-input {
+  flex: 1;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cinema-search-input:focus {
+  outline: none;
+  border-color: #facc15;
+}
+
+.cinema-search-submit {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.cinema-search-submit:hover {
+  background: #b91c1c;
+}
+
+.cinema-category-row {
+  display: flex;
+  gap: 8px;
+  padding: 0 20px 12px;
+  flex-wrap: wrap;
+}
+
+.cinema-cat-pill {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cinema-cat-pill.is-active,
+.cinema-cat-pill:hover {
+  background: #be123c;
+  border-color: #fb7185;
+  color: #ffffff;
+}
+
+.cinema-grid-wrap {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 20px 20px;
+}
+
+.cinema-fallback-note {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(234, 179, 8, 0.14);
+  border: 1px solid rgba(234, 179, 8, 0.35);
+  color: #fef08a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cinema-empty-state {
+  padding: 36px 20px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cinema-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.cinema-video-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.cinema-video-card:hover {
+  transform: translateY(-2px);
+  border-color: #facc15;
+}
+
+.cinema-video-card.is-playing {
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.35);
+}
+
+.cinema-thumb-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #020617;
+}
+
+.cinema-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-duration-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  background: rgba(0, 0, 0, 0.84);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.cinema-playing-pill {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.cinema-card-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cinema-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cinema-card-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ==========================================================================
    Phase 21.4: Creature Personalization & Desk Decorator UI
    ========================================================================== */
