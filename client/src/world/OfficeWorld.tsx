@@ -19,9 +19,12 @@ import { bindWorkstationsToBackend } from './workstationBinding.js';
 import {
   PLAYER,
   BREAKROOM_ARCADE_MACHINES,
+  CINEMA_SEATS,
   PERSONAL_BASKETBALL,
+  PERSONAL_CHAIR,
   resolveWorkstations,
   type ArcadeGameId,
+  type SeatAnchor,
   type Vec3
 } from './worldConfig.js';
 import { WorkshopTrophyModal } from './WorkshopModals.js';
@@ -57,6 +60,12 @@ import {
 import { cycleLofiStationIndex, getLofiStation } from '../audio/youtubeAudio.js';
 import { WhiteboardOverlay } from './whiteboard/WhiteboardOverlay.js';
 import { ArcadeOverlay } from './arcade/ArcadeOverlay.js';
+import { CinemaYoutubeModal } from './cinema/CinemaYoutubeModal.js';
+import {
+  DEFAULT_CINEMA_VIDEOS,
+  searchYoutubeVideos,
+  type YoutubeVideoItem
+} from './cinema/cinemaYoutube.js';
 import {
   RUBBER_DUCK_WISDOM,
   VINYL_TRACKS,
@@ -239,6 +248,28 @@ export function OfficeWorld({
   const [officeSpeakersEnabled, setOfficeSpeakersEnabled] = useState(true);
   const [workshopTrophyOpen, setWorkshopTrophyOpen] = useState(false);
   const [projectorPoweredOn, setProjectorPoweredOn] = useState(true);
+  // Cinema & YouTube state
+  const [cinemaDimmed, setCinemaDimmed] = useState(false);
+  const [cinemaRemoteOpen, setCinemaRemoteOpen] = useState(false);
+  const [cinemaCurrentVideo, setCinemaCurrentVideo] = useState<YoutubeVideoItem | null>(null);
+  const [cinemaSearchQuery, setCinemaSearchQuery] = useState('');
+  const [cinemaSearchResults, setCinemaSearchResults] = useState<readonly YoutubeVideoItem[]>(
+    DEFAULT_CINEMA_VIDEOS
+  );
+  const [cinemaSearchLoading, setCinemaSearchLoading] = useState(false);
+  const [cinemaSearchSource, setCinemaSearchSource] = useState<
+    'youtube' | 'oembed' | 'fallback' | null
+  >(null);
+  const [cinemaRecentVideos, setCinemaRecentVideos] = useState<readonly YoutubeVideoItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('creature_cinema_recent_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.slice(0, 12) : [];
+    } catch {
+      return [];
+    }
+  });
   const [doorManualModes, setDoorManualModes] = useState<Record<RoomDoorId, RoomDoorManualMode>>({
     'door-conference': 'auto',
     'door-workshop': 'auto',
@@ -253,8 +284,14 @@ export function OfficeWorld({
     'door-patio': false,
     'door-personal': false
   });
-  // Personal Office state
-  const [personalSeated, setPersonalSeated] = useState(false);
+  // Seated state (shared between Personal Office executive chair and Cinema Room recliners)
+  const [activeSeatId, setActiveSeatId] = useState<string | null>(null);
+  const personalSeated = activeSeatId === PERSONAL_CHAIR.id;
+  const activeCinemaSeat = useMemo(
+    () => (activeSeatId ? (CINEMA_SEATS.find((s) => s.id === activeSeatId) ?? null) : null),
+    [activeSeatId]
+  );
+  const activeSeatAnchor: SeatAnchor | null = personalSeated ? PERSONAL_CHAIR : activeCinemaSeat;
   const [personalOsOpen, setPersonalOsOpen] = useState(false);
   const [personalOsLocked, setPersonalOsLocked] = useState(true);
   const [personalLockAvatarId, setPersonalLockAvatarId] = useState<LockAvatarId>(() =>
@@ -355,7 +392,8 @@ export function OfficeWorld({
     whiteboardOpen ||
     arcadeGame !== null ||
     workshopTrophyOpen ||
-    personalOsOpen;
+    personalOsOpen ||
+    cinemaRemoteOpen;
   const tvStaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isEHoldingRef = useRef(false);
@@ -392,6 +430,43 @@ export function OfficeWorld({
       }
     };
   }, []);
+
+  const handleCinemaSearch = useCallback(async (query: string) => {
+    setCinemaSearchQuery(query);
+    setCinemaSearchLoading(true);
+    try {
+      const { results, source } = await searchYoutubeVideos(query, 12);
+      setCinemaSearchResults(results);
+      setCinemaSearchSource(source);
+    } finally {
+      setCinemaSearchLoading(false);
+    }
+  }, []);
+
+  const handleCinemaSelectVideo = useCallback((video: YoutubeVideoItem) => {
+    setCinemaCurrentVideo(video);
+    setProjectorPoweredOn(true);
+    setCinemaRecentVideos((prev) => {
+      const next = [video, ...prev.filter((v) => v.videoId !== video.videoId)].slice(0, 12);
+      try {
+        window.localStorage.setItem('creature_cinema_recent_v1', JSON.stringify(next));
+      } catch {
+        /* ignore storage quota errors */
+      }
+      return next;
+    });
+  }, []);
+
+  const handleCinemaToggleDimmer = useCallback(() => {
+    soundEngine.play('activate');
+    setCinemaDimmed((prev) => {
+      const next = !prev;
+      showPersonalToast(
+        next ? '🌙 Cinema: Movie Mode (Lights Dimmed)' : '💡 Cinema: Intermission Lights On'
+      );
+      return next;
+    });
+  }, [showPersonalToast]);
 
   const cycleTvChannel = useCallback(() => {
     setTvChannelIndex((prev) => {
@@ -519,6 +594,11 @@ export function OfficeWorld({
       onInteractRef.current?.(resolved);
       return;
     }
+    if (resolved.kind === 'cinema_dimmer_toggle') {
+      handleCinemaToggleDimmer();
+      onInteractRef.current?.(resolved);
+      return;
+    }
     if (resolved.kind === 'tv_channel') {
       cycleTvChannel();
     } else if (resolved.kind === 'conference_whiteboard') {
@@ -549,10 +629,15 @@ export function OfficeWorld({
       }
     } else if (resolved.kind === 'personal_sit_toggle') {
       soundEngine.play('activate');
-      setPersonalSeated((s) => !s);
+      setActiveSeatId((prev) => (prev === PERSONAL_CHAIR.id ? null : PERSONAL_CHAIR.id));
+    } else if (resolved.kind === 'cinema_sit_toggle') {
+      soundEngine.play('activate');
+      setActiveSeatId((prev) =>
+        prev === resolved.interactableId ? null : resolved.interactableId
+      );
     } else if (resolved.kind === 'personal_monitor_os') {
       soundEngine.play('activate');
-      setPersonalSeated(true);
+      setActiveSeatId(PERSONAL_CHAIR.id);
       setPersonalOsOpen(true);
     } else if (resolved.kind === 'personal_vinyl_cycle') {
       setPersonalVinylIndex((prev) => {
@@ -601,11 +686,11 @@ export function OfficeWorld({
     } else {
       soundEngine.play('activate');
       if (resolved.kind === 'projector_cycle') {
-        cycleProjectorSlide();
+        setCinemaRemoteOpen(true);
       }
     }
     onInteractRef.current?.(resolved);
-  }, [cycleProjectorSlide, cycleTvChannel, showPersonalToast]);
+  }, [cycleTvChannel, handleCinemaToggleDimmer, showPersonalToast]);
 
   // Subtle hover pop when the crosshair lands on a new interactable.
   useEffect(() => {
@@ -812,6 +897,16 @@ export function OfficeWorld({
                 sugarRush={buffState.sugarRush}
                 lastVendingSnack={buffState.lastSnack}
                 projectorPoweredOn={projectorPoweredOn}
+                cinemaDimmed={cinemaDimmed}
+                cinemaCurrentVideo={cinemaCurrentVideo}
+                cinemaSearchQuery={cinemaSearchQuery}
+                cinemaSearchResults={cinemaSearchResults}
+                cinemaSearchLoading={cinemaSearchLoading}
+                onCinemaSearch={handleCinemaSearch}
+                onCinemaSelectVideo={handleCinemaSelectVideo}
+                onCinemaStopVideo={() => setCinemaCurrentVideo(null)}
+                onCinemaOpenRemote={() => setCinemaRemoteOpen(true)}
+                onCinemaToggleDimmer={handleCinemaToggleDimmer}
                 tvPoweredOn={tvPoweredOn}
                 tvChannelIndex={tvChannelIndex}
                 tvIsStatic={tvIsStatic}
@@ -860,8 +955,9 @@ export function OfficeWorld({
                 onLockChange={handleLock}
                 pointTrigger={pointTrigger}
                 caffeinated={buffState.caffeinated}
-                seated={personalSeated}
-                onStandUp={() => setPersonalSeated(false)}
+                seated={activeSeatAnchor !== null}
+                seatAnchor={activeSeatAnchor}
+                onStandUp={() => setActiveSeatId(null)}
               />
             </Physics>
             <WorldCreatures
@@ -909,6 +1005,8 @@ export function OfficeWorld({
               rgbLightsOn,
               officeSpeakersEnabled,
               projectorPoweredOn,
+              cinemaDimmed,
+              activeCinemaSeatId: activeCinemaSeat?.id ?? null,
               roomDoorOpenStates,
               personalSeated,
               personalVinylTrack:
@@ -955,6 +1053,29 @@ export function OfficeWorld({
             }}
           >
             🪑 Seated at Personal Desk · Look at Monitor & press [E] for OS · [Space] to Stand Up
+          </div>
+        )}
+        {activeCinemaSeat && !effectiveOverlayOpen && (
+          <div
+            data-testid="cinema-seated-badge"
+            style={{
+              position: 'fixed',
+              bottom: 72,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '7px 16px',
+              borderRadius: 999,
+              background: 'rgba(15, 23, 42, 0.88)',
+              border: '1px solid rgba(244, 63, 94, 0.55)',
+              color: '#ffe4e6',
+              fontSize: 13,
+              fontWeight: 600,
+              pointerEvents: 'none',
+              zIndex: 35
+            }}
+          >
+            🍿 Seated in Cinema (Row {activeCinemaSeat.row}) · Look at Screen & press [E] for Remote
+            · [Space] to Stand Up
           </div>
         )}
         {holdingBasketball && !effectiveOverlayOpen && (
@@ -1108,6 +1229,29 @@ export function OfficeWorld({
         />
       </div>
       <WhiteboardOverlay isOpen={whiteboardOpen} onClose={() => setWhiteboardOpen(false)} />
+      <CinemaYoutubeModal
+        isOpen={cinemaRemoteOpen}
+        onClose={() => {
+          setCinemaRemoteOpen(false);
+          resumeLook();
+        }}
+        currentVideo={cinemaCurrentVideo}
+        searchQuery={cinemaSearchQuery}
+        searchResults={cinemaSearchResults}
+        searchLoading={cinemaSearchLoading}
+        searchSource={cinemaSearchSource}
+        recentVideos={cinemaRecentVideos}
+        cinemaDimmed={cinemaDimmed}
+        projectorPoweredOn={projectorPoweredOn}
+        onSearch={handleCinemaSearch}
+        onSelectVideo={handleCinemaSelectVideo}
+        onStopVideo={() => setCinemaCurrentVideo(null)}
+        onToggleDimmer={handleCinemaToggleDimmer}
+        onTogglePower={() => {
+          soundEngine.play('activate');
+          setProjectorPoweredOn((v) => !v);
+        }}
+      />
       <ArcadeOverlay game={arcadeGame} onClose={() => setArcadeGame(null)} />
       <WorkshopTrophyModal
         isOpen={workshopTrophyOpen}

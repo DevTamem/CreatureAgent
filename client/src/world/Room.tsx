@@ -62,6 +62,7 @@ import { WeatherLayer } from './WeatherLayer.js';
 import type { Agent, Desk, SystemMetrics, Task } from '@creature/shared';
 import { WorkshopRoomProps } from './WorkshopRoomProps.js';
 import { ConferenceRoomProps } from './ConferenceRoomProps.js';
+import type { YoutubeVideoItem } from './cinema/cinemaYoutube.js';
 import { BreakroomProps } from './BreakroomProps.js';
 import { PatioProps } from './PatioProps.js';
 import { PersonalOfficeProps, type PersonalOfficePropsState } from './PersonalOfficeProps.js';
@@ -1177,6 +1178,16 @@ export interface RoomProps {
   sugarRush?: boolean;
   lastVendingSnack?: VendingSnackItem | null;
   projectorPoweredOn?: boolean;
+  cinemaDimmed?: boolean;
+  cinemaCurrentVideo?: YoutubeVideoItem | null;
+  cinemaSearchQuery?: string;
+  cinemaSearchResults?: readonly YoutubeVideoItem[];
+  cinemaSearchLoading?: boolean;
+  onCinemaSearch?: (query: string) => void;
+  onCinemaSelectVideo?: (video: YoutubeVideoItem) => void;
+  onCinemaStopVideo?: () => void;
+  onCinemaOpenRemote?: () => void;
+  onCinemaToggleDimmer?: () => void;
   tvPoweredOn?: boolean;
   tvChannelIndex?: number;
   tvIsStatic?: boolean;
@@ -1210,6 +1221,16 @@ export function Room({
   sugarRush = false,
   lastVendingSnack = null,
   projectorPoweredOn = true,
+  cinemaDimmed = false,
+  cinemaCurrentVideo = null,
+  cinemaSearchQuery = '',
+  cinemaSearchResults,
+  cinemaSearchLoading = false,
+  onCinemaSearch,
+  onCinemaSelectVideo,
+  onCinemaStopVideo,
+  onCinemaOpenRemote,
+  onCinemaToggleDimmer,
   tvPoweredOn = true,
   tvChannelIndex,
   tvIsStatic,
@@ -1270,7 +1291,15 @@ export function Room({
         }}
       >
         {CEILING_PENDANTS.map((pendant) => (
-          <CeilingPendantLight key={pendant.id} def={pendant} atmosphere={atmosphere} />
+          <CeilingPendantLight
+            key={pendant.id}
+            def={pendant}
+            atmosphere={
+              pendant.roomId === 'conference' && cinemaDimmed
+                ? { ...atmosphere, ceilingLightIntensity: 0.04 }
+                : atmosphere
+            }
+          />
         ))}
       </group>
 
@@ -1310,6 +1339,16 @@ export function Room({
         metrics={systemMetrics}
         onCycleSlide={onCycleProjectorSlide}
         projectorPoweredOn={projectorPoweredOn}
+        cinemaDimmed={cinemaDimmed}
+        currentVideo={cinemaCurrentVideo}
+        searchQuery={cinemaSearchQuery}
+        searchResults={cinemaSearchResults}
+        searchLoading={cinemaSearchLoading}
+        onSearch={onCinemaSearch}
+        onSelectVideo={onCinemaSelectVideo}
+        onStopVideo={onCinemaStopVideo}
+        onOpenRemote={onCinemaOpenRemote}
+        onToggleDimmer={onCinemaToggleDimmer}
       />
       <BreakroomProps
         caffeinated={caffeinated}

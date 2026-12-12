@@ -10,6 +10,7 @@ import { createTaskRouter } from './routes/taskRoutes.js';
 import { createDeskRouter } from './routes/deskRoutes.js';
 import { createGithubRouter } from './routes/githubRoutes.js';
 import { createSystemRouter } from './routes/systemRoutes.js';
+import { createYoutubeRouter } from './routes/youtubeRoutes.js';
 import type { ConfigService } from './services/configService.js';
 import type { AgentService } from './services/agentService.js';
 import type { TaskService } from './services/taskService.js';
@@ -97,6 +98,9 @@ export function createApp(config: ServerConfig, services?: AppServices): Express
   if (services?.systemMetricsService) {
     app.use('/api/system', createSystemRouter(services.systemMetricsService));
   }
+
+  // Cinema YouTube search endpoint
+  app.use('/api/youtube', createYoutubeRouter());
 
   // Developer terminal harness (dev only, P05.5)
   if (config.nodeEnv !== 'production') {

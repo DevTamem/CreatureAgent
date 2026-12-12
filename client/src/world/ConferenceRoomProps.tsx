@@ -1,43 +1,47 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapier';
 import { Html } from '@react-three/drei';
 import { ObjectLabel } from './ObjectLabel.js';
 import type { Agent, SystemMetrics, Task } from '@creature/shared';
 import {
+  CINEMA_DIMMER_SWITCH,
+  CINEMA_RISERS,
+  CINEMA_SEATS,
   CONFERENCE_CEILING_PROJECTOR,
-  CONFERENCE_CHAIRS,
-  CONFERENCE_CORNER_PLANTS,
-  CONFERENCE_SPEAKERPHONE,
-  CONFERENCE_TABLE,
   CONFERENCE_WHITEBOARD,
   DOORWAYS,
   LAYER,
-  PALETTE,
   PROJECTOR_SCREEN,
   PROJECTOR_SLIDES,
   ROOMS,
-  type ConferenceChairDef,
-  type ConferenceCornerPlantDef,
+  type CinemaSeatDef,
   type ProjectorSlideTitle,
   type Vec3
 } from './worldConfig.js';
-import { formatBytesHuman } from '../utils/formatMetrics.js';
 import {
   getSharedConferenceWhiteboardCanvas,
   type WhiteboardCanvas
 } from './whiteboard/WhiteboardCanvas.js';
 import { SoftBoxGeometry, ToonMaterial } from './toon/toonStyle.js';
+import {
+  CINEMA_YOUTUBE_CATEGORIES,
+  DEFAULT_CINEMA_VIDEOS,
+  buildYoutubeEmbedUrl,
+  extractYoutubeVideoId,
+  type YoutubeVideoItem
+} from './cinema/cinemaYoutube.js';
 
 const WORLD_GROUPS = interactionGroups(LAYER.WORLD, [LAYER.PLAYER]);
 
-/** Maximum distance (m) from the projector screen at which the HTML presentation overlay renders. */
+/** Maximum distance (m) from the cinema screen at which the HTML YouTube surface renders. */
 export const PROJECTOR_MAX_VISIBLE_DISTANCE = 11.2;
 
 /**
- * Pure helper that determines whether the Conference Room projector HTML overlay should be
+ * Pure helper that determines whether the Cinema Room screen HTML overlay should be
  * visible from a given camera position. Hides the DOM overlay when the player is far away or
- * in another room outside the Conference Room, preventing CSS3D bleed-through across walls.
+ * in another room outside the Cinema Room, preventing CSS3D bleed-through across walls.
  */
 export function isProjectorScreenVisibleFrom(cameraPos: Vec3): boolean {
   const [px, py, pz] = PROJECTOR_SCREEN.position;
@@ -60,7 +64,7 @@ export function isProjectorScreenVisibleFrom(cameraPos: Vec3): boolean {
     return true;
   }
 
-  // Also allow visibility when standing inside the conference room doorway threshold looking in
+  // Also allow visibility when standing inside the cinema doorway threshold looking in
   const confDoor = DOORWAYS.find((door) => door.id === 'door-conference');
   if (confDoor) {
     const [dx, , dz] = confDoor.position;
@@ -89,73 +93,213 @@ export function getProjectorSlideTitle(slideIndex: number): ProjectorSlideTitle 
   return PROJECTOR_SLIDES[safe]!;
 }
 
-function ConferenceChairModel({ def }: { def: ConferenceChairDef }): React.JSX.Element {
+/** Plush crimson cinema recliner seat with angled backrest, headrest, armrests, and cupholders. */
+function CinemaSeatModel({ def }: { def: CinemaSeatDef }): React.JSX.Element {
   const rotY = (def.rotationDeg * Math.PI) / 180;
   return (
-    <group
+    <RigidBody
+      type="fixed"
       position={def.position}
       rotation={[0, rotY, 0]}
+      colliders={false}
       name={`world-${def.id}`}
-      userData={{ testId: `world-${def.id}`, chairId: def.id }}
+      userData={{
+        testId: `world-${def.id}`,
+        interactableId: def.id,
+        seatId: def.id,
+        row: def.row
+      }}
     >
-      {/* Seat cushion */}
-      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-        <SoftBoxGeometry args={[0.48, 0.08, 0.48]} />
-        <ToonMaterial  color={PALETTE.chair} />
+      <CuboidCollider
+        args={[0.42, 0.5, 0.42]}
+        position={[0, 0.5, 0]}
+        collisionGroups={WORLD_GROUPS}
+      />
+      {/* Base plinth */}
+      <mesh position={[0, 0.14, 0.02]} castShadow receiveShadow>
+        <SoftBoxGeometry args={[0.66, 0.28, 0.62]} />
+        <ToonMaterial color="#2a121b" />
       </mesh>
-      {/* Backrest */}
-      <mesh position={[0, 0.75, -0.21]} castShadow receiveShadow>
-        <SoftBoxGeometry args={[0.48, 0.52, 0.08]} />
-        <ToonMaterial  color={PALETTE.chair} />
+      {/* Plush crimson seat cushion */}
+      <mesh position={[0, 0.34, 0.06]} castShadow receiveShadow>
+        <SoftBoxGeometry args={[0.62, 0.16, 0.58]} />
+        <ToonMaterial color="#9f1239" />
       </mesh>
-      {/* Pedestal column & base */}
-      <mesh position={[0, 0.21, 0]} castShadow>
-        <cylinderGeometry args={[0.04, 0.04, 0.42, 20]} />
-        <ToonMaterial  color={PALETTE.monitor} />
+      {/* Reclined cushioned backrest */}
+      <mesh position={[0, 0.72, -0.24]} rotation={[-0.18, 0, 0]} castShadow receiveShadow>
+        <SoftBoxGeometry args={[0.62, 0.68, 0.16]} />
+        <ToonMaterial color="#be123c" />
       </mesh>
-      <mesh position={[0, 0.03, 0]}>
-        <cylinderGeometry args={[0.24, 0.24, 0.04, 20]} />
-        <ToonMaterial  color={PALETTE.monitor} />
+      {/* Padded headrest pillow */}
+      <mesh position={[0, 1.04, -0.3]} rotation={[-0.12, 0, 0]} castShadow>
+        <SoftBoxGeometry args={[0.5, 0.2, 0.14]} />
+        <ToonMaterial color="#9f1239" />
+      </mesh>
+      {/* Left & Right velvet armrests with brass cupholder rings */}
+      {([-0.36, 0.36] as const).map((ax, idx) => (
+        <group key={idx} position={[ax, 0.52, 0.02]}>
+          <mesh castShadow receiveShadow>
+            <SoftBoxGeometry args={[0.12, 0.24, 0.68]} />
+            <ToonMaterial color="#7f1d1d" />
+          </mesh>
+          <mesh position={[0, 0.13, 0.22]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.036, 0.008, 8, 16]} />
+            <ToonMaterial color="#eab308" outline={false} />
+          </mesh>
+        </group>
+      ))}
+    </RigidBody>
+  );
+}
+
+/** Split dark-walnut risers for the back row of cinema seats with glowing gold step edges. */
+function CinemaRisersModel({ dimmed }: { dimmed: boolean }): React.JSX.Element {
+  return (
+    <group name="world-cinema-risers" userData={{ testId: 'world-cinema-risers' }}>
+      {CINEMA_RISERS.map((riser) => {
+        const [w, h, d] = riser.size;
+        return (
+          <RigidBody
+            key={riser.id}
+            type="fixed"
+            position={riser.position}
+            colliders={false}
+            name={`world-${riser.id}`}
+          >
+            <CuboidCollider
+              args={[w / 2, h / 2, d / 2]}
+              position={[0, 0, 0]}
+              collisionGroups={WORLD_GROUPS}
+            />
+            <mesh castShadow receiveShadow>
+              <SoftBoxGeometry args={[w, h, d]} />
+              <ToonMaterial color="#2b1620" />
+            </mesh>
+            {/* Glowing gold front step trim facing the screen (-X) */}
+            <mesh position={[-w / 2 - 0.006, h / 2 - 0.025, 0]}>
+              <boxGeometry args={[0.014, 0.024, d - 0.08]} />
+              <ToonMaterial
+                color="#fde68a"
+                emissive="#f59e0b"
+                emissiveIntensity={dimmed ? 1.1 : 0.55}
+                outline={false}
+              />
+            </mesh>
+          </RigidBody>
+        );
+      })}
+    </group>
+  );
+}
+
+/** Center burgundy carpet runner + glowing golden aisle guide lights along Z = -2.0. */
+function CinemaAisleRunnerModel({ dimmed }: { dimmed: boolean }): React.JSX.Element {
+  return (
+    <group name="world-cinema-aisle" userData={{ testId: 'world-cinema-aisle' }}>
+      {/* Plush burgundy aisle runner */}
+      <mesh position={[-12.4, 0.008, -2.0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[8.4, 1.05]} />
+        <ToonMaterial color="#4c1321" outline={false} />
+      </mesh>
+      {/* Left & Right glowing gold aisle guide strips */}
+      {([-2.52, -1.48] as const).map((zPos, idx) => (
+        <mesh key={idx} position={[-12.4, 0.014, zPos]}>
+          <boxGeometry args={[8.2, 0.012, 0.032]} />
+          <ToonMaterial
+            color="#fef08a"
+            emissive="#f59e0b"
+            emissiveIntensity={dimmed ? 1.25 : 0.6}
+            outline={false}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Pleated red velvet theater curtains framing the giant 16:9 widescreen. */
+function CinemaCurtainsModel({ screenHeight, screenWidth }: { screenHeight: number; screenWidth: number }): React.JSX.Element {
+  const curtainH = screenHeight + 0.55;
+  const pleats = [0, 0.14, 0.28, 0.42];
+  return (
+    <group name="world-cinema-curtains" userData={{ testId: 'world-cinema-curtains' }}>
+      {/* Left & Right pleated velvet curtains */}
+      {([-1, 1] as const).map((side) => (
+        <group key={side} position={[0.06, 0.04, side * (screenWidth / 2 + 0.14)]}>
+          {pleats.map((offset, idx) => (
+            <mesh
+              key={idx}
+              position={[0.02 + (idx % 2) * 0.025, 0, side * offset]}
+              castShadow
+              receiveShadow
+            >
+              <cylinderGeometry args={[0.09, 0.105, curtainH, 12]} />
+              <ToonMaterial color={idx % 2 === 0 ? '#881337' : '#9f1239'} />
+            </mesh>
+          ))}
+          {/* Gold curtain tie-back band */}
+          <mesh position={[0.06, -0.25, side * 0.2]}>
+            <SoftBoxGeometry args={[0.08, 0.07, 0.54]} />
+            <ToonMaterial color="#eab308" />
+          </mesh>
+        </group>
+      ))}
+      {/* Top draped valance curtain + gold trim bar */}
+      <mesh position={[0.08, screenHeight / 2 + 0.22, 0]} castShadow>
+        <SoftBoxGeometry args={[0.18, 0.28, screenWidth + 1.28]} />
+        <ToonMaterial color="#881337" />
+      </mesh>
+      <mesh position={[0.17, screenHeight / 2 + 0.09, 0]}>
+        <boxGeometry args={[0.02, 0.035, screenWidth + 1.24]} />
+        <ToonMaterial color="#facc15" emissive="#ca8a04" emissiveIntensity={0.35} outline={false} />
       </mesh>
     </group>
   );
 }
 
-function ConferenceTableModel(): React.JSX.Element {
-  const [w, h, d] = CONFERENCE_TABLE.size;
+/** Wall-mounted Theater Dimmer Switch inside the Cinema Room East wall next to the doorway. */
+function CinemaDimmerSwitchModel({ dimmed }: { dimmed: boolean }): React.JSX.Element {
+  const [sx, sy, sz] = CINEMA_DIMMER_SWITCH.size;
   return (
-    <RigidBody
-      type="fixed"
-      position={CONFERENCE_TABLE.position}
-      colliders={false}
-      name={CONFERENCE_TABLE.id}
-      userData={{ testId: `world-${CONFERENCE_TABLE.id}`, tableId: CONFERENCE_TABLE.id }}
+    <group
+      position={CINEMA_DIMMER_SWITCH.position}
+      name={CINEMA_DIMMER_SWITCH.id}
+      userData={{
+        testId: `world-${CINEMA_DIMMER_SWITCH.id}`,
+        interactableId: CINEMA_DIMMER_SWITCH.id,
+        cinemaDimmed: dimmed
+      }}
     >
-      <CuboidCollider
-        args={[w / 2, h / 2, d / 2]}
-        position={[0, h / 2, 0]}
-        collisionGroups={WORLD_GROUPS}
-      />
-      {/* Oval / rounded tabletop */}
-      <mesh position={[0, h - 0.04, 0]} scale={[w / 2, 1, d / 2]} castShadow receiveShadow>
-        <cylinderGeometry args={[1, 0.96, 0.08, 24]} />
-        <ToonMaterial  color={PALETTE.deskTop} />
+      {/* Brushed dark brass wall plate */}
+      <mesh castShadow receiveShadow>
+        <SoftBoxGeometry args={[sx, sy, sz]} />
+        <ToonMaterial color="#272038" />
       </mesh>
-      {/* Center inlay strip */}
-      <mesh position={[0, h + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[w * 0.55, d * 0.28]} />
-        <ToonMaterial  color={PALETTE.desk} outline={false} />
+      {/* Dimmer slider track */}
+      <mesh position={[-sx / 2 - 0.004, -0.01, 0]}>
+        <boxGeometry args={[0.01, 0.12, 0.024]} />
+        <ToonMaterial color="#0f172a" outline={false} />
       </mesh>
-      {/* Dual support pedestals */}
-      <mesh position={[-w * 0.26, (h - 0.08) / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.22, 0.3, h - 0.08, 20]} />
-        <ToonMaterial  color={PALETTE.desk} />
+      {/* Dimmer slider handle (down in Movie Mode, up in Intermission) */}
+      <mesh position={[-sx / 2 - 0.015, dimmed ? -0.04 : 0.035, 0]} castShadow>
+        <SoftBoxGeometry args={[0.025, 0.034, 0.06]} />
+        <ToonMaterial color="#eab308" />
       </mesh>
-      <mesh position={[w * 0.26, (h - 0.08) / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.22, 0.3, h - 0.08, 20]} />
-        <ToonMaterial  color={PALETTE.desk} />
+      {/* Status indicator LED */}
+      <mesh position={[-sx / 2 - 0.008, 0.085, 0]}>
+        <sphereGeometry args={[0.014, 10, 10]} />
+        <ToonMaterial
+          color={dimmed ? '#818cf8' : '#fde047'}
+          emissive={dimmed ? '#6366f1' : '#f59e0b'}
+          emissiveIntensity={1.2}
+          outline={false}
+        />
       </mesh>
-    </RigidBody>
+      <ObjectLabel position={[-0.08, 0.24, 0]} data-testid="world-label-cinema-dimmer">
+        <span>{dimmed ? '🌙 Movie Mode' : '💡 Intermission'}</span>
+        <small> · Dimmer (E)</small>
+      </ObjectLabel>
+    </group>
   );
 }
 
@@ -165,187 +309,179 @@ export interface ProjectorSlideContentProps {
   tasks: readonly Task[];
   metrics?: SystemMetrics | null;
   onCycleSlide?: () => void;
+  currentVideo?: YoutubeVideoItem | null;
+  searchQuery?: string;
+  searchResults?: readonly YoutubeVideoItem[];
+  searchLoading?: boolean;
+  cinemaDimmed?: boolean;
+  onSearch?: (query: string) => void;
+  onSelectVideo?: (video: YoutubeVideoItem) => void;
+  onStopVideo?: () => void;
+  onOpenRemote?: () => void;
+  onToggleDimmer?: () => void;
 }
 
 export function ProjectorSlideContent({
   slideIndex,
-  agents,
-  tasks,
-  metrics,
-  onCycleSlide
+  onCycleSlide,
+  currentVideo = null,
+  searchQuery = '',
+  searchResults = DEFAULT_CINEMA_VIDEOS,
+  searchLoading = false,
+  cinemaDimmed = false,
+  onSearch,
+  onSelectVideo,
+  onStopVideo,
+  onOpenRemote,
+  onToggleDimmer
 }: ProjectorSlideContentProps): React.JSX.Element {
+  const [localInput, setLocalInput] = useState(searchQuery);
   const safeIndex =
     Number.isFinite(slideIndex) && slideIndex >= 0
       ? Math.floor(slideIndex) % PROJECTOR_SLIDES.length
       : 0;
   const slideTitle = getProjectorSlideTitle(safeIndex);
 
-  const completedTasks = tasks.filter((t) => t.status === 'completed').length;
-  const runningTasks = tasks.filter((t) => t.status === 'in_progress').length;
-  const pendingTasks = tasks.filter((t) => t.status === 'pending').length;
-  const failedTasks = tasks.filter((t) => t.status === 'failed').length;
-  const importedIssues = tasks.filter((t) => Boolean(t.issueNumber || t.externalIssueId)).length;
-  const ciStatus = failedTasks > 0 ? 'FAILING' : runningTasks > 0 ? 'RUNNING' : 'PASSING';
+  const handleOpenRemote = (e: React.MouseEvent): void => {
+    e.stopPropagation();
+    if (onOpenRemote) {
+      onOpenRemote();
+    } else if (onCycleSlide) {
+      onCycleSlide();
+    }
+  };
 
-  const activeAgents = agents.filter((a) => !a.archivedAt);
+  const handleInlineSearch = (e: React.FormEvent): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    const trimmed = localInput.trim();
+    if (!trimmed) return;
+    const directId = extractYoutubeVideoId(trimmed);
+    if (directId && onSelectVideo) {
+      onSelectVideo({
+        videoId: directId,
+        title: `YouTube Video (${directId})`,
+        channel: 'YouTube',
+        duration: 'VIDEO',
+        views: 'Direct Link',
+        thumbnail: `https://i.ytimg.com/vi/${directId}/hqdefault.jpg`
+      });
+    }
+    onSearch?.(trimmed);
+  };
 
   return (
     <div
-      className="world-projector-slide"
+      className={`world-projector-slide world-cinema-screen${currentVideo ? ' is-playing-video' : ''}`}
       data-testid="world-projector-slide"
       data-slide-index={String(safeIndex)}
-      data-slide-title={slideTitle}
+      data-slide-title={currentVideo ? currentVideo.title : slideTitle}
+      data-cinema-mode={currentVideo ? 'player' : 'browse'}
     >
-      <div className="world-projector-header">
-        <div>
-          <span className="world-projector-kicker">
-            📊 Conference Projector ({safeIndex + 1}/{PROJECTOR_SLIDES.length})
-          </span>
-          <h3
-            className="world-projector-title"
-            data-testid="world-projector-slide-title"
-          >
-            {slideTitle}
-          </h3>
-        </div>
-        {onCycleSlide && (
-          <button
-            type="button"
-            className="game-btn game-btn-xs game-btn-primary"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCycleSlide();
-            }}
-            data-testid="world-projector-cycle-btn"
-          >
-            Next Slide [E] ▸
-          </button>
-        )}
-      </div>
-
-      {slideTitle === 'PR Dashboard' && (
-        <div data-testid="projector-view-pr-dashboard">
-          <div className="world-projector-grid">
-            <div className="world-projector-card">
-              <div className="world-projector-card-label">CI PIPELINE STATUS</div>
-              <div
-                className="world-projector-card-value"
-                data-testid="projector-ci-status"
-                style={{
-                  color:
-                    ciStatus === 'FAILING'
-                      ? '#dc2626'
-                      : ciStatus === 'RUNNING'
-                        ? '#d97706'
-                        : '#059669'
+      {!currentVideo && (
+        <div className="cinema-screen-topbar">
+          <div className="cinema-screen-brand">
+            <span className="cinema-yt-dot">▶</span>
+            <span className="cinema-screen-brand-text" data-testid="world-projector-slide-title">
+              Creature Cinema · YouTube
+            </span>
+          </div>
+          <div className="cinema-screen-actions">
+            {onToggleDimmer && (
+              <button
+                type="button"
+                className="cinema-screen-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleDimmer();
                 }}
               >
-                ● {ciStatus}
-              </div>
-            </div>
-            <div className="world-projector-card">
-              <div className="world-projector-card-label">GITHUB ISSUES / PR TASKS</div>
-              <div className="world-projector-card-value">
-                {importedIssues} Linked · {completedTasks} Merged/Done
-              </div>
-            </div>
-          </div>
-          <div className="world-projector-summary">
-            <div>
-              • Open / In-Flight PR Quests: <strong>{runningTasks + pendingTasks}</strong> (
-              {runningTasks} active, {pendingTasks} queued)
-            </div>
-            <div>
-              • Build Verification Checks: <strong>{completedTasks} passed</strong> ·{' '}
-              <strong>{failedTasks} failed</strong>
-            </div>
+                {cinemaDimmed ? '🌙 Movie' : '💡 Lights'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="cinema-screen-btn cinema-screen-btn-primary"
+              onClick={handleOpenRemote}
+              data-testid="world-projector-cycle-btn"
+            >
+              Remote [E]
+            </button>
           </div>
         </div>
       )}
 
-      {slideTitle === 'Active Swarm Tasks' && (
-        <div data-testid="projector-view-swarm-tasks">
-          {activeAgents.length === 0 ? (
-            <div className="world-projector-summary">
-              No creature agents currently assigned. Recruit creatures at a workstation!
-            </div>
-          ) : (
-            <div className="world-projector-agent-list">
-              {activeAgents.slice(0, 4).map((agent) => {
-                const isCoding =
-                  agent.status === 'running' ||
-                  agent.processStatus === 'starting' ||
-                  agent.processStatus === 'running';
-                const isReviewing = agent.status === 'waiting';
-                const activityLabel = isCoding
-                  ? '⌨️ Writing Code'
-                  : isReviewing
-                    ? '🔍 Reviewing / Waiting'
-                    : '☕ Standby / Ready';
-                return (
-                  <div
-                    key={agent.id}
-                    className="world-projector-agent-row"
-                    data-testid={`projector-swarm-agent-${agent.id}`}
-                  >
-                    <span>
-                      <strong>{agent.name}</strong> <small>({agent.role})</small>
-                    </span>
-                    <span
-                      className="game-pill"
-                      style={{
-                        background: isCoding
-                          ? '#d1fae5'
-                          : isReviewing
-                            ? '#fef3c7'
-                            : '#f1f5f9',
-                        color: isCoding
-                          ? '#065f46'
-                          : isReviewing
-                            ? '#92400e'
-                            : '#334155'
-                      }}
-                    >
-                      {activityLabel}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {currentVideo ? (
+        <div className="cinema-player-stage" data-testid="cinema-youtube-player">
+          <iframe
+            key={currentVideo.videoId}
+            src={buildYoutubeEmbedUrl(currentVideo.videoId, true)}
+            title={currentVideo.title}
+            className="cinema-youtube-iframe"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
         </div>
-      )}
+      ) : (
+        <div className="cinema-browse-stage" data-testid="cinema-youtube-browse">
+          <form className="cinema-screen-search" onSubmit={handleInlineSearch}>
+            <input
+              type="text"
+              className="cinema-screen-search-input"
+              placeholder="Search YouTube or paste a video link..."
+              value={localInput}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setLocalInput(e.target.value)}
+            />
+            <button
+              type="submit"
+              className="cinema-screen-btn cinema-screen-btn-primary"
+              disabled={searchLoading}
+            >
+              {searchLoading ? '...' : 'Go'}
+            </button>
+          </form>
 
-      {slideTitle === 'Backend Diagnostics' && (
-        <div data-testid="projector-view-backend-diagnostics">
-          <div className="world-projector-grid">
-            <div className="world-projector-card">
-              <div className="world-projector-card-label">CPU & MEMORY</div>
-              <div className="world-projector-card-value">
-                {(metrics?.cpuPercent ?? 0).toFixed(1)}% CPU ·{' '}
-                {(metrics?.memoryRssMb ?? 0).toFixed(0)} MB RSS
-              </div>
-            </div>
-            <div className="world-projector-card">
-              <div className="world-projector-card-label">SQLITE & SUBAGENTS</div>
-              <div className="world-projector-card-value">
-                {formatBytesHuman(metrics?.dbSizeBytes ?? 0)} ·{' '}
-                {metrics?.activeSubagents ?? activeAgents.filter((a) => a.status === 'running').length}{' '}
-                Active
-              </div>
-            </div>
+          <div className="cinema-screen-cats">
+            {CINEMA_YOUTUBE_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className="cinema-screen-cat"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLocalInput(cat.query);
+                  onSearch?.(cat.query);
+                }}
+              >
+                {cat.label}
+              </button>
+            ))}
           </div>
-          <div className="world-projector-summary">
-            Cluster Health: <strong>{(metrics?.status ?? 'optimal').toUpperCase()}</strong> · Uptime:{' '}
-            <strong>{Math.round(metrics?.uptimeSeconds ?? 0)}s</strong>
+
+          <div className="cinema-screen-grid">
+            {searchResults.slice(0, 6).map((video) => (
+              <button
+                key={video.videoId}
+                type="button"
+                className="cinema-screen-card"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectVideo?.(video);
+                }}
+                data-testid={`cinema-screen-card-${video.videoId}`}
+              >
+                <div className="cinema-screen-thumb">
+                  <img src={video.thumbnail} alt={video.title} loading="lazy" />
+                  <span className="cinema-screen-dur">{video.duration}</span>
+                </div>
+                <div className="cinema-screen-card-title">{video.title}</div>
+                <div className="cinema-screen-card-sub">{video.channel}</div>
+              </button>
+            ))}
           </div>
         </div>
       )}
-
-      <div className="world-projector-footer">
-        <span>Press [E] to cycle slides</span>
-        <span>[PR Dashboard] → [Active Swarm Tasks] → [Backend Diagnostics]</span>
-      </div>
     </div>
   );
 }
@@ -361,11 +497,9 @@ export interface ConferenceWhiteboardModelProps {
 }
 
 /**
- * Interactive Conference Room East wall dry-erase whiteboard (`whiteboard-conference-1`)
- * at `[-8.15, 1.6, 0.8]` facing West (`[0, -Math.PI / 2, 0]`) with brushed silver aluminum frame
- * (`#94a3b8`), rounded cartoon corners, lower aluminum marker tray (`#64748b`) with 3 colorful
- * dry-erase markers + felt block eraser, and a glossy writing plane (`#f8fafc`) bound to a live
- * `THREE.CanvasTexture` (P20.1).
+ * Interactive dry-erase whiteboard (`whiteboard-conference-1`) mounted on the Main Open Office
+ * South wall at `[0.5, 1.6, 5.95]` facing North (`[0, Math.PI, 0]`) between the Personal Office
+ * door and the Breakroom door.
  */
 export function ConferenceWhiteboardModel({
   whiteboardCanvas: externalCanvas
@@ -411,7 +545,7 @@ export function ConferenceWhiteboardModel({
         }}
       >
         <SoftBoxGeometry args={[w - cornerRadius, h - cornerRadius, d]} />
-        <ToonMaterial  color="#94a3b8" />
+        <ToonMaterial color="#94a3b8" />
       </mesh>
 
       {/* Rounded cartoon corners along the four edges */}
@@ -431,7 +565,7 @@ export function ConferenceWhiteboardModel({
           castShadow
         >
           <cylinderGeometry args={[cornerRadius, cornerRadius, d, 20]} />
-          <ToonMaterial  color="#94a3b8" />
+          <ToonMaterial color="#94a3b8" />
         </mesh>
       ))}
 
@@ -449,9 +583,7 @@ export function ConferenceWhiteboardModel({
         }}
       >
         <planeGeometry args={[w - 0.12, h - 0.12]} />
-        <ToonMaterial 
-          map={engine.texture}
-          color="#f8fafc" outline={false} />
+        <ToonMaterial map={engine.texture} color="#f8fafc" outline={false} />
       </mesh>
 
       {/* Lower aluminum marker tray (#64748b) holding 3 markers and a felt block eraser */}
@@ -467,12 +599,12 @@ export function ConferenceWhiteboardModel({
       >
         <mesh castShadow receiveShadow name="world-whiteboard-tray-ledge">
           <SoftBoxGeometry args={[w * 0.72, 0.04, 0.1]} />
-          <ToonMaterial  color="#64748b" />
+          <ToonMaterial color="#64748b" />
         </mesh>
         {/* Front lip on marker tray */}
         <mesh position={[0, 0.025, 0.042]} castShadow>
           <SoftBoxGeometry args={[w * 0.72, 0.03, 0.016]} />
-          <ToonMaterial  color="#64748b" />
+          <ToonMaterial color="#64748b" />
         </mesh>
 
         {/* 3 colorful dry-erase marker pens (blue, green, red) resting horizontally in tray */}
@@ -490,12 +622,12 @@ export function ConferenceWhiteboardModel({
             {/* White marker barrel */}
             <mesh castShadow>
               <cylinderGeometry args={[0.014, 0.014, 0.14, 20]} />
-              <ToonMaterial  color="#f8fafc" outline={false} />
+              <ToonMaterial color="#f8fafc" outline={false} />
             </mesh>
             {/* Colored cap */}
             <mesh position={[0, 0.06, 0]} castShadow>
               <cylinderGeometry args={[0.016, 0.016, 0.045, 20]} />
-              <ToonMaterial  color={marker.color} outline={false} />
+              <ToonMaterial color={marker.color} outline={false} />
             </mesh>
           </group>
         ))}
@@ -508,11 +640,11 @@ export function ConferenceWhiteboardModel({
         >
           <mesh position={[0, 0.01, 0]} castShadow>
             <SoftBoxGeometry args={[0.13, 0.032, 0.055]} />
-            <ToonMaterial  color="#334155" />
+            <ToonMaterial color="#334155" />
           </mesh>
           <mesh position={[0, -0.01, 0]}>
             <SoftBoxGeometry args={[0.13, 0.014, 0.055]} />
-            <ToonMaterial  color="#cbd5e1" />
+            <ToonMaterial color="#cbd5e1" />
           </mesh>
         </group>
       </group>
@@ -521,23 +653,90 @@ export function ConferenceWhiteboardModel({
         position={[0, h / 2 + 0.24, 0]}
         data-testid="world-label-conference-whiteboard"
       >
-        <span>🖍️ Conference Whiteboard</span>
+        <span>🖍️ Office Whiteboard</span>
         <small> · Draw on Whiteboard (E)</small>
       </ObjectLabel>
     </RigidBody>
   );
 }
 
-/** Ceiling-mounted projector unit aimed `-X` toward the West wall projector screen. */
-function CeilingProjectorModel({ poweredOn = true }: { poweredOn?: boolean }): React.JSX.Element {
+/** Builds a 4-sided rectangular frustum BufferGeometry from the projector lens to the 4 screen corners. */
+function buildProjectorFrustumGeometry(
+  nearHalfH: number,
+  nearHalfW: number,
+  farX: number,
+  farCenterY: number,
+  farCenterZ: number,
+  farHalfH: number,
+  farHalfW: number
+): THREE.BufferGeometry {
+  // Near rectangle (at lens local origin x = 0)
+  const nTL: [number, number, number] = [0, nearHalfH, -nearHalfW];
+  const nTR: [number, number, number] = [0, nearHalfH, nearHalfW];
+  const nBR: [number, number, number] = [0, -nearHalfH, nearHalfW];
+  const nBL: [number, number, number] = [0, -nearHalfH, -nearHalfW];
+
+  // Far rectangle (exact 4 corners of the 16:9 cinema screen in lens local coordinates)
+  const fTL: [number, number, number] = [farX, farCenterY + farHalfH, farCenterZ - farHalfW];
+  const fTR: [number, number, number] = [farX, farCenterY + farHalfH, farCenterZ + farHalfW];
+  const fBR: [number, number, number] = [farX, farCenterY - farHalfH, farCenterZ + farHalfW];
+  const fBL: [number, number, number] = [farX, farCenterY - farHalfH, farCenterZ - farHalfW];
+
+  // 4 trapezoidal side faces (top, right, bottom, left) -> 8 triangles
+  const positions = new Float32Array([
+    // Top face
+    ...nTL, ...nTR, ...fTR,
+    ...nTL, ...fTR, ...fTL,
+    // Right face (+Z)
+    ...nTR, ...nBR, ...fBR,
+    ...nTR, ...fBR, ...fTR,
+    // Bottom face
+    ...nBR, ...nBL, ...fBL,
+    ...nBR, ...fBL, ...fBR,
+    // Left face (-Z)
+    ...nBL, ...nTL, ...fTL,
+    ...nBL, ...fTL, ...fBL
+  ]);
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/** Ceiling-mounted cinema projector unit aimed `-X` toward the West wall widescreen. */
+function CeilingProjectorModel({
+  poweredOn = true,
+  dimmed = false
+}: {
+  poweredOn?: boolean;
+  dimmed?: boolean;
+}): React.JSX.Element {
   const [px, py, pz] = CONFERENCE_CEILING_PROJECTOR.position;
   const [sx, sy, sz] = CONFERENCE_CEILING_PROJECTOR.size;
   const lensOffsetX = -sx / 2 - 0.072;
-  const screenFrontX = PROJECTOR_SCREEN.position[0] + PROJECTOR_SCREEN.size[0] / 2;
-  const dx = screenFrontX - (px + lensOffsetX);
-  const dy = PROJECTOR_SCREEN.position[1] - py;
-  const beamLength = Math.hypot(dx, dy);
-  const beamPitch = Math.atan2(-dy, -dx);
+  const [screenTx, screenTy, screenTz] = PROJECTOR_SCREEN.size;
+  const screenFrontX = PROJECTOR_SCREEN.position[0] + screenTx / 2;
+
+  const frustumGeometry = useMemo(
+    () =>
+      buildProjectorFrustumGeometry(
+        0.032,
+        0.056,
+        screenFrontX - (px + lensOffsetX),
+        PROJECTOR_SCREEN.position[1] - py,
+        PROJECTOR_SCREEN.position[2] - pz,
+        screenTy / 2,
+        screenTz / 2
+      ),
+    [lensOffsetX, px, py, pz, screenFrontX, screenTy, screenTz]
+  );
+
+  useEffect(() => {
+    return () => {
+      frustumGeometry.dispose();
+    };
+  }, [frustumGeometry]);
 
   return (
     <group
@@ -548,26 +747,26 @@ function CeilingProjectorModel({ poweredOn = true }: { poweredOn?: boolean }): R
       {/* Ceiling mount plate & drop rod (ceiling is at Y = 3.2) */}
       <mesh position={[0, 3.2 - py - 0.02, 0]}>
         <cylinderGeometry args={[0.1, 0.12, 0.04, 16]} />
-        <ToonMaterial color="#475569" />
+        <ToonMaterial color="#334155" />
       </mesh>
       <mesh position={[0, (3.2 - py) / 2, 0]} castShadow>
         <cylinderGeometry args={[0.032, 0.032, 3.2 - py, 12]} />
-        <ToonMaterial color="#64748b" />
+        <ToonMaterial color="#475569" />
       </mesh>
-      {/* Projector chassis */}
+      {/* Matte cinema projector chassis */}
       <mesh castShadow receiveShadow>
         <SoftBoxGeometry args={[sx, sy, sz]} />
-        <ToonMaterial color="#f8fafc" />
+        <ToonMaterial color="#1e1b2e" />
       </mesh>
-      {/* Dark top accent plate */}
+      {/* Gold accent plate */}
       <mesh position={[0, sy / 2 + 0.01, 0]}>
         <SoftBoxGeometry args={[sx * 0.72, 0.02, sz * 0.72]} />
-        <ToonMaterial color="#334155" />
+        <ToonMaterial color="#eab308" />
       </mesh>
       {/* Lens barrel facing -X toward the screen */}
       <mesh position={[-sx / 2 - 0.03, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.055, 0.065, 0.08, 16]} />
-        <ToonMaterial color="#1e293b" />
+        <ToonMaterial color="#0f172a" />
       </mesh>
       {/* Glowing lens glass */}
       <mesh position={[lensOffsetX, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
@@ -575,211 +774,26 @@ function CeilingProjectorModel({ poweredOn = true }: { poweredOn?: boolean }): R
         <ToonMaterial
           color={poweredOn ? '#fef08a' : '#334155'}
           emissive={poweredOn ? '#fde047' : '#0f172a'}
-          emissiveIntensity={poweredOn ? 1.2 : 0.1}
+          emissiveIntensity={poweredOn ? 1.3 : 0.1}
           outline={false}
         />
       </mesh>
-      {/* Status LED */}
-      <mesh position={[0, 0.02, sz / 2 + 0.005]}>
-        <sphereGeometry args={[0.015, 10, 10]} />
-        <ToonMaterial
-          color={poweredOn ? '#34d399' : '#f59e0b'}
-          emissive={poweredOn ? '#10b981' : '#d97706'}
-          emissiveIntensity={poweredOn ? 1.0 : 0.5}
-          outline={false}
-        />
-      </mesh>
-      {/* Subtle volumetric light cone anchored at the lens and aimed at the West wall screen */}
+      {/* Realistic rectangular 16:9 volumetric light frustum from lens to exact screen corners */}
       {poweredOn && (
-        <group position={[lensOffsetX, 0, 0]} rotation={[0, 0, beamPitch]}>
-          <mesh position={[-beamLength / 2, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-            <coneGeometry args={[1.15, beamLength, 20, 1, true]} />
-            <meshBasicMaterial
-              color="#fef3c7"
-              transparent
-              opacity={0.07}
-              depthWrite={false}
-              side={2}
-            />
-          </mesh>
-        </group>
-      )}
-    </group>
-  );
-}
-
-/** Tall potted corner plant for the Conference Room. */
-function ConferenceCornerPlantModel({ def }: { def: ConferenceCornerPlantDef }): React.JSX.Element {
-  const potH = 0.44;
-  return (
-    <RigidBody
-      type="fixed"
-      position={def.position}
-      colliders={false}
-      name={def.id}
-      userData={{ testId: `world-${def.id}`, propId: def.id }}
-    >
-      <CuboidCollider
-        args={[def.radius * 0.85, def.height / 2, def.radius * 0.85]}
-        position={[0, def.height / 2, 0]}
-        collisionGroups={WORLD_GROUPS}
-      />
-      {/* Ceramic / terracotta pot */}
-      <mesh position={[0, potH / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[def.radius * 0.72, def.radius * 0.55, potH, 16]} />
-        <ToonMaterial color={def.potColor} />
-      </mesh>
-      {/* Soil disk */}
-      <mesh position={[0, potH - 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[def.radius * 0.66, 14]} />
-        <ToonMaterial color="#4a3525" outline={false} />
-      </mesh>
-      {def.variant === 'fiddle' ? (
-        <group>
-          <mesh position={[0, potH + 0.45, 0]} castShadow>
-            <cylinderGeometry args={[0.04, 0.055, 0.9, 10]} />
-            <ToonMaterial color="#6b4f3a" />
-          </mesh>
-          <mesh position={[0, potH + 0.95, 0]} castShadow>
-            <icosahedronGeometry args={[0.38, 1]} />
-            <ToonMaterial color={def.foliageColor} />
-          </mesh>
-          <mesh position={[-0.22, potH + 0.75, 0.14]} castShadow>
-            <icosahedronGeometry args={[0.25, 1]} />
-            <ToonMaterial color={def.foliageColor} />
-          </mesh>
-          <mesh position={[0.2, potH + 0.82, -0.15]} castShadow>
-            <icosahedronGeometry args={[0.26, 1]} />
-            <ToonMaterial color={def.foliageColor} />
-          </mesh>
-        </group>
-      ) : (
-        <group position={[0, potH, 0]}>
-          {[0, 1, 2, 3, 4].map((idx) => {
-            const angle = (idx * Math.PI * 2) / 5;
-            const bladeH = 0.62 + (idx % 2) * 0.16;
-            return (
-              <mesh
-                key={idx}
-                position={[Math.cos(angle) * 0.09, bladeH / 2, Math.sin(angle) * 0.09]}
-                rotation={[Math.sin(angle) * 0.12, angle, -Math.cos(angle) * 0.12]}
-                castShadow
-              >
-                <SoftBoxGeometry args={[0.08, bladeH, 0.02]} />
-                <ToonMaterial color={idx % 2 === 0 ? def.foliageColor : '#34d399'} />
-              </mesh>
-            );
-          })}
-        </group>
-      )}
-    </RigidBody>
-  );
-}
-
-const LAPTOP_SEAT_SPECS = [
-  { id: 'laptop-1', pos: [-13.85, 0.76, -2.42] as Vec3, rotY: Math.PI, color: '#94a3b8' },
-  { id: 'laptop-2', pos: [-12.15, 0.76, -2.42] as Vec3, rotY: Math.PI + 0.12, color: '#64748b' },
-  { id: 'laptop-3', pos: [-13.85, 0.76, -1.58] as Vec3, rotY: -0.1, color: '#94a3b8' }
-] as const;
-
-const NOTEBOOK_SEAT_SPECS = [
-  { id: 'notebook-1', pos: [-12.15, 0.76, -1.58] as Vec3, rotY: 0.2, cover: '#fbbf24' },
-  { id: 'notebook-2', pos: [-14.15, 0.76, -2.0] as Vec3, rotY: -Math.PI / 2, cover: '#38bdf8' }
-] as const;
-
-/** Tabletop accessories: interactive speakerphone puck (projector power), water pitcher & tumblers, laptops, notebooks. */
-function ConferenceTabletopAccessories({
-  projectorPoweredOn = true
-}: {
-  projectorPoweredOn?: boolean;
-}): React.JSX.Element {
-  const [sx, sy, sz] = CONFERENCE_SPEAKERPHONE.position;
-
-  return (
-    <group name="conference-tabletop-accessories">
-      {/* Interactive Conference Speakerphone Puck in the center of the table */}
-      <group
-        position={[sx, sy, sz]}
-        name={CONFERENCE_SPEAKERPHONE.id}
-        userData={{
-          testId: `world-${CONFERENCE_SPEAKERPHONE.id}`,
-          interactableId: CONFERENCE_SPEAKERPHONE.id,
-          projectorPoweredOn
-        }}
-      >
-        <mesh position={[0, 0.025, 0]} castShadow>
-          <cylinderGeometry args={[0.15, 0.17, 0.05, 20]} />
-          <ToonMaterial color="#1e293b" />
-        </mesh>
-        {/* Glowing LED ring */}
-        <mesh position={[0, 0.052, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.09, 0.125, 20]} />
-          <ToonMaterial
-            color={projectorPoweredOn ? '#34d399' : '#64748b'}
-            emissive={projectorPoweredOn ? '#10b981' : '#475569'}
-            emissiveIntensity={projectorPoweredOn ? 1.1 : 0.25}
-            outline={false}
+        <mesh
+          position={[lensOffsetX, 0, 0]}
+          geometry={frustumGeometry}
+          name="world-cinema-projector-beam"
+        >
+          <meshBasicMaterial
+            color="#fef3c7"
+            transparent
+            opacity={dimmed ? 0.095 : 0.045}
+            depthWrite={false}
+            side={THREE.DoubleSide}
           />
         </mesh>
-      </group>
-
-      {/* Water pitcher & 3 tumblers on a wooden tray */}
-      <group position={[-12.25, 0.76, -2.0]} name="conference-water-tray">
-        <mesh position={[0, 0.012, 0]} receiveShadow>
-          <SoftBoxGeometry args={[0.38, 0.024, 0.26]} />
-          <ToonMaterial color={PALETTE.desk} />
-        </mesh>
-        {/* Pitcher */}
-        <mesh position={[-0.08, 0.13, 0]} castShadow>
-          <cylinderGeometry args={[0.055, 0.07, 0.22, 16]} />
-          <ToonMaterial color="#bae6fd" transparent opacity={0.78} outline={false} />
-        </mesh>
-        {/* 3 small tumblers */}
-        {[
-          [0.08, -0.05],
-          [0.08, 0.05],
-          [0.14, 0]
-        ].map(([gx, gz], idx) => (
-          <mesh key={idx} position={[gx, 0.065, gz]} castShadow>
-            <cylinderGeometry args={[0.028, 0.024, 0.08, 12]} />
-            <ToonMaterial color="#e0f2fe" transparent opacity={0.82} outline={false} />
-          </mesh>
-        ))}
-      </group>
-
-      {/* Laptops at selected conference seats */}
-      {LAPTOP_SEAT_SPECS.map((lap) => (
-        <group key={lap.id} position={lap.pos} rotation={[0, lap.rotY, 0]}>
-          {/* Base */}
-          <mesh position={[0, 0.01, 0]} castShadow>
-            <SoftBoxGeometry args={[0.32, 0.018, 0.22]} />
-            <ToonMaterial color={lap.color} />
-          </mesh>
-          {/* Tilted screen */}
-          <mesh position={[0, 0.11, -0.1]} rotation={[-0.25, 0, 0]} castShadow>
-            <SoftBoxGeometry args={[0.32, 0.2, 0.014]} />
-            <ToonMaterial color={lap.color} />
-          </mesh>
-          <mesh position={[0, 0.11, -0.091]} rotation={[-0.25, 0, 0]}>
-            <planeGeometry args={[0.28, 0.16]} />
-            <ToonMaterial color="#0f172a" emissive="#38bdf8" emissiveIntensity={0.25} outline={false} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Spiral notebooks & pens */}
-      {NOTEBOOK_SEAT_SPECS.map((nb) => (
-        <group key={nb.id} position={nb.pos} rotation={[0, nb.rotY, 0]}>
-          <mesh position={[0, 0.012, 0]} castShadow>
-            <SoftBoxGeometry args={[0.2, 0.02, 0.26]} />
-            <ToonMaterial color={nb.cover} />
-          </mesh>
-          <mesh position={[0.13, 0.01, 0]} rotation={[Math.PI / 2, 0, 0.15]}>
-            <cylinderGeometry args={[0.007, 0.007, 0.16, 8]} />
-            <ToonMaterial color="#1e293b" />
-          </mesh>
-        </group>
-      ))}
+      )}
     </group>
   );
 }
@@ -792,6 +806,16 @@ export interface ConferenceRoomPropsProps {
   onCycleSlide?: () => void;
   whiteboardCanvas?: WhiteboardCanvas;
   projectorPoweredOn?: boolean;
+  cinemaDimmed?: boolean;
+  currentVideo?: YoutubeVideoItem | null;
+  searchQuery?: string;
+  searchResults?: readonly YoutubeVideoItem[];
+  searchLoading?: boolean;
+  onSearch?: (query: string) => void;
+  onSelectVideo?: (video: YoutubeVideoItem) => void;
+  onStopVideo?: () => void;
+  onOpenRemote?: () => void;
+  onToggleDimmer?: () => void;
 }
 
 export function ConferenceRoomProps({
@@ -801,7 +825,17 @@ export function ConferenceRoomProps({
   metrics = null,
   onCycleSlide,
   whiteboardCanvas,
-  projectorPoweredOn = true
+  projectorPoweredOn = true,
+  cinemaDimmed = false,
+  currentVideo = null,
+  searchQuery = '',
+  searchResults = DEFAULT_CINEMA_VIDEOS,
+  searchLoading = false,
+  onSearch,
+  onSelectVideo,
+  onStopVideo,
+  onOpenRemote,
+  onToggleDimmer
 }: ConferenceRoomPropsProps): React.JSX.Element {
   const [tx, ty, tz] = PROJECTOR_SCREEN.size;
   const safeIndex =
@@ -833,21 +867,32 @@ export function ConferenceRoomProps({
       userData={{
         testId: 'world-conference-room-props',
         slideIndex: safeIndex,
-        slideTitle
+        slideTitle,
+        cinemaDimmed
       }}
     >
-      <ConferenceTableModel />
-      <ConferenceTabletopAccessories projectorPoweredOn={projectorPoweredOn} />
-      <CeilingProjectorModel poweredOn={projectorPoweredOn} />
-      {CONFERENCE_CORNER_PLANTS.map((plant) => (
-        <ConferenceCornerPlantModel key={plant.id} def={plant} />
+      {/* Classic Cinema flooring runner, tiered risers, 2 rows of plush crimson seats, dimmer switch */}
+      <CinemaAisleRunnerModel dimmed={cinemaDimmed} />
+      <CinemaRisersModel dimmed={cinemaDimmed} />
+      {CINEMA_SEATS.map((seat) => (
+        <CinemaSeatModel key={seat.id} def={seat} />
       ))}
-      {CONFERENCE_CHAIRS.map((chair) => (
-        <ConferenceChairModel key={chair.id} def={chair} />
-      ))}
+      <CeilingProjectorModel poweredOn={projectorPoweredOn} dimmed={cinemaDimmed} />
+      <CinemaDimmerSwitchModel dimmed={cinemaDimmed} />
+
+      {/* Warm cinema ambient fill that dims in Movie Mode */}
+      <pointLight
+        position={[-13, 2.7, -2]}
+        color={cinemaDimmed ? '#fbbf24' : '#ffe4b5'}
+        intensity={cinemaDimmed ? 0.35 : 1.5}
+        distance={9}
+        decay={2}
+      />
+
+      {/* Relocated Office Whiteboard on Main Open Office South wall */}
       <ConferenceWhiteboardModel whiteboardCanvas={whiteboardCanvas} />
 
-      {/* 16:9 Cartoon Low-Poly Wall Projector Screen mounted on the Conference Room west wall, facing +X */}
+      {/* Enlarged 16:9 Cinema Widescreen with pleated red velvet curtains on West wall */}
       <group
         position={PROJECTOR_SCREEN.position}
         name={`world-${PROJECTOR_SCREEN.id}`}
@@ -858,65 +903,38 @@ export function ConferenceRoomProps({
           slideTitle
         }}
       >
-        {/* Warm wooden cartoon frame bezel matching TaskBoardModel & office furniture */}
+        {/* Dark matte proscenium screen bezel */}
         <mesh position={[-0.02, 0, 0]} castShadow receiveShadow>
-          <SoftBoxGeometry args={[tx, ty + 0.16, tz + 0.16]} />
-          <ToonMaterial  color={PALETTE.desk} />
+          <SoftBoxGeometry args={[tx, ty + 0.18, tz + 0.18]} />
+          <ToonMaterial color="#110e1b" />
         </mesh>
-        {/* Inner cream trim border */}
+        {/* Subtle gold inner molding */}
         <mesh position={[0.0, 0, 0]}>
           <SoftBoxGeometry args={[tx, ty + 0.06, tz + 0.06]} />
-          <ToonMaterial  color={PALETTE.trim} />
+          <ToonMaterial color="#b45309" />
         </mesh>
-        {/* Top cartoon projector roller housing + end caps */}
-        <mesh position={[0.05, ty / 2 + 0.11, 0]} castShadow>
-          <SoftBoxGeometry args={[0.18, 0.14, tz + 0.28]} />
-          <ToonMaterial  color={PALETTE.monitor} />
-        </mesh>
-        {/* Bottom pull-bar & little pull ring handle */}
-        <mesh position={[0.04, -ty / 2 - 0.08, 0]} castShadow>
-          <SoftBoxGeometry args={[0.1, 0.07, tz + 0.18]} />
-          <ToonMaterial  color={PALETTE.monitor} />
-        </mesh>
-        <mesh position={[0.08, -ty / 2 - 0.16, 0]}>
-          <torusGeometry args={[0.045, 0.014, 6, 12]} />
-          <ToonMaterial  color="#ffd166" />
-        </mesh>
-        {/* Illuminated warm cartoon projection canvas facing +X (also visible in 3D when far away) */}
+
+        {/* Draped red velvet theater curtains */}
+        <CinemaCurtainsModel screenHeight={ty} screenWidth={tz} />
+
+        {/* Illuminated cinema projection surface facing +X */}
         <mesh position={[tx / 2 + 0.005, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
           <planeGeometry args={[tz, ty]} />
           <ToonMaterial
-            color={projectorPoweredOn ? '#fff8ed' : '#e2e8f0'}
-            emissive={projectorPoweredOn ? '#fef3c7' : '#000000'}
-            emissiveIntensity={projectorPoweredOn ? 0.35 : 0}
+            color={projectorPoweredOn ? '#0f172a' : '#18181b'}
+            emissive={projectorPoweredOn ? '#1e293b' : '#000000'}
+            emissiveIntensity={projectorPoweredOn ? (cinemaDimmed ? 0.45 : 0.25) : 0}
             outline={false}
           />
         </mesh>
-        {/* Low-poly 3D chart accent bars on the screen surface when projector is on */}
-        {projectorPoweredOn && (
-          <group position={[tx / 2 + 0.012, 0, 0]}>
-            <mesh position={[0, 0.56, 0]}>
-              <SoftBoxGeometry args={[0.01, 0.18, tz - 0.35]} />
-              <meshBasicMaterial color="#fde68a" />
-            </mesh>
-            <mesh position={[0, -0.08, -0.7]}>
-              <SoftBoxGeometry args={[0.01, 0.65, 1.1]} />
-              <meshBasicMaterial color="#dbeafe" />
-            </mesh>
-            <mesh position={[0, -0.08, 0.7]}>
-              <SoftBoxGeometry args={[0.01, 0.65, 1.1]} />
-              <meshBasicMaterial color="#d1fae5" />
-            </mesh>
-          </group>
-        )}
 
-        {/* Interactive Drei <Html transform> surface gated by distance & room bounds */}
+        {/* Interactive Drei <Html transform> YouTube Cinema Surface */}
         {projectorPoweredOn && (
           <Html
             transform
             position={[tx / 2 + 0.025, 0, 0]}
             rotation={[0, Math.PI / 2, 0]}
-            distanceFactor={2.6}
+            distanceFactor={3.33}
             zIndexRange={[15, 0]}
           >
             <div
@@ -931,6 +949,16 @@ export function ConferenceRoomProps({
                 tasks={tasks}
                 metrics={metrics}
                 onCycleSlide={onCycleSlide}
+                currentVideo={currentVideo}
+                searchQuery={searchQuery}
+                searchResults={searchResults}
+                searchLoading={searchLoading}
+                cinemaDimmed={cinemaDimmed}
+                onSearch={onSearch}
+                onSelectVideo={onSelectVideo}
+                onStopVideo={onStopVideo}
+                onOpenRemote={onOpenRemote}
+                onToggleDimmer={onToggleDimmer}
               />
             </div>
           </Html>

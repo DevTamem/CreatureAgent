@@ -10,8 +10,8 @@ import {
   BREAKROOM_TV,
   BREAKROOM_VENDING_MACHINE,
   BREAKROOM_WATER_COOLER,
-  CONFERENCE_SPEAKERPHONE,
-  CONFERENCE_TABLE,
+  CINEMA_DIMMER_SWITCH,
+  CINEMA_SEATS,
   CONFERENCE_WHITEBOARD,
   DESK_DIMENSIONS,
   DOORWAYS,
@@ -58,6 +58,8 @@ export type InteractableType =
   | 'breakroom-arcade'
   | 'conference-whiteboard'
   | 'conference-speakerphone'
+  | 'cinema-dimmer'
+  | 'cinema-seat'
   | 'rgb-switch'
   | 'speaker-switch'
   | 'room-door'
@@ -194,22 +196,6 @@ export function buildOccluders(workstations: readonly Workstation[] = WORKSTATIO
     });
   }
   occluders.push({
-    id: CONFERENCE_TABLE.id,
-    box: {
-      center: [
-        CONFERENCE_TABLE.position[0],
-        CONFERENCE_TABLE.size[1] / 2,
-        CONFERENCE_TABLE.position[2]
-      ],
-      half: [
-        CONFERENCE_TABLE.size[0] / 2,
-        CONFERENCE_TABLE.size[1] / 2,
-        CONFERENCE_TABLE.size[2] / 2
-      ],
-      rotY: 0
-    }
-  });
-  occluders.push({
     id: BREAKROOM_COFFEE.id,
     box: {
       center: [
@@ -310,7 +296,8 @@ export function buildInteractables(
       half: [TASK_BOARD.size[0] / 2, TASK_BOARD.size[1] / 2, TASK_BOARD.size[2] / 2],
       rotY: 0
     },
-    ignoreOccluderId: null
+    ignoreOccluderId: null,
+    interactionRadius: 7.5
   });
   list.push({
     id: WORKSHOP_WARDROBE_STAGE.id,
@@ -406,7 +393,8 @@ export function buildInteractables(
       ],
       rotY: 0
     },
-    ignoreOccluderId: null
+    ignoreOccluderId: null,
+    interactionRadius: 7.5
   });
   list.push({
     id: BREAKROOM_COFFEE.id,
@@ -450,26 +438,37 @@ export function buildInteractables(
     interactionRadius: BREAKROOM_VENDING_MACHINE.interactionRadius
   });
   list.push({
-    id: CONFERENCE_SPEAKERPHONE.id,
-    type: 'conference-speakerphone',
+    id: CINEMA_DIMMER_SWITCH.id,
+    type: 'cinema-dimmer',
     deskId: null,
     agentId: null,
     box: {
-      center: [
-        CONFERENCE_SPEAKERPHONE.position[0],
-        CONFERENCE_SPEAKERPHONE.position[1] + CONFERENCE_SPEAKERPHONE.size[1] / 2,
-        CONFERENCE_SPEAKERPHONE.position[2]
-      ],
+      center: CINEMA_DIMMER_SWITCH.position,
       half: [
-        CONFERENCE_SPEAKERPHONE.size[0] / 2,
-        CONFERENCE_SPEAKERPHONE.size[1] / 2,
-        CONFERENCE_SPEAKERPHONE.size[2] / 2
+        CINEMA_DIMMER_SWITCH.size[0] / 2,
+        CINEMA_DIMMER_SWITCH.size[1] / 2,
+        CINEMA_DIMMER_SWITCH.size[2] / 2
       ],
       rotY: 0
     },
-    ignoreOccluderId: CONFERENCE_TABLE.id,
-    interactionRadius: CONFERENCE_SPEAKERPHONE.interactionRadius
+    ignoreOccluderId: null,
+    interactionRadius: CINEMA_DIMMER_SWITCH.interactionRadius
   });
+  for (const seat of CINEMA_SEATS) {
+    list.push({
+      id: seat.id,
+      type: 'cinema-seat',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [seat.position[0], seat.position[1] + seat.size[1] / 2, seat.position[2]],
+        half: [seat.size[0] / 2, seat.size[1] / 2, seat.size[2] / 2],
+        rotY: (seat.rotationDeg * Math.PI) / 180
+      },
+      ignoreOccluderId: null,
+      interactionRadius: seat.interactionRadius
+    });
+  }
   list.push({
     id: BREAKROOM_TV.id,
     type: 'breakroom-tv',
@@ -869,6 +868,8 @@ export type InteractionPanelKind =
   | 'arcade_game'
   | 'conference_whiteboard'
   | 'speakerphone_toggle'
+  | 'cinema_dimmer_toggle'
+  | 'cinema_sit_toggle'
   | 'rgb_toggle'
   | 'speaker_toggle'
   | 'room_door_toggle'
@@ -896,6 +897,9 @@ export interface InteractionContext {
   rgbLightsOn?: boolean;
   officeSpeakersEnabled?: boolean;
   projectorPoweredOn?: boolean;
+  cinemaDimmed?: boolean;
+  /** ID of the Cinema Room seat the player is currently sitting in, if any. */
+  activeCinemaSeatId?: string | null;
   /** Optional map of room door ID -> current open state for contextual open/close prompts. */
   roomDoorOpenStates?: Readonly<Record<string, boolean>>;
   /** ID of the targeted interactable (used by per-door prompts). */
@@ -949,7 +953,7 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
     panel: () => 'workshop_hiring_board'
   },
   'projector-screen': {
-    prompt: () => 'Cycle Presentation Slide',
+    prompt: () => 'Open YouTube Cinema Remote',
     panel: () => 'projector_cycle'
   },
   'breakroom-coffee': {
@@ -977,6 +981,23 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
       projectorPoweredOn === false ? 'Turn Projector On' : 'Turn Projector Off',
     panel: () => 'speakerphone_toggle'
   },
+  'cinema-dimmer': {
+    prompt: ({ cinemaDimmed }) =>
+      cinemaDimmed
+        ? 'Cinema Lights: Movie Mode (Switch to Intermission)'
+        : 'Cinema Lights: Intermission (Dim for Movie Mode)',
+    panel: () => 'cinema_dimmer_toggle'
+  },
+  'cinema-seat': {
+    prompt: ({ activeCinemaSeatId, interactableId }) => {
+      if (activeCinemaSeatId && activeCinemaSeatId === interactableId) {
+        return 'Stand Up from Cinema Seat [Space]';
+      }
+      const seat = CINEMA_SEATS.find((s) => s.id === interactableId);
+      return seat ? `Sit in Cinema Seat (Row ${seat.row})` : 'Sit in Cinema Seat';
+    },
+    panel: () => 'cinema_sit_toggle'
+  },
   'rgb-switch': {
     prompt: ({ rgbLightsOn }) => (rgbLightsOn === false ? 'Turn On RGB Lights' : 'Turn Off RGB Lights'),
     panel: () => 'rgb_toggle'
@@ -990,7 +1011,7 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
     prompt: ({ interactableId, roomDoorOpenStates }) => {
       const label =
         interactableId === 'door-conference'
-          ? 'Conference Room Door'
+          ? 'Cinema Room Door'
           : interactableId === 'door-workshop'
             ? 'Creature Workshop Door'
             : interactableId === 'door-breakroom'

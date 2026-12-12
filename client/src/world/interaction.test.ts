@@ -12,7 +12,13 @@ import {
   segmentBlocked
 } from './interaction.js';
 import type { Interactable, Obb, Occluder } from './interaction.js';
-import { INTERACTION_RANGE, RGB_LIGHT_SWITCH, WORKSTATIONS } from './worldConfig.js';
+import {
+  CINEMA_SEATS,
+  INTERACTION_RANGE,
+  PROJECTOR_SCREEN,
+  RGB_LIGHT_SWITCH,
+  WORKSTATIONS
+} from './worldConfig.js';
 import type { Vec3 } from './worldConfig.js';
 
 const occluders = buildOccluders();
@@ -199,5 +205,36 @@ describe('interaction registry', () => {
       occluders
     );
     expect(hit?.interactable.id).toBe(RGB_LIGHT_SWITCH.id);
+  });
+
+  it('targets, prompts, and resolves all Cinema Room seats and keeps the screen targetable while seated', () => {
+    for (const seat of CINEMA_SEATS) {
+      const target = byId(noAgents, seat.id);
+      expect(target).toBeDefined();
+      expect(target.type).toBe('cinema-seat');
+      expect(resolveInteraction(target)).toMatchObject({
+        kind: 'cinema_sit_toggle',
+        interactableId: seat.id
+      });
+      expect(interactionPrompt(target)).toBe(`Sit in Cinema Seat (Row ${seat.row})`);
+      expect(interactionPrompt(target, { activeCinemaSeatId: seat.id })).toBe(
+        'Stand Up from Cinema Seat [Space]'
+      );
+
+      // Standing at the seat's stand spot looking at the seat hits the seat interactable
+      const eyeFromStand: Vec3 = [seat.standPosition[0], 1.55, seat.standPosition[2]];
+      const seatCenter: Vec3 = [seat.position[0], seat.position[1] + 0.55, seat.position[2]];
+      const seatHit = findTarget(eyeFromStand, dirTo(eyeFromStand, seatCenter), noAgents, occluders);
+      expect(seatHit?.interactable.id).toBe(seat.id);
+
+      // While seated looking along the seat's initial gaze, the crosshair targets the projector screen
+      const lookDir: Vec3 = [
+        -Math.sin(seat.seatYaw) * Math.cos(seat.seatPitch),
+        Math.sin(seat.seatPitch),
+        -Math.cos(seat.seatYaw) * Math.cos(seat.seatPitch)
+      ];
+      const screenHit = findTarget(seat.seatCameraPos, lookDir, noAgents, occluders);
+      expect(screenHit?.interactable.id).toBe(PROJECTOR_SCREEN.id);
+    }
   });
 });

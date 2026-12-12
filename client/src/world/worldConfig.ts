@@ -63,12 +63,12 @@ export const ROOMS: readonly RoomDef[] = [
   },
   {
     id: 'conference',
-    name: 'Conference Room',
+    name: 'Cinema & Screening Room',
     center: [-13, 0, -2],
     size: [10, 9, 3.2],
-    floorColor: '#bde0fe',
-    floorAccentColor: '#a2d2ff',
-    wallColor: '#e8d8c8'
+    floorColor: '#6b1d2f',
+    floorAccentColor: '#4c1321',
+    wallColor: '#1f1a2e'
   },
   {
     id: 'workshop',
@@ -680,12 +680,92 @@ export const CONFERENCE_CHAIRS: readonly ConferenceChairDef[] = [
   { id: 'conference-chair-head-west', position: [-15.1, 0, -2.0], rotationDeg: 90 }
 ];
 
-/** 16:9 wall projector screen mounted on the Conference Room west wall (X = -18.0), facing +X. */
+/** 16:9 widescreen cinema projector screen mounted on the Cinema Room west wall (X = -18.0), facing +X. */
 export const PROJECTOR_SCREEN = {
   id: 'projector-screen-1',
-  position: [-17.92, 1.75, -2.0] as Vec3,
-  /** Full size: x thickness, y height (1.8m), z width (3.2m => 16:9 aspect ratio). */
-  size: [0.14, 1.8, 3.2] as Vec3
+  position: [-17.92, 1.72, -2.0] as Vec3,
+  /** Full size: x thickness, y height (2.34m), z width (4.16m => 16:9 widescreen). */
+  size: [0.14, 2.34, 4.16] as Vec3
+} as const;
+
+export interface SeatAnchor {
+  id: string;
+  /** Camera position (world XYZ) when seated. */
+  seatCameraPos: Vec3;
+  /** Initial camera yaw (rad) when sitting down. */
+  seatYaw: number;
+  /** Initial camera pitch (rad) when sitting down. */
+  seatPitch: number;
+  /** Safe standing spot (world XYZ, floor Y) when exiting seated mode. */
+  standPosition: Vec3;
+}
+
+export interface CinemaSeatDef extends SeatAnchor {
+  position: Vec3;
+  rotationDeg: number;
+  row: 1 | 2;
+  /** Full bounding size [x, y, z] for interaction targeting. */
+  size: Vec3;
+  interactionRadius: number;
+}
+
+function createCinemaSeat(id: string, position: Vec3, row: 1 | 2): CinemaSeatDef {
+  const [x, y, z] = position;
+  const seatCameraPos: Vec3 = [x - 0.04, y + 1.24, z];
+  const dx = PROJECTOR_SCREEN.position[0] - seatCameraPos[0];
+  const dy = PROJECTOR_SCREEN.position[1] - seatCameraPos[1];
+  const dz = PROJECTOR_SCREEN.position[2] - seatCameraPos[2];
+  const horiz = Math.hypot(dx, dz);
+  return {
+    id,
+    position,
+    rotationDeg: -90,
+    row,
+    size: [0.84, 1.14, 0.84],
+    interactionRadius: 2.6,
+    seatCameraPos,
+    seatYaw: Math.atan2(-dx, -dz),
+    seatPitch: Math.atan2(dy, horiz),
+    // Row 1 exits to the open floor in front of Row 1; Row 2 exits to the flat walkway between rows.
+    standPosition: [row === 1 ? -14.65 : -12.66, 0, z]
+  };
+}
+
+/** Two rows of plush crimson cinema recliners facing the West screen (-X), with a center aisle at Z = -2.0. */
+export const CINEMA_SEATS: readonly CinemaSeatDef[] = [
+  // Front row (floor level, Y = 0)
+  createCinemaSeat('cinema-seat-r1-1', [-13.6, 0, -3.9], 1),
+  createCinemaSeat('cinema-seat-r1-2', [-13.6, 0, -2.9], 1),
+  createCinemaSeat('cinema-seat-r1-3', [-13.6, 0, -1.1], 1),
+  createCinemaSeat('cinema-seat-r1-4', [-13.6, 0, -0.1], 1),
+  // Back row (elevated on 0.24m risers, Y = 0.24)
+  createCinemaSeat('cinema-seat-r2-1', [-11.3, 0.24, -3.9], 2),
+  createCinemaSeat('cinema-seat-r2-2', [-11.3, 0.24, -2.9], 2),
+  createCinemaSeat('cinema-seat-r2-3', [-11.3, 0.24, -1.1], 2),
+  createCinemaSeat('cinema-seat-r2-4', [-11.3, 0.24, -0.1], 2)
+];
+
+/** Split wooden theater risers for back-row seating, leaving the center aisle (Z = -2.0) flat & walkable. */
+export const CINEMA_RISERS = [
+  {
+    id: 'cinema-riser-north',
+    position: [-11.3, 0.12, -3.45] as Vec3,
+    size: [1.7, 0.24, 2.2] as Vec3
+  },
+  {
+    id: 'cinema-riser-south',
+    position: [-11.3, 0.12, -0.55] as Vec3,
+    size: [1.7, 0.24, 2.2] as Vec3
+  }
+] as const;
+
+/** Wall-mounted Theater Dimmer Switch inside the Cinema Room East wall next to the entrance door. */
+export const CINEMA_DIMMER_SWITCH = {
+  id: 'cinema-dimmer-switch-1',
+  position: [-8.06, 1.35, -0.55] as Vec3,
+  /** Full size: x thickness, y height, z width. */
+  size: [0.06, 0.24, 0.16] as Vec3,
+  interactionRadius: 2.8
 } as const;
 
 export const PROJECTOR_SLIDES = [
@@ -697,17 +777,17 @@ export const PROJECTOR_SLIDES = [
 export type ProjectorSlideTitle = (typeof PROJECTOR_SLIDES)[number];
 
 /**
- * Interactive widescreen dry-erase whiteboard mounted on the Conference Room South (left-side) wall
- * (`whiteboard-conference-1`) at `[-13, 1.6, 2.35]` facing North (`[0, Math.PI, 0]`)
- * toward the conference table (P20.1).
+ * Interactive widescreen dry-erase whiteboard relocated to the Main Open Office South wall
+ * (`whiteboard-conference-1`) at `[0.5, 1.6, 5.95]` facing North (`[0, Math.PI, 0]`)
+ * between the Personal Office door (`X = -4`) and the Breakroom door (`X = +5`).
  */
 export const CONFERENCE_WHITEBOARD = {
   id: 'whiteboard-conference-1',
-  position: [-13, 1.6, 2.35] as Vec3,
+  position: [0.5, 1.6, 5.95] as Vec3,
   rotation: [0, Math.PI, 0] as Vec3,
   /** Full size: [width (2.8m), height (1.4m), depth (0.08m)] — 2:1 widescreen dry-erase proportion. */
   size: [2.8, 1.4, 0.08] as Vec3,
-  interactionRadius: 2.5
+  interactionRadius: 2.8
 } as const;
 
 /** Ceiling-mounted projector unit aimed `-X` toward the Conference Room West wall projector screen. */
@@ -1026,6 +1106,7 @@ export const INTERACTABLES = {
   BREAKROOM_TV,
   CONFERENCE_WHITEBOARD,
   CONFERENCE_SPEAKERPHONE,
+  CINEMA_DIMMER_SWITCH,
   RGB_LIGHT_SWITCH,
   OFFICE_SPEAKER_SWITCH
 } as const;

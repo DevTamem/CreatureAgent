@@ -17,7 +17,7 @@ describe('objectLabelVisibility', () => {
   it('identifies the containing room for office objects', () => {
     expect(findRoomForPoint(WORKSTATIONS[0].position)?.id).toBe('main');
     expect(findRoomForPoint(TASK_BOARD.position)?.id).toBe('main');
-    expect(findRoomForPoint(CONFERENCE_WHITEBOARD.position)?.id).toBe('conference');
+    expect(findRoomForPoint(CONFERENCE_WHITEBOARD.position)?.id).toBe('main');
     expect(findRoomForPoint(WORKSHOP_WARDROBE_STAGE.position)?.id).toBe('workshop');
     expect(findRoomForPoint(BREAKROOM_COFFEE.position)?.id).toBe('breakroom');
     expect(findRoomForPoint(BREAKROOM_TV.position)?.id).toBe('breakroom');
@@ -61,9 +61,9 @@ describe('objectLabelVisibility', () => {
   });
 
   it('hides object labels across walls in adjacent rooms even when within max distance', () => {
-    // Conference whiteboard is ~3.15m from the west side of Main Office, separated by the wall at x = -7
+    // Relocated Main Office whiteboard [0.5, 1.6, 5.95] is separated from Breakroom by the wall at z = 6
     const whiteboardPos = CONFERENCE_WHITEBOARD.position;
-    expect(isObjectLabelVisibleFrom([-5.0, 1.65, 0.8], whiteboardPos)).toBe(false);
+    expect(isObjectLabelVisibleFrom([1.5, 1.65, 8.2], whiteboardPos)).toBe(false);
 
     // Breakroom coffee maker is ~2.7m from the south side of Main Office, separated by the wall at z = 6
     const coffeePos = [BREAKROOM_COFFEE.position[0], 1.7, BREAKROOM_COFFEE.position[2]] as const;
