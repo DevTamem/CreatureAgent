@@ -103,7 +103,12 @@ function CinemaSeatModel({ def }: { def: CinemaSeatDef }): React.JSX.Element {
       rotation={[0, rotY, 0]}
       colliders={false}
       name={`world-${def.id}`}
-      userData={{ testId: `world-${def.id}`, seatId: def.id, row: def.row }}
+      userData={{
+        testId: `world-${def.id}`,
+        interactableId: def.id,
+        seatId: def.id,
+        row: def.row
+      }}
     >
       <CuboidCollider
         args={[0.42, 0.5, 0.42]}

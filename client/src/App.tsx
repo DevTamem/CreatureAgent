@@ -747,6 +747,7 @@ export function App({
     worldPanel.kind !== 'conference_whiteboard' &&
     worldPanel.kind !== 'speakerphone_toggle' &&
     worldPanel.kind !== 'cinema_dimmer_toggle' &&
+    worldPanel.kind !== 'cinema_sit_toggle' &&
     worldPanel.kind !== 'arcade_game' &&
     worldPanel.kind !== 'rgb_toggle' &&
     worldPanel.kind !== 'speaker_toggle' &&
@@ -776,6 +777,7 @@ export function App({
         request.kind === 'conference_whiteboard' ||
         request.kind === 'speakerphone_toggle' ||
         request.kind === 'cinema_dimmer_toggle' ||
+        request.kind === 'cinema_sit_toggle' ||
         request.kind === 'arcade_game' ||
         request.kind === 'rgb_toggle' ||
         request.kind === 'speaker_toggle' ||

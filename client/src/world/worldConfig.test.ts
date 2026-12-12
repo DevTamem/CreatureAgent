@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
+  CINEMA_RISERS,
+  CINEMA_SEATS,
   DESK_DIMENSIONS,
   DOORWAYS,
   LAYER,
@@ -16,6 +18,7 @@ import {
   PERSONAL_MONITOR,
   PLAYER,
   PLANTERS,
+  PROJECTOR_SCREEN,
   ROOM,
   ROOMS,
   WORKSTATIONS,
@@ -479,5 +482,54 @@ describe('Personal Office desk placement', () => {
     expect(PERSONAL_CHAIR.position[0]).toBeGreaterThan(deskFrontX);
     expect(PERSONAL_CHAIR.standPosition[0]).toBeGreaterThan(PERSONAL_CHAIR.position[0]);
     expect(pointInsideFurniture(PERSONAL_CHAIR.standPosition[0], PERSONAL_CHAIR.standPosition[2], PLAYER.radius)).toBe(false);
+  });
+
+  it('defines valid camera and stand anchors for all 8 Cinema Room seats', () => {
+    const cinema = ROOMS.find((r) => r.id === 'conference')!;
+    const minX = cinema.center[0] - cinema.size[0] / 2 + PLAYER.radius;
+    const maxX = cinema.center[0] + cinema.size[0] / 2 - PLAYER.radius;
+    const minZ = cinema.center[2] - cinema.size[1] / 2 + PLAYER.radius;
+    const maxZ = cinema.center[2] + cinema.size[1] / 2 - PLAYER.radius;
+
+    expect(CINEMA_SEATS).toHaveLength(8);
+    for (const seat of CINEMA_SEATS) {
+      // Camera is seated cleanly inside the Cinema room and elevated for Row 2
+      expect(seat.seatCameraPos[0]).toBeGreaterThan(minX);
+      expect(seat.seatCameraPos[0]).toBeLessThan(maxX);
+      expect(seat.seatCameraPos[1]).toBeCloseTo(seat.row === 1 ? 1.24 : 1.48, 2);
+
+      // Stand spot is on flat floor inside the Cinema room and clear of all seat & riser colliders
+      const [sx, sy, sz] = seat.standPosition;
+      expect(sy).toBe(0);
+      expect(sx).toBeGreaterThan(minX);
+      expect(sx).toBeLessThan(maxX);
+      expect(sz).toBeGreaterThan(minZ);
+      expect(sz).toBeLessThan(maxZ);
+
+      for (const other of CINEMA_SEATS) {
+        const dx = Math.abs(sx - other.position[0]);
+        const dz = Math.abs(sz - other.position[2]);
+        expect(dx < 0.42 + PLAYER.radius && dz < 0.42 + PLAYER.radius).toBe(false);
+      }
+      for (const riser of CINEMA_RISERS) {
+        const dx = Math.abs(sx - riser.position[0]);
+        const dz = Math.abs(sz - riser.position[2]);
+        expect(
+          dx < riser.size[0] / 2 + PLAYER.radius && dz < riser.size[2] / 2 + PLAYER.radius
+        ).toBe(false);
+      }
+
+      // Initial look vector points toward the Cinema widescreen on the West wall (-X)
+      const fx = -Math.sin(seat.seatYaw) * Math.cos(seat.seatPitch);
+      const fy = Math.sin(seat.seatPitch);
+      const fz = -Math.cos(seat.seatYaw) * Math.cos(seat.seatPitch);
+      const toScreenX = PROJECTOR_SCREEN.position[0] - seat.seatCameraPos[0];
+      const toScreenY = PROJECTOR_SCREEN.position[1] - seat.seatCameraPos[1];
+      const toScreenZ = PROJECTOR_SCREEN.position[2] - seat.seatCameraPos[2];
+      const len = Math.hypot(toScreenX, toScreenY, toScreenZ);
+      expect(fx).toBeCloseTo(toScreenX / len, 5);
+      expect(fy).toBeCloseTo(toScreenY / len, 5);
+      expect(fz).toBeCloseTo(toScreenZ / len, 5);
+    }
   });
 });

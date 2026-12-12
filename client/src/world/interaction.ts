@@ -11,6 +11,7 @@ import {
   BREAKROOM_VENDING_MACHINE,
   BREAKROOM_WATER_COOLER,
   CINEMA_DIMMER_SWITCH,
+  CINEMA_SEATS,
   CONFERENCE_WHITEBOARD,
   DESK_DIMENSIONS,
   DOORWAYS,
@@ -58,6 +59,7 @@ export type InteractableType =
   | 'conference-whiteboard'
   | 'conference-speakerphone'
   | 'cinema-dimmer'
+  | 'cinema-seat'
   | 'rgb-switch'
   | 'speaker-switch'
   | 'room-door'
@@ -452,6 +454,21 @@ export function buildInteractables(
     ignoreOccluderId: null,
     interactionRadius: CINEMA_DIMMER_SWITCH.interactionRadius
   });
+  for (const seat of CINEMA_SEATS) {
+    list.push({
+      id: seat.id,
+      type: 'cinema-seat',
+      deskId: null,
+      agentId: null,
+      box: {
+        center: [seat.position[0], seat.position[1] + seat.size[1] / 2, seat.position[2]],
+        half: [seat.size[0] / 2, seat.size[1] / 2, seat.size[2] / 2],
+        rotY: (seat.rotationDeg * Math.PI) / 180
+      },
+      ignoreOccluderId: null,
+      interactionRadius: seat.interactionRadius
+    });
+  }
   list.push({
     id: BREAKROOM_TV.id,
     type: 'breakroom-tv',
@@ -852,6 +869,7 @@ export type InteractionPanelKind =
   | 'conference_whiteboard'
   | 'speakerphone_toggle'
   | 'cinema_dimmer_toggle'
+  | 'cinema_sit_toggle'
   | 'rgb_toggle'
   | 'speaker_toggle'
   | 'room_door_toggle'
@@ -880,6 +898,8 @@ export interface InteractionContext {
   officeSpeakersEnabled?: boolean;
   projectorPoweredOn?: boolean;
   cinemaDimmed?: boolean;
+  /** ID of the Cinema Room seat the player is currently sitting in, if any. */
+  activeCinemaSeatId?: string | null;
   /** Optional map of room door ID -> current open state for contextual open/close prompts. */
   roomDoorOpenStates?: Readonly<Record<string, boolean>>;
   /** ID of the targeted interactable (used by per-door prompts). */
@@ -967,6 +987,16 @@ export const INTERACTION_REGISTRY: Record<InteractableType, RegistryEntry> = {
         ? 'Cinema Lights: Movie Mode (Switch to Intermission)'
         : 'Cinema Lights: Intermission (Dim for Movie Mode)',
     panel: () => 'cinema_dimmer_toggle'
+  },
+  'cinema-seat': {
+    prompt: ({ activeCinemaSeatId, interactableId }) => {
+      if (activeCinemaSeatId && activeCinemaSeatId === interactableId) {
+        return 'Stand Up from Cinema Seat [Space]';
+      }
+      const seat = CINEMA_SEATS.find((s) => s.id === interactableId);
+      return seat ? `Sit in Cinema Seat (Row ${seat.row})` : 'Sit in Cinema Seat';
+    },
+    panel: () => 'cinema_sit_toggle'
   },
   'rgb-switch': {
     prompt: ({ rgbLightsOn }) => (rgbLightsOn === false ? 'Turn On RGB Lights' : 'Turn Off RGB Lights'),

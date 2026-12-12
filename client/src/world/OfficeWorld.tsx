@@ -19,9 +19,12 @@ import { bindWorkstationsToBackend } from './workstationBinding.js';
 import {
   PLAYER,
   BREAKROOM_ARCADE_MACHINES,
+  CINEMA_SEATS,
   PERSONAL_BASKETBALL,
+  PERSONAL_CHAIR,
   resolveWorkstations,
   type ArcadeGameId,
+  type SeatAnchor,
   type Vec3
 } from './worldConfig.js';
 import { WorkshopTrophyModal } from './WorkshopModals.js';
@@ -281,8 +284,14 @@ export function OfficeWorld({
     'door-patio': false,
     'door-personal': false
   });
-  // Personal Office state
-  const [personalSeated, setPersonalSeated] = useState(false);
+  // Seated state (shared between Personal Office executive chair and Cinema Room recliners)
+  const [activeSeatId, setActiveSeatId] = useState<string | null>(null);
+  const personalSeated = activeSeatId === PERSONAL_CHAIR.id;
+  const activeCinemaSeat = useMemo(
+    () => (activeSeatId ? (CINEMA_SEATS.find((s) => s.id === activeSeatId) ?? null) : null),
+    [activeSeatId]
+  );
+  const activeSeatAnchor: SeatAnchor | null = personalSeated ? PERSONAL_CHAIR : activeCinemaSeat;
   const [personalOsOpen, setPersonalOsOpen] = useState(false);
   const [personalOsLocked, setPersonalOsLocked] = useState(true);
   const [personalLockAvatarId, setPersonalLockAvatarId] = useState<LockAvatarId>(() =>
@@ -620,10 +629,15 @@ export function OfficeWorld({
       }
     } else if (resolved.kind === 'personal_sit_toggle') {
       soundEngine.play('activate');
-      setPersonalSeated((s) => !s);
+      setActiveSeatId((prev) => (prev === PERSONAL_CHAIR.id ? null : PERSONAL_CHAIR.id));
+    } else if (resolved.kind === 'cinema_sit_toggle') {
+      soundEngine.play('activate');
+      setActiveSeatId((prev) =>
+        prev === resolved.interactableId ? null : resolved.interactableId
+      );
     } else if (resolved.kind === 'personal_monitor_os') {
       soundEngine.play('activate');
-      setPersonalSeated(true);
+      setActiveSeatId(PERSONAL_CHAIR.id);
       setPersonalOsOpen(true);
     } else if (resolved.kind === 'personal_vinyl_cycle') {
       setPersonalVinylIndex((prev) => {
@@ -941,8 +955,9 @@ export function OfficeWorld({
                 onLockChange={handleLock}
                 pointTrigger={pointTrigger}
                 caffeinated={buffState.caffeinated}
-                seated={personalSeated}
-                onStandUp={() => setPersonalSeated(false)}
+                seated={activeSeatAnchor !== null}
+                seatAnchor={activeSeatAnchor}
+                onStandUp={() => setActiveSeatId(null)}
               />
             </Physics>
             <WorldCreatures
@@ -991,6 +1006,7 @@ export function OfficeWorld({
               officeSpeakersEnabled,
               projectorPoweredOn,
               cinemaDimmed,
+              activeCinemaSeatId: activeCinemaSeat?.id ?? null,
               roomDoorOpenStates,
               personalSeated,
               personalVinylTrack:
@@ -1037,6 +1053,29 @@ export function OfficeWorld({
             }}
           >
             🪑 Seated at Personal Desk · Look at Monitor & press [E] for OS · [Space] to Stand Up
+          </div>
+        )}
+        {activeCinemaSeat && !effectiveOverlayOpen && (
+          <div
+            data-testid="cinema-seated-badge"
+            style={{
+              position: 'fixed',
+              bottom: 72,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              padding: '7px 16px',
+              borderRadius: 999,
+              background: 'rgba(15, 23, 42, 0.88)',
+              border: '1px solid rgba(244, 63, 94, 0.55)',
+              color: '#ffe4e6',
+              fontSize: 13,
+              fontWeight: 600,
+              pointerEvents: 'none',
+              zIndex: 35
+            }}
+          >
+            🍿 Seated in Cinema (Row {activeCinemaSeat.row}) · Look at Screen & press [E] for Remote
+            · [Space] to Stand Up
           </div>
         )}
         {holdingBasketball && !effectiveOverlayOpen && (

@@ -688,25 +688,61 @@ export const PROJECTOR_SCREEN = {
   size: [0.14, 2.34, 4.16] as Vec3
 } as const;
 
-export interface CinemaSeatDef {
+export interface SeatAnchor {
   id: string;
+  /** Camera position (world XYZ) when seated. */
+  seatCameraPos: Vec3;
+  /** Initial camera yaw (rad) when sitting down. */
+  seatYaw: number;
+  /** Initial camera pitch (rad) when sitting down. */
+  seatPitch: number;
+  /** Safe standing spot (world XYZ, floor Y) when exiting seated mode. */
+  standPosition: Vec3;
+}
+
+export interface CinemaSeatDef extends SeatAnchor {
   position: Vec3;
   rotationDeg: number;
   row: 1 | 2;
+  /** Full bounding size [x, y, z] for interaction targeting. */
+  size: Vec3;
+  interactionRadius: number;
+}
+
+function createCinemaSeat(id: string, position: Vec3, row: 1 | 2): CinemaSeatDef {
+  const [x, y, z] = position;
+  const seatCameraPos: Vec3 = [x - 0.04, y + 1.24, z];
+  const dx = PROJECTOR_SCREEN.position[0] - seatCameraPos[0];
+  const dy = PROJECTOR_SCREEN.position[1] - seatCameraPos[1];
+  const dz = PROJECTOR_SCREEN.position[2] - seatCameraPos[2];
+  const horiz = Math.hypot(dx, dz);
+  return {
+    id,
+    position,
+    rotationDeg: -90,
+    row,
+    size: [0.84, 1.14, 0.84],
+    interactionRadius: 2.6,
+    seatCameraPos,
+    seatYaw: Math.atan2(-dx, -dz),
+    seatPitch: Math.atan2(dy, horiz),
+    // Row 1 exits to the open floor in front of Row 1; Row 2 exits to the flat walkway between rows.
+    standPosition: [row === 1 ? -14.65 : -12.66, 0, z]
+  };
 }
 
 /** Two rows of plush crimson cinema recliners facing the West screen (-X), with a center aisle at Z = -2.0. */
 export const CINEMA_SEATS: readonly CinemaSeatDef[] = [
   // Front row (floor level, Y = 0)
-  { id: 'cinema-seat-r1-1', position: [-13.6, 0, -3.9], rotationDeg: -90, row: 1 },
-  { id: 'cinema-seat-r1-2', position: [-13.6, 0, -2.9], rotationDeg: -90, row: 1 },
-  { id: 'cinema-seat-r1-3', position: [-13.6, 0, -1.1], rotationDeg: -90, row: 1 },
-  { id: 'cinema-seat-r1-4', position: [-13.6, 0, -0.1], rotationDeg: -90, row: 1 },
+  createCinemaSeat('cinema-seat-r1-1', [-13.6, 0, -3.9], 1),
+  createCinemaSeat('cinema-seat-r1-2', [-13.6, 0, -2.9], 1),
+  createCinemaSeat('cinema-seat-r1-3', [-13.6, 0, -1.1], 1),
+  createCinemaSeat('cinema-seat-r1-4', [-13.6, 0, -0.1], 1),
   // Back row (elevated on 0.24m risers, Y = 0.24)
-  { id: 'cinema-seat-r2-1', position: [-11.3, 0.24, -3.9], rotationDeg: -90, row: 2 },
-  { id: 'cinema-seat-r2-2', position: [-11.3, 0.24, -2.9], rotationDeg: -90, row: 2 },
-  { id: 'cinema-seat-r2-3', position: [-11.3, 0.24, -1.1], rotationDeg: -90, row: 2 },
-  { id: 'cinema-seat-r2-4', position: [-11.3, 0.24, -0.1], rotationDeg: -90, row: 2 }
+  createCinemaSeat('cinema-seat-r2-1', [-11.3, 0.24, -3.9], 2),
+  createCinemaSeat('cinema-seat-r2-2', [-11.3, 0.24, -2.9], 2),
+  createCinemaSeat('cinema-seat-r2-3', [-11.3, 0.24, -1.1], 2),
+  createCinemaSeat('cinema-seat-r2-4', [-11.3, 0.24, -0.1], 2)
 ];
 
 /** Split wooden theater risers for back-row seating, leaving the center aisle (Z = -2.0) flat & walkable. */

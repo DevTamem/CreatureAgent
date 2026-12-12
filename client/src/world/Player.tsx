@@ -14,7 +14,7 @@ import {
   keyToMove,
   wishDirection
 } from './worldConfig.js';
-import type { MoveKeys } from './worldConfig.js';
+import type { MoveKeys, SeatAnchor } from './worldConfig.js';
 import { playerBuffStore } from './navGraph.js';
 import { ToonMaterial } from './toon/toonStyle.js';
 
@@ -27,9 +27,11 @@ export interface PlayerProps {
   pointTrigger?: number;
   /** Optional explicit override for the 30s caffeinated +20% walk speed buff. */
   caffeinated?: boolean;
-  /** When true, player is smoothly seated at the Personal Office executive chair. */
+  /** When true, player is smoothly seated at `seatAnchor` (defaults to `PERSONAL_CHAIR`). */
   seated?: boolean;
-  /** Called when the player requests to stand up from seated mode (e.g. Space). */
+  /** Optional seat anchor (Personal Office chair or Cinema Room recliner). */
+  seatAnchor?: SeatAnchor | null;
+  /** Called when the player requests to stand up from seated mode (e.g. Space or Q). */
   onStandUp?: () => void;
 }
 
@@ -120,6 +122,7 @@ export function Player({
   pointTrigger = 0,
   caffeinated,
   seated = false,
+  seatAnchor = null,
   onStandUp
 }: PlayerProps): React.JSX.Element {
   const body = useRef<RapierRigidBody>(null);
@@ -131,10 +134,13 @@ export function Player({
   const softLook = useRef(false);
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const overlayRef = useRef(overlayOpen);
-  const seatedRef = useRef(seated);
+  const effectiveSeated = seated || seatAnchor !== null;
+  const currentSeatAnchor: SeatAnchor | null = effectiveSeated ? (seatAnchor ?? PERSONAL_CHAIR) : null;
+  const seatedRef = useRef(effectiveSeated);
+  const activeSeatRef = useRef<SeatAnchor>(currentSeatAnchor ?? PERSONAL_CHAIR);
   const onStandUpRef = useRef(onStandUp);
-  const seatBlendRef = useRef(seated ? 1 : 0);
-  const prevSeatedRef = useRef(seated);
+  const seatBlendRef = useRef(effectiveSeated ? 1 : 0);
+  const prevSeatIdRef = useRef<string | null>(currentSeatAnchor?.id ?? null);
   const sensRef = useRef(sensitivity);
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
@@ -154,26 +160,32 @@ export function Player({
   const prevPointTriggerRef = useRef(pointTrigger);
 
   sensRef.current = sensitivity;
-  seatedRef.current = seated;
+  seatedRef.current = effectiveSeated;
   onStandUpRef.current = onStandUp;
 
-  // Snap gaze toward the ultrawide monitor when sitting down and park body behind chair
+  // Snap gaze toward the seat's focal point when sitting down (or switching seats) and park body at its stand spot
   useEffect(() => {
-    if (seated && !prevSeatedRef.current) {
+    const nextSeatId = currentSeatAnchor?.id ?? null;
+    if (currentSeatAnchor && nextSeatId !== prevSeatIdRef.current) {
+      activeSeatRef.current = currentSeatAnchor;
       keys.current = { ...NO_KEYS };
       vel.current = { x: 0, z: 0 };
-      look.current = { yaw: PERSONAL_CHAIR.seatYaw, pitch: PERSONAL_CHAIR.seatPitch };
+      look.current = { yaw: currentSeatAnchor.seatYaw, pitch: currentSeatAnchor.seatPitch };
       const rb = body.current;
       if (rb) {
         rb.setTranslation(
-          { x: PERSONAL_CHAIR.standPosition[0], y: BODY_Y, z: PERSONAL_CHAIR.standPosition[2] },
+          {
+            x: currentSeatAnchor.standPosition[0],
+            y: BODY_Y,
+            z: currentSeatAnchor.standPosition[2]
+          },
           true
         );
         rb.setLinvel({ x: 0, y: 0, z: 0 }, true);
       }
     }
-    prevSeatedRef.current = seated;
-  }, [seated]);
+    prevSeatIdRef.current = nextSeatId;
+  }, [currentSeatAnchor]);
 
   // Trigger pointing animation when pointTrigger increments from parent interaction
   useEffect(() => {
@@ -469,9 +481,10 @@ export function Player({
     const standY = t.y - PLAYER.height / 2 + PLAYER.eyeHeight;
     const standZ = t.z;
     const sb = seatBlendRef.current;
-    const camX = standX + (PERSONAL_CHAIR.seatCameraPos[0] - standX) * sb;
-    const camY = standY + (PERSONAL_CHAIR.seatCameraPos[1] - standY) * sb;
-    const camZ = standZ + (PERSONAL_CHAIR.seatCameraPos[2] - standZ) * sb;
+    const seatCam = activeSeatRef.current.seatCameraPos;
+    const camX = standX + (seatCam[0] - standX) * sb;
+    const camY = standY + (seatCam[1] - standY) * sb;
+    const camZ = standZ + (seatCam[2] - standZ) * sb;
 
     camera.position.set(camX, camY, camZ);
     euler.current.set(look.current.pitch, look.current.yaw, 0);
